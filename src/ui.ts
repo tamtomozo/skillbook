@@ -302,7 +302,7 @@ export class UI {
           <li>体力・MPの上限は<b>100で固定</b>。スキルブックと装備で強くなろう。</li>
           <li><b>武器防具屋</b>では武器（剣・杖・盾）と鎧を売っている。剣は攻撃力、杖は魔力、盾と鎧は防御力を上げる。通常攻撃は、剣なら斬る、杖なら魔力の弾、盾なら盾で殴る。危険度の高い階に到達すると品ぞろえが増える。店の<b>鍛冶場</b>では、代金と<b>鉱石</b>で持っている装備を最大+5まで鍛えられる。<b>装備を売る</b>タブでは、使わない装備を買い取ってもらえる（値段と鍛えた代金の合計の半額。装備中の品は売れない）。買った装備はその場で身につけ、外した装備は<b>わが家のボックス</b>にしまわれる。装備の持ち替えはボックスでできる。鉱石はダンジョンの壁ぎわの鉱脈を [E] で3回たたいて掘るほか、敵（特にゴーレム）や宝箱からも手に入る。</li>
           <li>魔物は倒すと、ときどき<b>素材</b>（スライムゼリー・コウモリの翼・ゴブリンの牙など）を落とす。武器防具屋の<b>装備作成</b>タブで、素材と鉱石から<b>店では買えない特別な武器と防具</b>を作れる。作った装備には追加効果がある。</li>
-          <li>わが家のベッドで休むと全回復＆セーブ。夕方6時から朝6時のあいだにベッドに入ると、次の朝まで眠る。倒れると所持金の半分を失って町へ戻される。</li>
+          <li>わが家のベッドで休むと全回復＆セーブ。夕方6時から朝6時のあいだにベッドに入ると、次の朝まで眠る。ダンジョンで倒れるとゲームオーバーになり、前回のセーブからやりなおす。</li>
           <li>町には<b>1日</b>の流れがある（現実の12分で1日。メニューを開いているあいだは時間が止まる）。朝焼け・夕焼けに染まり、夜は街灯や窓に灯りがともる。日付は夜明け（5時）に変わる。</li>
           <li>ときどき<b>道具屋</b>や<b>武器防具屋</b>で<b>割引セール</b>がある。セールはその日限りで、夜が明けると入れ替わる。今日のセールは画面左上に出る。</li>
           <li><b>銀行</b>に預けたゴールドは、倒れても減らない。ダンジョンで階段を降りるたびに少し利息もつく。買い物をするときは引き出そう。</li>
@@ -1164,10 +1164,10 @@ export class UI {
       'bank',
       `<div class="panel bank-panel">
         <div class="phead"><h2>🏦 銀行</h2><button class="x" data-act="close">✕</button></div>
-        <p class="npc">頭取「いらっしゃいませ。お預かりしたゴールドは、ダンジョンで力尽きても一枚たりとも減りません。冒険の前にぜひどうぞ。」</p>
+        <p class="npc">頭取「いらっしゃいませ。お預かりしたゴールドには、ダンジョンで階段を降りるたびに利息がつきます。冒険の前にぜひどうぞ。」</p>
         <div class="bank-sum">
-          <div class="bcell safe"><div class="blbl">預金</div><div class="bval">${d.bank} G</div><div class="bsub">倒れても減らない</div></div>
-          <div class="bcell"><div class="blbl">所持金</div><div class="bval">${d.gold} G</div><div class="bsub">倒れると半分を失う</div></div>
+          <div class="bcell safe"><div class="blbl">預金</div><div class="bval">${d.bank} G</div><div class="bsub">利息がつく</div></div>
+          <div class="bcell"><div class="blbl">所持金</div><div class="bval">${d.gold} G</div><div class="bsub">買い物に使う</div></div>
         </div>
         ${this.bankMsg ? `<p class="bank-msg">${this.bankMsg}</p>` : ''}
         <div class="bank-ops">
@@ -1337,16 +1337,22 @@ export class UI {
     );
   }
 
-  showDeath(lost: number) {
+  /** ゲームオーバー。閉じると retry（前回のセーブからやりなおし）を呼ぶ */
+  showDeath(retry: () => void) {
     this.open(
       'death',
       `<div class="panel small-panel death">
+        <div class="logo">GAME OVER</div>
         <h2>💀 力尽きた…</h2>
-        <p>通りがかった冒険者に助けられ、町へ運ばれた。</p>
-        <p class="note">所持金 <b>${lost} G</b> を失った。（経験値・スキル・銀行の預金は失われない）</p>
-        <div class="btns"><button data-act="ok">立ち上がる</button></div>
+        <p>前回のセーブからやりなおします。</p>
+        <p class="note">セーブのあとに手に入れたものや進めた時間は失われる。</p>
+        <div class="btns"><button data-act="ok">やりなおす</button></div>
       </div>`,
-      () => this.close(),
+      () => {
+        this.close();
+        retry();
+      },
+      false,
     );
   }
 

@@ -418,6 +418,13 @@ button.x {
   color: #ff8080;
 }
 
+.death .logo {
+  font-size: 30px;
+  color: #ff6060;
+  letter-spacing: 4px;
+  margin-bottom: 4px;
+}
+
 .clear .logo {
   font-size: 30px;
 }

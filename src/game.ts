@@ -224,7 +224,8 @@ export class Game {
     this.startClock();
   }
 
-  continueGame() {
+  /** セーブから冒険を再開する。retry = true はゲームオーバーからのやりなおし */
+  continueGame(retry = false) {
     const d = loadGame();
     if (!d) return this.newGame();
     this.data = d;
@@ -233,7 +234,7 @@ export class Game {
     this.player.hp = MAX_HP;
     this.player.mp = MAX_MP;
     this.goHome(false);
-    this.ui.log(`冒険を再開した。（${this.day}日目 ${clockText(d.minutes)}）`, '#ffd84a');
+    this.ui.log(`${retry ? '前回のセーブからやりなおした' : '冒険を再開した'}。（${this.day}日目 ${clockText(d.minutes)}）`, '#ffd84a');
     this.startClock();
     if (d.notice) {
       this.ui.log(d.notice, '#ffd84a');
@@ -570,14 +571,10 @@ export class Game {
     this.bannerT = 2.2;
   }
 
+  /** 力尽きた：ゲームオーバー。前回のセーブからやりなおす（セーブ後に手に入れたものや進めた時間は失われる） */
   private die() {
-    // 銀行に預けたお金は減らない
-    const lost = Math.floor(this.data.gold / 2);
-    this.data.gold -= lost;
-    this.player.hp = MAX_HP;
-    this.player.mp = MAX_MP;
-    this.goTown(true);
-    this.ui.showDeath(lost);
+    this.player.hp = 0;
+    this.ui.showDeath(() => this.continueGame(true));
   }
 
   /** 階段を降りる。銀行の預金に利息がつく */
