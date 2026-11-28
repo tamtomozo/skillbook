@@ -142,6 +142,43 @@ const SKILL_LIST: SkillDef[] = [
 
 export const SKILLS: Record<string, SkillDef> = Object.fromEntries(SKILL_LIST.map((s) => [s.id, s]));
 
+/**
+ * 技の予備動作（秒）と、そのあいだ体にまとう光の色。予備動作が終わった瞬間に技が出る。
+ * すばやい技は短く、大技ほど長い。身を守る技（魔法障壁など）は短めにしてある。
+ */
+const SKILL_CAST: Record<string, [number, string]> = {
+  smash: [0.18, '#ffd080'],
+  spin: [0.22, '#ffffff'],
+  dash: [0.1, '#e8f4ff'],
+  wave: [0.16, '#c8e0ff'],
+  rush: [0.18, '#ffe0a0'],
+  flame: [0.3, '#ff8030'],
+  blades: [0.45, '#ffffff'],
+  firebolt: [0.15, '#ff9a50'],
+  heal: [0.28, '#7af07a'],
+  barrier: [0.12, '#c8a0ff'],
+  bolt: [0.25, '#bfefff'],
+  frost: [0.32, '#a8e8ff'],
+  storm: [0.5, '#bfefff'],
+  shieldbash: [0.18, '#f0e8d8'],
+  ironwall: [0.2, '#a8c8f0'],
+  charge: [0.18, '#f0e8d8'],
+  reflect: [0.15, '#ffe080'],
+  sanctuary: [0.35, '#fff0a0'],
+  bulwark: [0.25, '#ffe080'],
+  zantetsu: [0.3, '#ff9a70'],
+  meteor: [0.45, '#ff8030'],
+  judgment: [0.4, '#fff0a0'],
+};
+
+/** 技の予備動作の長さと光の色（2段階の書の1段目は 0.4 秒、状態の色） */
+export function skillCast(id: string): { t: number; color: string } {
+  const c = SKILL_CAST[id];
+  if (c) return { t: c[0], color: c[1] };
+  const st = SKILLS[id]?.stance;
+  return { t: 0.4, color: st ? STANCES[st].color : '#ffffff' };
+}
+
 /** パラメタの書を作る。初級は Lv3 まで +2 ずつ、中級は Lv4 まで +3 ずつ、上級は Lv5 まで +4 ずつ */
 function statBook(stat: Stat, tier: 1 | 2 | 3, name: string, color: string, desc: string): BookDef {
   const src: BookDef['source'] = tier === 3 ? 'dungeon' : 'shop';

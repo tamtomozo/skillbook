@@ -8,6 +8,27 @@ export interface Box {
   h: number;
 }
 
+/**
+ * 敵の攻撃。予備動作（wind）→ 攻撃（strike）→ 隙（rest）の順に進み、cd 秒おいて次の攻撃に入る。
+ * lunge: 向いた方へ飛びかかる（ぶつかるとダメージ）/ swing: 武器を振る（前方の円）/
+ * slam: 両腕をたたきつける（前方の大きな円）/ shoot: 火の玉を撃つ。
+ * 予備動作の前半はプレイヤーの方へ向きを合わせ、後半は向きが固まる（そこでよけられる）。
+ */
+export interface AttackDef {
+  kind: 'lunge' | 'swing' | 'slam' | 'shoot';
+  /** この距離まで近づくと攻撃を始める */
+  range: number;
+  wind: number;
+  strike: number;
+  rest: number;
+  cd: number;
+  /** lunge: 飛びかかる速さ */
+  speed?: number;
+  /** swing・slam: 当たる円の中心が体からどれだけ前か・円の半径 */
+  reach?: number;
+  radius?: number;
+}
+
 export interface EnemyDef {
   id: string;
   name: string;
@@ -25,6 +46,7 @@ export interface EnemyDef {
   flying?: boolean;
   ranged?: boolean;
   color: string;
+  attack: AttackDef;
   /** 見た目の大きさの倍率（昇格試験のボス） */
   scale?: number;
   /** 昇格試験のボス。倒すとランクが上がる */
@@ -32,12 +54,12 @@ export interface EnemyDef {
 }
 
 export const ENEMIES: EnemyDef[] = [
-  { id: 'slime', name: 'スライム', hp: 22, dmg: 8, speed: 55, exp: 5, gold: [2, 6], minFloor: 1, maxFloor: 6, w: 20, h: 14, height: 18, color: '#52b84a' },
-  { id: 'bat', name: 'コウモリ', hp: 14, dmg: 6, speed: 100, exp: 6, gold: [1, 4], minFloor: 1, maxFloor: 7, w: 18, h: 12, height: 30, flying: true, color: '#7a5aa0' },
-  { id: 'goblin', name: 'ゴブリン', hp: 38, dmg: 11, speed: 80, exp: 12, gold: [5, 12], minFloor: 2, maxFloor: 99, w: 18, h: 14, height: 32, color: '#6aa84f' },
-  { id: 'skeleton', name: 'スケルトン', hp: 55, dmg: 14, speed: 70, exp: 18, gold: [6, 15], minFloor: 3, maxFloor: 99, w: 18, h: 14, height: 36, color: '#e8e4d0' },
-  { id: 'ghost', name: 'ゴースト', hp: 40, dmg: 13, speed: 55, exp: 22, gold: [8, 18], minFloor: 4, maxFloor: 99, w: 18, h: 14, height: 36, flying: true, ranged: true, color: '#d8e0ff' },
-  { id: 'golem', name: 'ゴーレム', hp: 160, dmg: 22, speed: 42, exp: 50, gold: [20, 40], minFloor: 6, maxFloor: 99, w: 34, h: 22, height: 62, color: '#8a8a94' },
+  { id: 'slime', name: 'スライム', hp: 22, dmg: 8, speed: 55, exp: 5, gold: [2, 6], minFloor: 1, maxFloor: 6, w: 20, h: 14, height: 18, color: '#52b84a', attack: { kind: 'lunge', range: 80, wind: 0.55, strike: 0.3, rest: 0.5, cd: 0.7, speed: 250 } },
+  { id: 'bat', name: 'コウモリ', hp: 14, dmg: 6, speed: 100, exp: 6, gold: [1, 4], minFloor: 1, maxFloor: 7, w: 18, h: 12, height: 30, flying: true, color: '#7a5aa0', attack: { kind: 'lunge', range: 90, wind: 0.4, strike: 0.26, rest: 0.4, cd: 0.6, speed: 330 } },
+  { id: 'goblin', name: 'ゴブリン', hp: 38, dmg: 11, speed: 80, exp: 12, gold: [5, 12], minFloor: 2, maxFloor: 99, w: 18, h: 14, height: 32, color: '#6aa84f', attack: { kind: 'swing', range: 40, wind: 0.45, strike: 0.16, rest: 0.45, cd: 0.45, reach: 16, radius: 20 } },
+  { id: 'skeleton', name: 'スケルトン', hp: 55, dmg: 14, speed: 70, exp: 18, gold: [6, 15], minFloor: 3, maxFloor: 99, w: 18, h: 14, height: 36, color: '#e8e4d0', attack: { kind: 'swing', range: 44, wind: 0.5, strike: 0.16, rest: 0.5, cd: 0.55, reach: 18, radius: 22 } },
+  { id: 'ghost', name: 'ゴースト', hp: 40, dmg: 13, speed: 55, exp: 22, gold: [8, 18], minFloor: 4, maxFloor: 99, w: 18, h: 14, height: 36, flying: true, ranged: true, color: '#d8e0ff', attack: { kind: 'shoot', range: 300, wind: 0.55, strike: 0.1, rest: 0.3, cd: 1.6 } },
+  { id: 'golem', name: 'ゴーレム', hp: 160, dmg: 22, speed: 42, exp: 50, gold: [20, 40], minFloor: 6, maxFloor: 99, w: 34, h: 22, height: 62, color: '#8a8a94', attack: { kind: 'slam', range: 56, wind: 0.85, strike: 0.14, rest: 0.75, cd: 0.9, reach: 22, radius: 44 } },
 ];
 
 export function enemyDef(id: string): EnemyDef {
@@ -63,11 +85,21 @@ export class Player implements Box {
   attackAnim = 0;
   /** 攻撃動作の長さ（振りの進み具合の計算に使う） */
   attackDur = 1;
+  /** 通常攻撃の予備動作の残り時間（0 なら予備動作中でない）。終わると攻撃が出る */
+  windup = 0;
+  windDur = 1;
+  /** 予備動作中の技（null なら技の予備動作中でない）と、その残り時間 */
+  castId: string | null = null;
+  castT = 0;
+  castDur = 1;
   speedBuff = 0;
   barrier = 0;
   kbx = 0;
   kby = 0;
 }
+
+/** 感情アイコンを出しておく時間（秒） */
+export const EMOTE_DUR = { '!': 1.1, '?': 1.6 } as const;
 
 export class Enemy implements Box {
   x: number;
@@ -90,8 +122,26 @@ export class Enemy implements Box {
   wanderT = 0;
   wx = 0;
   wy = 0;
-  shootCd = 1.5 + Math.random();
+  /** 攻撃の段階。none: 追いかける / wind: 予備動作 / strike: 攻撃 / rest: 攻撃のあとの隙 */
+  atk: 'none' | 'wind' | 'strike' | 'rest' = 'none';
+  /** いまの段階に入ってからの時間（秒） */
+  atkT = 0;
+  /** 次の攻撃を始められるまでの時間 */
+  atkCd = 0.3 + Math.random() * 0.6;
+  /** 攻撃の向き（長さ1） */
+  ax = 1;
+  ay = 0;
+  /** この攻撃がもう当たったか */
+  atkHit = false;
   aggro = false;
+  /** 頭上の感情アイコン。! = 気づいた / ? = 見失った */
+  emote: '!' | '?' | null = null;
+  /** 感情アイコンを出してからの時間（秒） */
+  emoteT = 0;
+  /** 仲間に呼ばれて気づくまでの残り時間（0 なら呼ばれていない） */
+  callT = 0;
+  /** 気づいた瞬間に驚いて立ち止まる残り時間 */
+  startle = 0;
   alive = true;
   seed = Math.random() * 10;
 
@@ -105,6 +155,8 @@ export class Enemy implements Box {
     this.maxHp = this.hp = Math.round(def.hp * (1 + 0.22 * f));
     this.dmg = Math.round(def.dmg * (1 + 0.1 * f));
     this.speed = def.speed;
+    // 飛び道具の敵は、気づいてすぐには撃たない
+    if (def.attack.kind === 'shoot') this.atkCd = 1.5 + Math.random();
     this.exp = Math.round(def.exp * (1 + 0.15 * f));
   }
 }

@@ -3,6 +3,7 @@ import { Input } from './input';
 import { T, TileMap, buildHome, buildTown, generateArena, generateDungeon, type FloorGoal, type Furniture, type Label } from './map';
 import { RANK_S, dungeonById, rankDef, type DungeonDef } from './dungeons';
 import {
+  EMOTE_DUR,
   Enemy,
   Player,
   type Box,
@@ -14,9 +15,9 @@ import {
   type Vein,
 } from './entities';
 import { ARMORS, MAX_PLUS, WEAPONS, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matDropRate, matOfEnemy, oreById, rollOre, weaponById, weaponStat, type ArmorEffect, type Recipe, type WeaponEffect, type WeaponType } from './equipment';
-import { BOOKS, UNIDENTIFIED_COLOR, SCHOOL_WEAPON, STANCES, STANCE_BOOST, sellPrice, spSpent, SKILLS, TREASURE_NAME, bookById, bookMaxLv, bookOfSkill, critRate, dropMult, goldMult, isMagic, lvUpCost, appraisePrice, type Stat } from './skills';
+import { BOOKS, UNIDENTIFIED_COLOR, SCHOOL_WEAPON, skillCast, STANCES, STANCE_BOOST, sellPrice, spSpent, SKILLS, TREASURE_NAME, bookById, bookMaxLv, bookOfSkill, critRate, dropMult, goldMult, isMagic, lvUpCost, appraisePrice, type Stat } from './skills';
 import { HOTBAR_SIZE, MAX_CARRY, bankInterest, loadGame, newSave, saveGame, spCost, type SaveData } from './state';
-import { drawArrow, drawBook, drawOrb, drawChest, drawWhite, drawEnemy, drawFireball, drawHunter, drawOreVein, drawOrbitSword, drawPickup, drawSlashWave, ellipsePath, glow, groundShadow, hoverOf } from './art';
+import { drawArrow, drawBook, drawOrb, drawChest, drawWhite, drawEmote, drawEnemy, drawFireball, drawHunter, drawOreVein, drawOrbitSword, drawPickup, drawSlashWave, ellipsePath, glow, groundShadow, hoverOf } from './art';
 import { Terrain, type Light, type Sortable, type View } from './terrain';
 import { menuTabKey } from './ui';
 import { UI } from './ui';
@@ -37,6 +38,13 @@ const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax -
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 /** 鉱脈をたたいたときに鉱脈が揺れる時間（秒） */
 const VEIN_SHAKE = 0.25;
+/** 敵がプレイヤーに気づく距離・見失う距離 */
+const NOTICE_R = 210;
+const LOSE_R = 400;
+/** 気づいた敵が仲間に知らせる距離 */
+const ALERT_R = 170;
+/** 気づいた瞬間に驚いて立ち止まる時間（秒） */
+const STARTLE = 0.35;
 
 function moveBox(map: TileMap, b: Box, dx: number, dy: number) {
   if (dx !== 0) {
@@ -150,6 +158,9 @@ export class Game {
   }
 
   private swing(dur: number) {
+    // 技や採掘で体を動かしたら、予備動作中の通常攻撃・技は取りやめ
+    this.player.windup = 0;
+    this.player.castId = null;
     this.player.attackAnim = dur;
     this.player.attackDur = dur;
   }
@@ -458,6 +469,8 @@ export class Game {
     this.veins = [];
     this.flameT = 0;
     this.bladesT = 0;
+    this.player.windup = 0;
+    this.player.castId = null;
     this.orbit = [];
     this.ironwallT = this.reflectT = this.sanctT = this.bulwarkT = 0;
     this.stances.clear();
@@ -999,6 +1012,21 @@ export class Game {
     p.invuln = Math.max(0, p.invuln - dt);
     p.attackCd = Math.max(0, p.attackCd - dt);
     p.attackAnim = Math.max(0, p.attackAnim - dt);
+    if (p.windup > 0) {
+      p.windup -= dt;
+      if (p.windup <= 0) {
+        p.windup = 0;
+        this.releaseAttack();
+      }
+    }
+    if (p.castId) {
+      p.castT -= dt;
+      if (p.castT <= 0) {
+        const id = p.castId;
+        p.castId = null;
+        this.releaseSkill(id);
+      }
+    }
     p.speedBuff = Math.max(0, p.speedBuff - dt);
     p.barrier = Math.max(0, p.barrier - dt);
     for (const k in this.cooldowns) this.cooldowns[k] = Math.max(0, this.cooldowns[k] - dt);
@@ -1043,6 +1071,26 @@ export class Game {
     }
     this.updateOrbit(dt);
     this.updateShieldArts(dt);
+  }
+
+  /** 技の予備動作で、まわりから体へ吸いこまれていく光の粒（k: 予備動作の進み具合） */
+  private drawCastSparks(x: number, y: number, k: number, color: string) {
+    const ctx = this.ctx;
+    const n = 8;
+    ctx.save();
+    ctx.fillStyle = color;
+    for (let i = 0; i < n; i++) {
+      // 粒ごとに時間をずらして、外から内へ渦を巻きながら近づく
+      const f = (this.time * 2.6 + i / n) % 1;
+      const r = 34 * (1 - f) + 4;
+      const a = (i / n) * Math.PI * 2 + f * 2.2;
+      ctx.globalAlpha = Math.min(1, f * 3) * (0.4 + 0.6 * k);
+      const sz = 1 + (1 - f) * 1.2;
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.75, sz, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   /** 旋舞剣の i 本目の剣の位置（足もとの高さ） */
@@ -1162,19 +1210,27 @@ export class Game {
     this.burst(p.x, p.y - 12, '#7ab8ff', 12, 60);
   }
 
+  /** 通常攻撃：まず予備動作（振りかぶる・杖に力をためる・盾を引く）に入り、終わった瞬間に攻撃が出る */
   private attack() {
     const p = this.player;
-    if (p.attackCd > 0) return;
+    if (p.attackCd > 0 || p.windup > 0 || p.castId) return;
+    const wind = this.weaponType === 'sword' ? (this.has('combo') ? 0.07 : 0.1) : 0.12;
+    const cd = this.weaponType === 'staff' ? 0.38 : this.weaponType === 'shield' ? 0.4 : this.has('combo') ? 0.22 : 0.32;
+    p.windup = p.windDur = wind;
+    // 間隔は押した時から数える（どの攻撃も同じだけ遅れて出るので、攻撃と攻撃の間隔は前と変わらない）
+    p.attackCd = cd;
+  }
+
+  private releaseAttack() {
+    const p = this.player;
     if (this.weaponType === 'staff') {
       // 杖：魔力の弾を放つ
-      p.attackCd = 0.38;
       this.swing(0.24);
       this.projectiles.push({ x: p.x + p.aimX * 12, y: p.y + p.aimY * 12, vx: p.aimX * 360, vy: p.aimY * 360, r: 6, dmg: 7 + this.mag * 0.9, life: 0.45, maxLife: 0.45, from: 'player', kind: 'orb' });
       return;
     }
     if (this.weaponType === 'shield') {
       // 盾：盾で殴る（シールドバッシュ）。威力は控えめだが大きく吹き飛ばす（剣の倍以上）
-      p.attackCd = 0.4;
       this.swing(0.26);
       const bx = p.x + p.aimX * 18;
       const by = p.y + p.aimY * 16;
@@ -1184,7 +1240,6 @@ export class Game {
       }
       return;
     }
-    p.attackCd = this.has('combo') ? 0.22 : 0.32;
     this.swing(this.has('combo') ? 0.18 : 0.24);
     const ax = p.x + p.aimX * 20;
     const ay = p.y + p.aimY * 18;
@@ -1208,14 +1263,60 @@ export class Game {
     }
     if ((this.cooldowns[id] ?? 0) > 0) return;
     const p = this.player;
+    // 別の技の予備動作中は使えない
+    if (p.castId) return;
     const mp = this.mpCost(id);
     if (p.mp < mp) {
       this.float(p.x, p.y - 34, 'MPが足りない', '#7ab8ff');
       return;
     }
+    if (!this.canCast(id)) return;
+    // 予備動作に入る。終わった瞬間に技が出て、MPとクールタイムはそのときに使う
+    p.windup = 0;
+    p.castId = id;
+    p.castT = p.castDur = skillCast(id).t;
+  }
+
+  /** 技の予備動作が終わった瞬間 */
+  private releaseSkill(id: string) {
+    const p = this.player;
+    const mp = this.mpCost(id);
+    if (p.mp < mp || this.skillBlock(id)) return;
     if (!this.castSkill(id)) return;
     p.mp -= mp;
-    this.cooldowns[id] = s.cd;
+    this.cooldowns[id] = SKILLS[id].cd;
+  }
+
+  /**
+   * 予備動作に入る前に、いま使える技か確かめる（使えなければ理由を出す）。
+   * 予備動作のあいだに状況が変わることもあるので、発動の瞬間にも castSkill が同じことを確かめる
+   */
+  private canCast(id: string): boolean {
+    const p = this.player;
+    const no = (msg: string) => {
+      this.float(p.x, p.y - 34, msg, '#cccccc');
+      return false;
+    };
+    const stance = SKILLS[id].stance;
+    if (stance && this.stances.has(stance)) return no(`もう${STANCES[stance].name}の状態だ`);
+    switch (id) {
+      case 'heal':
+        if (p.hp >= MAX_HP) return no('体力は満タン');
+        break;
+      case 'bolt':
+        if (this.visibleEnemies(LIGHT_R + 10).length === 0) return no('近くに敵がいない');
+        break;
+      case 'meteor':
+        if (this.visibleEnemies(LIGHT_R + 60).length === 0) return no('近くに敵がいない');
+        break;
+      case 'storm':
+        if (this.visibleEnemies(LIGHT_R + 120).length === 0) return no('近くに敵がいない');
+        break;
+      case 'zantetsu':
+        if (this.orbit.length >= ORBIT_MAX) return no(`剣はもう${ORBIT_MAX}本そろっている`);
+        break;
+    }
+    return true;
   }
 
   private visibleEnemies(range: number): Enemy[] {
@@ -1512,7 +1613,7 @@ export class Game {
     const dmg = Math.max(1, Math.round(base * rand(0.9, 1.1) * (crit ? 1.5 : 1)));
     e.hp -= dmg;
     e.flash = 0.12;
-    e.aggro = true;
+    if (!e.aggro) this.notice(e);
     const d = Math.max(1, dist(fx, fy, e.x, e.y));
     const k = e.def.id === 'golem' || e.def.boss ? kb * 0.25 : kb;
     e.kbx += ((e.x - fx) / d) * k;
@@ -1560,7 +1661,7 @@ export class Game {
     }
   }
 
-  /** from は体当たりしてきた敵（巨像の盾のトゲで反撃する） */
+  /** from は殴りかかってきた敵（巨像の盾のトゲで反撃する） */
   private damagePlayer(base: number, sx: number, sy: number, from?: Enemy) {
     const p = this.player;
     if (p.invuln > 0) return;
@@ -1601,22 +1702,115 @@ export class Game {
     }
   }
 
+  /**
+   * 敵がプレイヤーに気づく。頭上に「!」を出し、一瞬驚いて立ち止まる。
+   * 自分で気づいた敵は、近くにいて間に壁のない仲間にも知らせる（近い仲間から順に気づく）。
+   * 知らされた仲間はそれ以上は広めない。
+   */
+  private notice(e: Enemy, called = false) {
+    e.aggro = true;
+    e.callT = 0;
+    e.emote = '!';
+    e.emoteT = 0;
+    e.startle = e.def.boss ? 0 : STARTLE;
+    if (called) return;
+    const p = this.player;
+    for (const o of this.enemies) {
+      if (o === e || !o.alive || o.aggro || o.callT > 0) continue;
+      const d = dist(e.x, e.y, o.x, o.y);
+      // 遠すぎる仲間は呼んでもすぐ見失うので呼ばない
+      if (d > ALERT_R || dist(o.x, o.y, p.x, p.y) > LOSE_R - 20 || !this.clearPath(e.x, e.y, o.x, o.y)) continue;
+      o.callT = 0.2 + (d / ALERT_R) * 0.35 + Math.random() * 0.1;
+    }
+  }
+
+  /** 2点のあいだに壁がないか（半タイルずつ調べる） */
+  private clearPath(ax: number, ay: number, bx: number, by: number): boolean {
+    const n = Math.ceil(dist(ax, ay, bx, by) / (TILE / 2));
+    for (let i = 1; i < n; i++) {
+      const x = ax + ((bx - ax) * i) / n;
+      const y = ay + ((by - ay) * i) / n;
+      if (this.map.solidAt(Math.floor(x / TILE), Math.floor(y / TILE))) return false;
+    }
+    return true;
+  }
+
   private updateEnemy(e: Enemy, dt: number) {
     const p = this.player;
     e.anim += dt;
     e.flash = Math.max(0, e.flash - dt);
+    if (e.emote) {
+      e.emoteT += dt;
+      if (e.emoteT >= EMOTE_DUR[e.emote]) e.emote = null;
+    }
+    if (e.callT > 0) {
+      e.callT -= dt;
+      if (e.callT <= 0 && !e.aggro) this.notice(e, true);
+    }
     const dx = p.x - e.x;
     const dy = p.y - e.y;
     const d = Math.max(0.001, Math.hypot(dx, dy));
     let mx = 0;
     let my = 0;
 
+    let spd = e.speed;
+    const A = e.def.attack;
+
     if (e.stun > 0) {
       e.stun -= dt;
+      // ひるむと攻撃は取りやめ
+      if (e.atk !== 'none') this.endAttack(e, 0.5);
     } else {
-      if (d < 210) e.aggro = true;
-      else if (d > 400 && !e.def.boss) e.aggro = false;
-      if (e.aggro) {
+      if (d < NOTICE_R) {
+        if (!e.aggro) this.notice(e);
+      } else if (d > LOSE_R && !e.def.boss && e.aggro) {
+        // 見失った：首をかしげて、その場でしばらくきょろきょろする
+        e.aggro = false;
+        e.emote = '?';
+        e.emoteT = 0;
+        e.wx = e.wy = 0;
+        e.wanderT = rand(1.2, 2);
+        e.atk = 'none';
+      }
+      if (e.atk !== 'none') {
+        // 攻撃中：予備動作 → 攻撃 → 隙
+        e.atkT += dt;
+        if (e.atk === 'wind') {
+          // 予備動作の前半はプレイヤーの方へ向きを合わせ、後半は向きが固まる
+          if (e.atkT < A.wind * 0.5) {
+            e.ax = dx / d;
+            e.ay = dy / d;
+          }
+          if (e.atkT >= A.wind) {
+            e.atk = 'strike';
+            e.atkT = 0;
+            e.atkHit = false;
+            this.enemyStrike(e);
+          }
+        } else if (e.atk === 'strike') {
+          if (A.kind === 'lunge') {
+            mx = e.ax;
+            my = e.ay;
+            spd = A.speed ?? e.speed;
+            // 飛びかかって体が当たったらダメージ
+            if (!e.atkHit && Math.abs(e.x - p.x) < (e.w + p.w) / 2 + 2 && Math.abs(e.y - p.y) < (e.h + p.h) / 2 + 2) {
+              e.atkHit = true;
+              this.damagePlayer(e.dmg, e.x, e.y, e);
+            }
+          }
+          if (e.atkT >= A.strike) {
+            e.atk = 'rest';
+            e.atkT = 0;
+          }
+        } else if (e.atkT >= A.rest) {
+          this.endAttack(e, A.cd * rand(0.8, 1.3));
+        }
+        if (e.ax !== 0) e.facing = e.ax > 0 ? 1 : -1;
+      } else if (e.aggro && e.startle > 0) {
+        // 気づいた瞬間はプレイヤーの方を向いて立ち止まる
+        e.startle -= dt;
+        e.facing = dx > 0 ? 1 : -1;
+      } else if (e.aggro) {
         e.facing = dx > 0 ? 1 : -1;
         if (e.def.ranged) {
           if (d < 110) {
@@ -1626,11 +1820,6 @@ export class Game {
             mx = dx / d;
             my = dy / d;
           }
-          e.shootCd -= dt;
-          if (e.shootCd <= 0 && d < 300) {
-            e.shootCd = 2.2;
-            this.projectiles.push({ x: e.x, y: e.y, vx: (dx / d) * 170, vy: (dy / d) * 170, r: 6, dmg: e.dmg, life: 3, maxLife: 3, from: 'enemy', kind: 'fireball' });
-          }
         } else {
           mx = dx / d;
           my = dy / d;
@@ -1638,6 +1827,15 @@ export class Game {
         if (e.def.id === 'bat') {
           mx += Math.sin(this.time * 8 + e.seed) * 0.8;
           my += Math.cos(this.time * 7 + e.seed) * 0.8;
+        }
+        // 届くところまで来たら、予備動作に入る
+        e.atkCd -= dt;
+        if (e.atkCd <= 0 && d < A.range * (e.def.scale ?? 1)) {
+          e.atk = 'wind';
+          e.atkT = 0;
+          e.ax = dx / d;
+          e.ay = dy / d;
+          mx = my = 0;
         }
       } else {
         e.wanderT -= dt;
@@ -1655,10 +1853,10 @@ export class Game {
         my = e.wy * 0.5;
         if (mx !== 0) e.facing = mx > 0 ? 1 : -1;
       }
-      // 見た目の向き。追跡中はプレイヤーの方、それ以外は進む方を向く。
+      // 見た目の向き。攻撃中は攻撃の向き、追跡中はプレイヤーの方、それ以外は進む方を向く。
       // 斜めのときに横と縦が入れ替わり続けないよう、今の向きを少し優先する
-      const fx = e.aggro ? dx : mx;
-      const fy = e.aggro ? dy : my;
+      const fx = e.atk !== 'none' ? e.ax : e.aggro ? dx : mx;
+      const fy = e.atk !== 'none' ? e.ay : e.aggro ? dy : my;
       if (fx !== 0 || fy !== 0) {
         const ax = Math.abs(fx);
         const ay = Math.abs(fy);
@@ -1671,14 +1869,53 @@ export class Game {
       mx /= l;
       my /= l;
     }
-    moveBox(this.map, e, (mx * e.speed + e.kbx) * dt, (my * e.speed + e.kby) * dt);
+    moveBox(this.map, e, (mx * spd + e.kbx) * dt, (my * spd + e.kby) * dt);
     const decay = Math.min(1, dt * 8);
     e.kbx -= e.kbx * decay;
     e.kby -= e.kby * decay;
+  }
 
-    if (e.stun <= 0 && Math.abs(e.x - p.x) < (e.w + p.w) / 2 - 2 && Math.abs(e.y - p.y) < (e.h + p.h) / 2 - 2) {
-      this.damagePlayer(e.dmg, e.x, e.y, e);
+  private endAttack(e: Enemy, cd: number) {
+    e.atk = 'none';
+    e.atkT = 0;
+    e.atkCd = cd;
+  }
+
+  /** 攻撃の円（swing・slam）：中心と半径 */
+  attackArea(e: Enemy): { x: number; y: number; r: number } {
+    const A = e.def.attack;
+    const sc = e.def.scale ?? 1;
+    const reach = (A.reach ?? 0) * sc + e.w / 2;
+    return { x: e.x + e.ax * reach, y: e.y + e.ay * reach, r: (A.radius ?? 0) * sc };
+  }
+
+  /** 予備動作が終わって攻撃を出した瞬間 */
+  private enemyStrike(e: Enemy) {
+    const p = this.player;
+    const A = e.def.attack;
+    const sc = e.def.scale ?? 1;
+    if (A.kind === 'shoot') {
+      // 撃つ瞬間のプレイヤーの方へ
+      const dx = p.x - e.x;
+      const dy = p.y - e.y;
+      const d = Math.max(1, Math.hypot(dx, dy));
+      this.projectiles.push({ x: e.x, y: e.y, vx: (dx / d) * 170, vy: (dy / d) * 170, r: 6, dmg: e.dmg, life: 3, maxLife: 3, from: 'enemy', kind: 'fireball' });
+      return;
     }
+    if (A.kind === 'lunge') {
+      this.burst(e.x - e.ax * 6, e.y, 'rgba(200,190,170,0.8)', 5, 50);
+      return;
+    }
+    const z = this.attackArea(e);
+    const ang = Math.atan2(e.ay, e.ax);
+    if (A.kind === 'swing') {
+      this.effects.push({ type: 'slash', x: z.x, y: z.y + 4, ang, t: 0, dur: 0.2, size: 0.9 * sc, color: 'rgba(255,170,150,0.9)' });
+    } else {
+      this.ring(z.x, z.y, z.r * 0.3, z.r, '#e8c8a0', 0.35);
+      this.burst(z.x, z.y, 'rgba(170,150,120,0.9)', 14, 120);
+      this.shake = Math.max(this.shake, 0.15);
+    }
+    if (dist(z.x, z.y, p.x, p.y) < z.r + p.w / 2) this.damagePlayer(e.dmg, e.x, e.y, e);
   }
 
   private separateEnemies() {
@@ -2057,6 +2294,14 @@ export class Game {
     if (this.scene === 'dungeon') this.drawDarkness(view, camX, camY);
     else this.drawDaylight(view, camX, camY);
 
+    // 敵の感情アイコン（暗がりの敵が気づいたのも分かるよう、暗闇の上に描く）
+    ctx.setTransform(k, 0, 0, k, -camX * k, -camY * k);
+    for (const e of this.enemies) {
+      if (!e.alive || !e.emote || e.x < view.x0 - 40 || e.x > view.x1 + 40 || e.y < view.y0 - 40 || e.y > view.y1 + 120) continue;
+      const top = e.y + e.h / 2 - e.def.height - hoverOf(e, this.time);
+      drawEmote(ctx, e.x, top - (e.hp < e.maxHp ? 12 : 5), e.emote, e.emoteT, EMOTE_DUR[e.emote]);
+    }
+
     // 画面に重ねる表示
     ctx.setTransform(d, 0, 0, d, 0, 0);
     if (this.scene === 'town') this.drawLabels(camX, camY);
@@ -2176,6 +2421,10 @@ export class Game {
           if (Math.random() < 0.15) this.effects.push({ type: 'particle', x: p.x + rand(-10, 10), y: feet - rand(0, 8), t: 0, dur: rand(0.5, 0.9), vx: 0, vy: -40, color: c, size: 2 });
         }
         groundShadow(ctx, p.x, feet, 11, 4);
+        // 技の予備動作：体に光をまとう（技ごとの色。発動が近づくほど強く）
+        const castK = p.castId ? 1 - p.castT / p.castDur : -1;
+        const castC = p.castId ? skillCast(p.castId).color : '';
+        if (castK >= 0) glow(ctx, p.x, feet - 16, 20 + castK * 14, castC, 0.35 + castK * 0.45);
         const blink = p.invuln > 0 && Math.floor(this.time * 20) % 2 === 0;
         ctx.save();
         if (blink) ctx.globalAlpha = 0.4;
@@ -2185,6 +2434,8 @@ export class Game {
           walk: p.anim * 17,
           moving: p.moving,
           attack: p.attackAnim > 0 ? 1 - p.attackAnim / p.attackDur : -1,
+          windup: p.windup > 0 ? 1 - p.windup / p.windDur : -1,
+          cast: p.castId ? 1 - p.castT / p.castDur : -1,
           time: this.time,
           weapon: this.data.weapon,
           weaponPlus: this.plusOf(this.data.weapon),
@@ -2192,6 +2443,7 @@ export class Game {
           wtype: this.weaponType,
         });
         ctx.restore();
+        if (castK >= 0) this.drawCastSparks(p.x, feet - 16, castK, castC);
         if (this.reflectT > 0) {
           ctx.save();
           ctx.strokeStyle = `rgba(255,224,128,${0.5 + Math.sin(this.time * 12) * 0.25})`;
@@ -2234,6 +2486,13 @@ export class Game {
             const hw = Math.max(24, e.w + 6);
             const top = e.y + e.h / 2 - e.def.height - 30;
             drawWhite(ctx, e.x - hw, top, hw * 2, e.def.height + 36, 0.75, (c) => drawEnemy(c, e, this.time));
+          } else if (e.atk === 'wind') {
+            // 予備動作のあいだは赤く明滅する（攻撃が近づくほど強く）
+            const k = e.atkT / e.def.attack.wind;
+            const hw = Math.max(24, e.w + 6);
+            const top = e.y + e.h / 2 - e.def.height - 30;
+            const a = (0.12 + 0.33 * k) * (0.6 + 0.4 * Math.sin(this.time * 30));
+            drawWhite(ctx, e.x - hw, top, hw * 2, e.def.height + 36, a, (c) => drawEnemy(c, e, this.time), '#ff3020');
           }
           const top = e.y + e.h / 2 - e.def.height - hoverOf(e, this.time);
           if (e.stun > 0) {
@@ -2308,7 +2567,7 @@ export class Game {
           const s0 = a - sweep + k * 0.5;
           const s1 = a + sweep * (0.3 + k * 0.7);
           ctx.globalAlpha = 1 - k;
-          ctx.fillStyle = 'rgba(255,255,255,0.9)';
+          ctx.fillStyle = ef.color ?? 'rgba(255,255,255,0.9)';
           ctx.beginPath();
           ctx.arc(cx, cy, 25 * sc, s0, s1);
           ctx.arc(cx + Math.cos(a) * 5 * sc, cy + Math.sin(a) * 5 * sc, 19 * sc, s1, s0, true);

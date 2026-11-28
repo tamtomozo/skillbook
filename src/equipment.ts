@@ -14,13 +14,13 @@ export type WeaponEffect =
   | 'drain'
   /** 敵を倒すとMPが回復する */
   | 'soul'
-  /** 体当たりしてきた敵にダメージを返す */
+  /** 殴りかかってきた敵にダメージを返す */
   | 'thorns';
 
 export const WEAPON_EFFECT_TEXT: Record<WeaponEffect, string> = {
   drain: '敵に攻撃を当てるたびに体力 +2',
   soul: '敵を倒すと MP +5',
-  thorns: '体当たりしてきた敵に、防御力ぶんのダメージを返す',
+  thorns: '殴りかかってきた敵に、防御力ぶんのダメージを返す',
 };
 
 /** 作成した防具の追加効果 */

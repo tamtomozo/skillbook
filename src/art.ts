@@ -185,6 +185,10 @@ export interface HunterPose {
   moving: boolean;
   /** 攻撃の進み具合 0〜1。攻撃していなければ -1 */
   attack: number;
+  /** 通常攻撃の予備動作の進み具合 0〜1。予備動作中でなければ -1（省略も -1） */
+  windup?: number;
+  /** 技の予備動作の進み具合 0〜1。予備動作中でなければ -1（省略も -1） */
+  cast?: number;
   time: number;
   /** 装備中の武器・防具の id（見た目が変わる） */
   weapon?: string;
@@ -275,6 +279,38 @@ function armorTexture(ctx: C, armor: string, x: number, y: number, w: number, h:
   }
 }
 
+/** 通常攻撃か技の予備動作の進み具合（なめらかに。予備動作中でなければ -1）。剣はどちらも振りかぶる */
+function windOf(p: HunterPose): number {
+  const k = Math.max(p.windup ?? -1, p.cast ?? -1);
+  return k < 0 ? -1 : 1 - (1 - k) ** 2;
+}
+
+/** 技の予備動作の進み具合（なめらかに。予備動作中でなければ -1）。杖は高く掲げ、盾は前に構える */
+function castOf(p: HunterPose): number {
+  const k = p.cast ?? -1;
+  return k < 0 ? -1 : 1 - (1 - k) ** 2;
+}
+
+/** 刃先にきらりと光る十字の光 */
+function glint(ctx: C, x: number, y: number, r: number, time: number) {
+  if (r <= 0) return;
+  glow(ctx, x, y, r * 2.2, '#fff4c0', 0.6);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(time * 3);
+  ctx.fillStyle = 'rgba(255,255,240,0.95)';
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    ctx.lineTo(Math.cos(a + Math.PI / 4) * r * 0.2, Math.sin(a + Math.PI / 4) * r * 0.2);
+    ctx.lineTo(Math.cos(a + Math.PI / 2) * r, Math.sin(a + Math.PI / 2) * r);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 export function drawHunter(ctx: C, x: number, y: number, p: HunterPose) {
   if (p.dir === 'down' || p.dir === 'up') {
     drawHunterFrontBack(ctx, x, y, p, p.dir === 'up');
@@ -282,7 +318,9 @@ export function drawHunter(ctx: C, x: number, y: number, p: HunterPose) {
   }
   const mv = p.moving ? 1 : 0;
   const w = p.walk;
-  const u = mv ? Math.abs(Math.cos(w)) * -1.2 : Math.sin(p.time * 2.2) * 0.35; // 上半身の上下動
+  // 予備動作：腰を落として構える
+  const wk = windOf(p);
+  const u = (mv ? Math.abs(Math.cos(w)) * -1.2 : Math.sin(p.time * 2.2) * 0.35) + Math.max(0, wk) * 1.3; // 上半身の上下動
   const skin = '#f0c29a';
   const skinD = '#d9a47c';
   const shirt = '#dcc189';
@@ -492,13 +530,19 @@ export function drawHunter(ctx: C, x: number, y: number, p: HunterPose) {
     const k = p.attack >= 0 ? 1 - (1 - p.attack) ** 2 : 0;
     if (p.wtype === 'staff') {
       // 杖：ふだんは立てて持ち、攻撃では先を前へ突き出す
-      const a = p.attack >= 0 ? 0.3 + Math.sin(k * Math.PI) * 0.9 + k * 0.2 : mv ? 0.25 - Math.sin(w) * 0.25 : 0.25;
+      // 予備動作では杖を手前へ引いて、宝石に力をためる
+      // 技の予備動作では杖を頭の上へ高く掲げる
+      const ck = castOf(p);
+      const a = p.attack >= 0 ? 0.3 + Math.sin(k * Math.PI) * 0.9 + k * 0.2 : ck >= 0 ? 0.25 - ck * 3.1 : wk >= 0 ? 0.25 - wk * 0.8 : mv ? 0.25 - Math.sin(w) * 0.25 : 0.25;
       const hand = arm(ctx, 1.5, -25 + u, a, 10.5, 3.7, shirt, skin);
-      const tilt = p.attack >= 0 ? 0.12 + Math.sin(k * Math.PI) * 1.1 : 0.12;
-      drawStaff(ctx, hand.hx, hand.hy, tilt, p.weapon, p.weaponPlus, p.attack >= 0 ? 1 - p.attack : 0, p.time);
+      const tilt = p.attack >= 0 ? 0.12 + Math.sin(k * Math.PI) * 1.1 : ck >= 0 ? 0.12 - ck * 0.12 : wk >= 0 ? 0.12 - wk * 0.5 : 0.12;
+      drawStaff(ctx, hand.hx, hand.hy, tilt, p.weapon, p.weaponPlus, p.attack >= 0 ? 1 - p.attack : Math.max(0, wk), p.time);
     } else {
       // 盾：腕を前に出して構え、攻撃では前へ突き出す
-      const a = 0.7 + (p.attack >= 0 ? Math.sin(k * Math.PI) * 0.8 : mv ? -Math.sin(w) * 0.15 : 0);
+      // 予備動作では盾を体へ引きつける
+      // 技の予備動作では盾を顔の前まで掲げる
+      const ck = castOf(p);
+      const a = 0.7 + (p.attack >= 0 ? Math.sin(k * Math.PI) * 0.8 : ck >= 0 ? ck * 1.3 : wk >= 0 ? -wk * 0.9 : mv ? -Math.sin(w) * 0.15 : 0);
       const hand = arm(ctx, 1.5, -25 + u, a, 10.5, 3.7, shirt, skin);
       drawShield(ctx, hand.hx + 1.5, hand.hy - 1, 'side', p.weapon, p.weaponPlus);
     }
@@ -511,9 +555,15 @@ export function drawHunter(ctx: C, x: number, y: number, p: HunterPose) {
     a = -2.3 + k * 3.4;
   } else {
     a = mv ? -Math.sin(w) * 0.6 : 0.18;
+    // 予備動作：剣を頭の後ろへ振りかぶる（振り下ろしの始まりの構えまで）
+    if (wk >= 0) a += (-2.3 - a) * wk;
   }
   const hand = arm(ctx, 1.5, -25 + u, a, 10.5, 3.7, shirt, skin);
   drawShortSword(ctx, hand.hx, hand.hy, a + 1.35, p.weapon, p.weaponPlus);
+  if (wk > 0.5) {
+    const len = (BLADES[p.weapon ?? 'dagger'] ?? BLADES.dagger).len;
+    glint(ctx, hand.hx + Math.sin(a + 1.35) * len, hand.hy + Math.cos(a + 1.35) * len, 4.5 * (wk - 0.5) * 2, p.time);
+  }
   if (p.attack >= 0 && p.attack < 0.7) {
     ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - p.attack)})`;
     ctx.lineWidth = 1.2;
@@ -532,7 +582,8 @@ export function drawHunter(ctx: C, x: number, y: number, p: HunterPose) {
 function drawHunterFrontBack(ctx: C, x: number, y: number, p: HunterPose, back: boolean) {
   const mv = p.moving ? 1 : 0;
   const w = p.walk;
-  const u = mv ? -Math.abs(Math.cos(w)) * 1.2 : Math.sin(p.time * 2.2) * 0.35;
+  const wk = windOf(p);
+  const u = (mv ? -Math.abs(Math.cos(w)) * 1.2 : Math.sin(p.time * 2.2) * 0.35) + Math.max(0, wk) * 1.3;
   const sway = mv ? Math.sin(w) * 0.5 : 0;
   const skin = '#f0c29a';
   const skinD = '#d9a47c';
@@ -554,11 +605,17 @@ function drawHunterFrontBack(ctx: C, x: number, y: number, p: HunterPose, back: 
   const kk = p.attack >= 0 ? Math.sin((1 - (1 - p.attack) ** 2) * Math.PI) : 0;
   if (p.wtype === 'staff') {
     // 杖：体の横に立てて持ち、攻撃では掲げる
-    hand = { x: sd * (8.4 - kk * 1.5), y: -15.5 + u - kk * 8 + (mv && p.attack < 0 ? Math.sin(w) * 1.5 : 0) };
+    hand = { x: sd * (8.4 - kk * 1.5), y: -15.5 + u - kk * 8 + Math.max(0, wk) * 2.5 + (mv && p.attack < 0 ? Math.sin(w) * 1.5 : 0) };
+    // 技の予備動作では頭の上へ高く掲げる
+    const ck = castOf(p);
+    if (ck >= 0 && p.attack < 0) hand = { x: sd * (8.4 - ck * 2.5), y: -15.5 + u - ck * 22 };
     bladeA = 0;
   } else if (p.wtype === 'shield') {
     // 盾：体の横に構え、攻撃では体の前（背中向きなら奥）へ突き出す
-    hand = { x: sd * (7.5 - kk * 6), y: -18 + u - (back ? kk * 8 : -kk * 2) + (mv && p.attack < 0 ? Math.sin(w) * 1 : 0) };
+    hand = { x: sd * (7.5 - kk * 6 + Math.max(0, wk) * 1.5), y: -18 + u - (back ? kk * 8 : -kk * 2) - Math.max(0, wk) * 3 + (mv && p.attack < 0 ? Math.sin(w) * 1 : 0) };
+    // 技の予備動作では体の前に高く構える
+    const ck = castOf(p);
+    if (ck >= 0 && p.attack < 0) hand = { x: sd * (7.5 - ck * 5.5), y: -18 + u - ck * 7 };
     bladeA = 0;
   } else if (p.attack >= 0) {
     const k = 1 - (1 - p.attack) ** 2;
@@ -574,10 +631,16 @@ function drawHunterFrontBack(ctx: C, x: number, y: number, p: HunterPose, back: 
   } else {
     hand = { x: sd * 8.4, y: -15.5 + u + (mv ? Math.sin(w) * 1.5 : 0) };
     bladeA = sd * 0.4;
+    if (wk >= 0) {
+      // 予備動作：正面は頭の上へ振りかぶり、背中は腰の横へ低く構える（振りの始まりの構えまで）
+      const to = back ? { x: sd * 9.6, y: -12.5 + u, a: sd * 0.9 } : { x: sd * 9.5, y: -39 + u, a: Math.PI * 0.9 };
+      hand = { x: hand.x + (to.x - hand.x) * wk, y: hand.y + (to.y - hand.y) * wk };
+      bladeA += (to.a - bladeA) * wk;
+    }
   }
   const swordArm = () => {
     if (p.wtype === 'staff') {
-      drawStaff(ctx, hand.x, hand.y, sd * 0.08, p.weapon, p.weaponPlus, p.attack >= 0 ? 1 - p.attack : 0, p.time);
+      drawStaff(ctx, hand.x, hand.y, sd * 0.08, p.weapon, p.weaponPlus, p.attack >= 0 ? 1 - p.attack : Math.max(0, wk), p.time);
     } else if (p.wtype !== 'shield') drawShortSword(ctx, hand.x, hand.y, bladeA, p.weapon, p.weaponPlus);
     ctx.strokeStyle = shirt;
     ctx.lineWidth = 3.6;
@@ -1135,10 +1198,234 @@ function drawShortSword(ctx: C, x: number, y: number, a: number, weapon = 'dagge
 
 // ================================================================ 敵
 
-export function drawEnemy(ctx: C, e: Enemy, time: number) {
-  const moving = e.stun <= 0 && (e.aggro || e.wx !== 0 || e.wy !== 0);
+/**
+ * 敵の頭上の感情アイコン（吹き出し）。(x, y) は吹き出しのしっぽの先。
+ * 「!」は跳ねるように飛び出して集中線が出る。「?」はゆらゆら首をかしげる。最後は薄れて消える。
+ */
+export function drawEmote(ctx: C, x: number, y: number, kind: '!' | '?', t: number, dur: number) {
+  const pop = Math.min(1, t / 0.16);
+  // 飛び出して少し行き過ぎてから戻る
+  const s = pop < 1 ? 1 + 2.4 * Math.pow(pop - 1, 3) + 1.4 * Math.pow(pop - 1, 2) : 1;
+  const alpha = Math.min(1, (dur - t) / 0.25);
+  if (alpha <= 0 || s <= 0) return;
   ctx.save();
-  ctx.translate(e.x, e.y + e.h / 2);
+  ctx.translate(x, y - (kind === '!' ? Math.max(0, Math.sin(Math.min(1, t / 0.3) * Math.PI)) * 3 : 0));
+  ctx.globalAlpha *= alpha;
+  if (kind === '?') ctx.rotate(Math.sin(t * 4.5) * 0.14);
+  ctx.scale(s, s);
+  // 吹き出し
+  ctx.beginPath();
+  ctx.roundRect(-6.5, -17.5, 13, 14, 5);
+  ctx.moveTo(-2.4, -3.8);
+  ctx.lineTo(0.4, 0.6);
+  ctx.lineTo(2.4, -3.8);
+  ctx.fillStyle = kind === '!' ? '#fff8e6' : '#eef4ff';
+  ctx.strokeStyle = '#2a1e2e';
+  ctx.lineWidth = 1.3;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.fill();
+  if (kind === '!') {
+    ctx.fillStyle = '#e8303a';
+    ctx.beginPath();
+    ctx.roundRect(-1.5, -15.4, 3, 6, 1.5);
+    ctx.fill();
+    circlePath(ctx, 0, -7, 1.55);
+    ctx.fill();
+    // 集中線（出た直後だけ）
+    const k = 1 - Math.min(1, t / 0.45);
+    if (k > 0) {
+      ctx.strokeStyle = `rgba(255,236,150,${k})`;
+      ctx.lineWidth = 1.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (const a of [-2.3, -1.57, -0.84]) {
+        const r0 = 11;
+        const r1 = 11 + 4 * (1 - k * 0.5);
+        ctx.moveTo(Math.cos(a) * r0, -10.5 + Math.sin(a) * r0);
+        ctx.lineTo(Math.cos(a) * r1, -10.5 + Math.sin(a) * r1);
+      }
+      ctx.stroke();
+    }
+  } else {
+    ctx.strokeStyle = '#3a72d0';
+    ctx.lineWidth = 2.1;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, -12.6, 2.4, Math.PI * 1.05, Math.PI * 2.3);
+    ctx.lineTo(0, -9.4);
+    ctx.stroke();
+    ctx.fillStyle = '#3a72d0';
+    circlePath(ctx, 0, -6.9, 1.2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** いまの攻撃の段階の進み具合（0〜1） */
+function atkK(e: Enemy): number {
+  const A = e.def.attack;
+  const dur = e.atk === 'wind' ? A.wind : e.atk === 'strike' ? A.strike : e.atk === 'rest' ? A.rest : 1;
+  return Math.min(1, e.atkT / dur);
+}
+
+/** 武器を振る構え。-1: 振りかぶりきった / 0: ふだん / +1: 振り抜いた */
+function swingPhase(e: Enemy, t: number): number {
+  const k = atkK(e);
+  switch (e.atk) {
+    case 'wind':
+      return -(1 - (1 - k) ** 2);
+    case 'strike':
+      return -1 + 2 * (1 - (1 - k) ** 3);
+    case 'rest':
+      return 1 - k;
+    default:
+      return e.aggro ? Math.sin(t * 5 + e.seed) * 0.12 : 0;
+  }
+}
+
+/** ゴーレムが両腕を振り上げている度合い（1 で頭の上、たたきつけると少し前へ） */
+function golemRaise(e: Enemy): number {
+  const k = atkK(e);
+  if (e.atk === 'wind') return 1 - (1 - k) ** 2;
+  if (e.atk === 'strike') return 1 - 0.8 * (1 - (1 - k) ** 3);
+  if (e.atk === 'rest') return 0.2 * (1 - k);
+  return 0;
+}
+
+/** まばたき中か（数秒に一度、一瞬だけ目を閉じる） */
+function blinking(e: Enemy, t: number): boolean {
+  return (t + e.seed * 1.7) % 3.6 < 0.13;
+}
+
+/** 黒目がちの丸い目（光が大小2つ）。closed ならまばたき中の線。smug なら上が平らな、たくらみ顔の目 */
+function cuteEye(ctx: C, x: number, y: number, rx: number, ry: number, closed: boolean, color: string, smug = false) {
+  if (closed) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(0.7, rx * 0.45);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - rx, y);
+    ctx.quadraticCurveTo(x, y + ry * 0.55, x + rx, y);
+    ctx.stroke();
+    return;
+  }
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  if (smug) ctx.ellipse(x, y - ry * 0.2, rx, ry * 0.85, 0, 0, Math.PI);
+  else ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  if (!smug) {
+    circlePath(ctx, x - rx * 0.3, y - ry * 0.38, rx * 0.46);
+    ctx.fill();
+  }
+  circlePath(ctx, x + rx * 0.35, y + ry * 0.35, rx * 0.22);
+  ctx.fill();
+}
+
+/** ほっぺの赤み */
+function blush(ctx: C, x: number, y: number, rx: number, ry: number, alpha = 0.45) {
+  ctx.fillStyle = `rgba(255,110,140,${alpha})`;
+  ellipsePath(ctx, x, y, rx, ry);
+  ctx.fill();
+}
+
+/** 怒り眉。inward の向き（+1: 右 / -1: 左）が下がる */
+function angryBrow(ctx: C, x: number, y: number, len: number, inward: number, color: string, width = 0.9) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - (inward * len) / 2, y - len * 0.22);
+  ctx.lineTo(x + (inward * len) / 2, y + len * 0.22);
+  ctx.stroke();
+}
+
+/** 骸骨の目に灯る火。怒っているときは炎が立ちのぼる（lean: 炎がなびく向き） */
+function eyeFlame(ctx: C, x: number, y: number, t: number, seed: number, fierce: boolean, lean = 0) {
+  glow(ctx, x, y, fierce ? 4.6 : 3, '#ff4030', fierce ? 0.8 : 0.55);
+  if (fierce) {
+    const f = Math.sin(t * 23 + seed) * 0.6 + Math.sin(t * 37 + seed * 2) * 0.4;
+    const h = 4.4 + f * 0.9;
+    ctx.fillStyle = lin(ctx, 0, y - h, 0, y + 1, [
+      [0, 'rgba(255,220,120,0)'],
+      [0.35, '#ffb040'],
+      [1, '#ff3a20'],
+    ]);
+    ctx.beginPath();
+    ctx.moveTo(x - 1.1, y);
+    ctx.quadraticCurveTo(x - 1.2, y - h * 0.5, x + lean + f * 0.4, y - h);
+    ctx.quadraticCurveTo(x + 1.2, y - h * 0.5, x + 1.1, y);
+    ctx.arc(x, y, 1.1, 0, Math.PI);
+    ctx.fill();
+  }
+  ctx.fillStyle = fierce ? '#ffe080' : '#ff6040';
+  circlePath(ctx, x, y, fierce ? 0.85 : 0.6);
+  ctx.fill();
+}
+
+/**
+ * ゴーストの顔。eyes: [x, 大きさ, 内側の向き]、mx: 口の位置、side: 横向きなら 1。
+ * ふだんは「お」の口のきょとん顔、気づくとたくらみ顔でにやりと笑い、舌を出す。
+ */
+function ghostFace(ctx: C, e: Enemy, t: number, eyes: [number, number, number][], mx: number, side: number) {
+  const angry = e.aggro;
+  const closed = !angry && blinking(e, t);
+  for (const [x, k, inward] of eyes) {
+    blush(ctx, x - inward * (side ? 0.4 : 1.3), -16.4, 1.7 * k, 0.9, 0.55);
+    cuteEye(ctx, x, -19.6, 1.45 * k, 2.1, closed, '#28285a', angry);
+  }
+  ctx.fillStyle = '#3a2a5a';
+  if (angry) {
+    ctx.beginPath();
+    ctx.moveTo(mx - 2.4, -15.8);
+    ctx.quadraticCurveTo(mx, -14.8, mx + 2.4, -15.8);
+    ctx.quadraticCurveTo(mx, -11.8, mx - 2.4, -15.8);
+    ctx.fill();
+    ctx.fillStyle = '#ff7a9a';
+    ellipsePath(ctx, mx + 0.6 + side * 0.4, -13.5 + Math.sin(t * 6) * 0.2, 1.1, 1.3);
+    ctx.fill();
+  } else {
+    ellipsePath(ctx, mx, -14.9 + Math.sin(t * 2.5 + e.seed) * 0.15, 0.95, 1.2);
+    ctx.fill();
+  }
+}
+
+/** ゴーストのまわりを回る2つの鬼火（奥にあるときは薄く） */
+function ghostWisps(ctx: C, e: Enemy, t: number) {
+  const a0 = ctx.globalAlpha;
+  for (let i = 0; i < 2; i++) {
+    const a = t * 1.6 + e.seed + i * Math.PI;
+    ctx.globalAlpha = a0 * (Math.sin(a) < 0 ? 0.5 : 0.9);
+    wisp(ctx, Math.cos(a) * 14, -12 + Math.sin(a) * 3 + Math.sin(t * 3 + i) * 1.5, e.aggro ? 1.35 : 1.1, t + i);
+  }
+  ctx.globalAlpha = a0;
+}
+
+/** ゴーストのまわりを漂う小さな鬼火 */
+function wisp(ctx: C, x: number, y: number, s: number, t: number) {
+  glow(ctx, x, y, 5 * s, '#90b0ff', 0.45);
+  const f = Math.sin(t * 15) * 0.5;
+  ctx.fillStyle = rad(ctx, x, y + 0.5 * s, 0.2, x, y, 3 * s, [
+    [0, '#ffffff'],
+    [0.5, '#c8d8ff'],
+    [1, 'rgba(120,150,255,0.2)'],
+  ]);
+  ctx.beginPath();
+  ctx.moveTo(x - 1.6 * s, y);
+  ctx.quadraticCurveTo(x - 1.4 * s, y - 2.2 * s, x + f * s, y - 4.2 * s);
+  ctx.quadraticCurveTo(x + 1.4 * s, y - 2.2 * s, x + 1.6 * s, y);
+  ctx.arc(x, y, 1.6 * s, 0, Math.PI);
+  ctx.fill();
+}
+
+export function drawEnemy(ctx: C, e: Enemy, time: number) {
+  const moving = e.stun <= 0 && e.atk === 'none' && (e.aggro || e.wx !== 0 || e.wy !== 0);
+  ctx.save();
+  // 予備動作のあいだは力をためて小刻みに震える
+  const quiver = e.atk === 'wind' ? Math.sin(time * 70 + e.seed) * 0.7 * atkK(e) : 0;
+  ctx.translate(e.x + quiver, e.y + e.h / 2);
   if (e.def.scale) ctx.scale(e.def.scale, e.def.scale);
   if (e.dir !== 'side') {
     drawEnemyFrontBack(ctx, e, time, moving, e.dir === 'up');
@@ -1170,55 +1457,142 @@ export function drawEnemy(ctx: C, e: Enemy, time: number) {
 
 /** 飛ぶ敵の高さ（影と本体の距離） */
 export function hoverOf(e: Enemy, time: number): number {
-  if (e.def.id === 'bat') return 14 + Math.sin(time * 4 + e.seed) * 3;
+  if (e.def.id === 'bat') {
+    // 予備動作で舞い上がり、急降下して飛びかかる
+    const k = atkK(e);
+    const up = e.atk === 'wind' ? 8 * (1 - (1 - k) ** 2) : e.atk === 'strike' ? 8 - 16 * k : e.atk === 'rest' ? -8 * (1 - k) : 0;
+    return Math.max(3, 14 + up + Math.sin(time * 4 + e.seed) * 3);
+  }
   if (e.def.id === 'ghost') return 8 + Math.sin(time * 2.5 + e.seed) * 2.5;
   return 0;
 }
 
-function drawSlime(ctx: C, e: Enemy, t: number) {
-  const sq = Math.sin(e.anim * 7) * 0.13;
-  const w = 13 * (1 + sq);
-  const h = 15 * (1 - sq);
-  groundShadow(ctx, 0, 0, 14, 4.5);
-  ctx.scale(e.facing, 1);
-  ctx.fillStyle = rad(ctx, -w * 0.3, -h * 0.75, 1, 0, -h * 0.4, w * 1.35, [
-    [0, '#c8f7b0'],
-    [0.35, '#64c858'],
-    [0.85, '#2f8a33'],
-    [1, '#1f5e24'],
-  ]);
+/** スライムの体の輪郭。しずくのように頭のてっぺんがちょこんととがる（tipX: とがりの位置） */
+function slimePath(ctx: C, w: number, h: number, tipX: number) {
   ctx.beginPath();
   ctx.moveTo(-w, -0.5);
-  ctx.bezierCurveTo(-w * 1.05, -h * 1.25, w * 1.05, -h * 1.25, w, -0.5);
+  ctx.bezierCurveTo(-w * 1.08, -h * 0.8, tipX - w * 0.42, -h * 1.0, tipX, -h * 1.22);
+  ctx.bezierCurveTo(tipX + w * 0.42, -h * 1.0, w * 1.08, -h * 0.8, w, -0.5);
   ctx.quadraticCurveTo(0, 1.8, -w, -0.5);
+}
+
+/** スライムの体（ぷるぷるのゼリー） */
+function slimeBody(ctx: C, e: Enemy, t: number, w: number, h: number, tipX: number, lx: number, back: boolean) {
+  ctx.fillStyle = rad(
+    ctx,
+    lx,
+    -h * 0.78,
+    1,
+    0,
+    -h * 0.4,
+    w * 1.4,
+    back
+      ? [
+          [0, '#b4f09a'],
+          [0.35, '#58bc4a'],
+          [0.85, '#27822e'],
+          [1, '#1a5a20'],
+        ]
+      : [
+          [0, '#d4fcbc'],
+          [0.35, '#6cd45c'],
+          [0.85, '#319238'],
+          [1, '#1f6226'],
+        ],
+  );
+  slimePath(ctx, w, h, tipX);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(16,60,20,0.55)';
+  ctx.strokeStyle = 'rgba(16,60,20,0.6)';
   ctx.lineWidth = 0.8;
+  ctx.stroke();
+  // すその照り返し
+  ctx.strokeStyle = 'rgba(200,255,170,0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.75, -1.2);
+  ctx.quadraticCurveTo(0, 0.6, w * 0.75, -1.2);
   ctx.stroke();
   // 中の泡
-  ctx.fillStyle = 'rgba(220,255,210,0.28)';
-  circlePath(ctx, -w * 0.25, -h * 0.35, 1.6);
+  ctx.fillStyle = 'rgba(220,255,210,0.3)';
+  circlePath(ctx, -lx * 0.6 + w * 0.05, -h * 0.3, 1.6);
   ctx.fill();
-  circlePath(ctx, w * 0.05, -h * 0.2 + Math.sin(t * 2 + e.seed) * 0.8, 1);
+  circlePath(ctx, lx * 0.2, -h * 0.2 + Math.sin(t * 2 + e.seed) * 0.8, 1);
   ctx.fill();
-  // つや
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ellipsePath(ctx, -w * 0.38, -h * 0.72, 3.2, 1.7, -0.6);
+  // つや（大きな照りと、小さな星）
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ellipsePath(ctx, lx, -h * 0.74, 3.2, 1.6, lx < 0 ? -0.6 : 0.6);
   ctx.fill();
-  // 目
-  for (const ex of [w * 0.28, w * 0.66]) {
-    ctx.fillStyle = '#fff';
-    ellipsePath(ctx, ex, -h * 0.55, 2, 2.6);
-    ctx.fill();
-    ctx.fillStyle = '#132';
-    ellipsePath(ctx, ex + 0.7, -h * 0.5, 1.1, 1.6);
-    ctx.fill();
+  circlePath(ctx, lx + (lx < 0 ? 3.2 : -3.2), -h * 0.92, 0.8);
+  ctx.fill();
+}
+
+/** スライムの顔。eyes: [x, 大きさ, 内側の向き]。怒るとまゆがつり上がり、口を開けて牙を見せる */
+function slimeFace(ctx: C, e: Enemy, t: number, eyes: [number, number, number][], ey: number, mx: number, my: number) {
+  const angry = e.aggro;
+  const closed = !angry && blinking(e, t);
+  for (const [x, k, inward] of eyes) {
+    blush(ctx, x - inward * 0.8, ey + 3.2, 2 * k, 1.1, 0.5);
+    cuteEye(ctx, x, ey, 2.1 * k, angry ? 2.3 : 2.8, closed, '#12301a');
+    if (angry) angryBrow(ctx, x, ey - 3.6, 3.6 * k, inward, '#174018', 0.9);
   }
-  ctx.strokeStyle = '#1d4a1f';
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.arc(w * 0.5, -h * 0.3, 1.6, 0.2, Math.PI - 0.2);
-  ctx.stroke();
+  if (angry) {
+    ctx.fillStyle = '#5a1a22';
+    ellipsePath(ctx, mx, my + 0.3, 1.9, 1.4);
+    ctx.fill();
+    ctx.fillStyle = '#ff8aa0';
+    ellipsePath(ctx, mx, my + 1, 1.1, 0.5);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(mx - 1.3, my - 0.9);
+    ctx.lineTo(mx - 0.8, my + 0.5);
+    ctx.lineTo(mx - 0.3, my - 1);
+    ctx.fill();
+  } else {
+    // ω の口
+    ctx.strokeStyle = '#1d4a1f';
+    ctx.lineWidth = 0.75;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(mx - 0.85, my, 0.85, 0.15, Math.PI - 0.15);
+    ctx.moveTo(mx + 1.7 - 0.02, my + 0.1);
+    ctx.arc(mx + 0.85, my, 0.85, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+  }
+}
+
+/** スライムの伸び縮み（sq: 正で横につぶれる）と跳び上がった高さ */
+function slimePose(e: Enemy): { sq: number; lift: number } {
+  const k = atkK(e);
+  // 予備動作でぎゅっと縮み、跳びかかって、着地でぷるんと揺れる
+  if (e.atk === 'wind') return { sq: 0.3 * (1 - (1 - k) ** 2), lift: 0 };
+  if (e.atk === 'strike') return { sq: -0.2, lift: Math.sin(k * Math.PI) * 12 };
+  if (e.atk === 'rest') return { sq: 0.22 * (1 - k) * Math.cos(k * 14), lift: 0 };
+  return { sq: Math.sin(e.anim * 7) * 0.13, lift: 0 };
+}
+
+function drawSlime(ctx: C, e: Enemy, t: number) {
+  const { sq, lift } = slimePose(e);
+  const w = 13 * (1 + sq);
+  const h = 15 * (1 - sq);
+  groundShadow(ctx, 0, 0, 14 - lift * 0.4, 4.5 - lift * 0.12);
+  ctx.translate(0, -lift);
+  ctx.scale(e.facing, 1);
+  // てっぺんは後ろへなびき、体より少し遅れて揺れる
+  const tip = -w * 0.22 + Math.sin(e.anim * 7 - 0.9) * 1.3;
+  slimeBody(ctx, e, t, w, h, tip, -w * 0.4, false);
+  slimeFace(
+    ctx,
+    e,
+    t,
+    [
+      [w * 0.24, 1, 1],
+      [w * 0.64, 0.8, 1],
+    ],
+    -h * 0.52,
+    w * 0.46,
+    -h * 0.27,
+  );
 }
 
 function batWing(ctx: C, tipY: number, color: string, dx: number) {
@@ -1248,32 +1622,7 @@ function drawBat(ctx: C, e: Enemy, t: number) {
   ctx.scale(e.facing, 1);
   const flap = Math.sin(e.anim * 16);
   batWing(ctx, -2 - flap * 11, '#3c2856', 3);
-  // 体
-  ctx.fillStyle = rad(ctx, 1, -2, 0.5, 0, 0, 6, [
-    [0, '#8a6ab0'],
-    [1, '#3e2a5a'],
-  ]);
-  ellipsePath(ctx, 0, 0, 5.5, 4.6);
-  ctx.fill();
-  ctx.fillStyle = '#4a3268';
-  ctx.beginPath();
-  ctx.moveTo(1, -3.5);
-  ctx.lineTo(2, -8.5);
-  ctx.lineTo(3.6, -3);
-  ctx.moveTo(-1.5, -3.6);
-  ctx.lineTo(-1.6, -8);
-  ctx.lineTo(0.6, -3.6);
-  ctx.fill();
-  glow(ctx, 3.6, -1, 3, '#ff3030', 0.7);
-  ctx.fillStyle = '#ff4a4a';
-  circlePath(ctx, 3.6, -1, 0.9);
-  ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  ctx.moveTo(3.4, 2);
-  ctx.lineTo(3.9, 3.6);
-  ctx.lineTo(4.4, 2);
-  ctx.fill();
+  batBody(ctx, e, t, false, true);
   batWing(ctx, -2 - Math.sin(e.anim * 16 + 0.4) * 12, '#6a4c94', 0);
 }
 
@@ -1314,6 +1663,17 @@ function drawGoblin(ctx: C, e: Enemy, t: number, moving: boolean) {
   ctx.fill();
   ctx.fillStyle = '#4a3018';
   ctx.fillRect(-6.5, -14 + u, 13, 1.8);
+  fangNecklace(
+    ctx,
+    [
+      [0, -22.6 + u],
+      [1.8, -20.6 + u],
+      [3.2, -19.6 + u],
+      [4.6, -19.6 + u],
+      [5.4, -20.8 + u],
+    ],
+    1.8,
+  );
   // 手前の脚
   const f = lp(w);
   limb(ctx, 1, -10 + u, f.fx + 1, f.fy - 0.8, 5.5, 3.8, skin);
@@ -1335,12 +1695,17 @@ function drawGoblin(ctx: C, e: Enemy, t: number, moving: boolean) {
   ]);
   circlePath(ctx, 1.5, hy, 7);
   ctx.fill();
+  bandana(ctx, 1.5, hy, t, e.seed, 'side');
   ctx.fillStyle = skin;
   ctx.beginPath();
   ctx.moveTo(6.5, hy - 1.5);
   ctx.quadraticCurveTo(12, hy + 1, 7.5, hy + 2.5);
   ctx.fill();
-  glow(ctx, 4.8, hy - 1.8, 2.6, '#ffe040', 0.5);
+  warPaint(ctx, [
+    [2.2, hy + 0.4, 4.6, hy + 0.9],
+    [2.4, hy + 1.6, 4.8, hy + 2.1],
+  ]);
+  glow(ctx, 4.8, hy - 1.8, e.aggro ? 4.2 : 2.6, '#ffe040', e.aggro ? 0.9 : 0.5);
   ctx.fillStyle = '#ffe24a';
   ellipsePath(ctx, 4.8, hy - 1.8, 1.6, 1.2);
   ctx.fill();
@@ -1364,9 +1729,100 @@ function drawGoblin(ctx: C, e: Enemy, t: number, moving: boolean) {
   ctx.fillRect(4, hy + 3.6, 0.9, 1.1);
   ctx.fillRect(6, hy + 3.5, 0.9, 1.1);
   // こん棒
-  const swing = e.aggro ? Math.sin(t * 9 + e.seed) * 0.5 : 0;
-  const hand = arm(ctx, 1.5, -20 + u, 0.9 + swing, 8, 3.2, skin, skin);
-  drawClub(ctx, hand.hx, hand.hy, -1.1 + swing);
+  // こん棒：予備動作で後ろへ振りかぶり、一気に前へ振り下ろす
+  const ph = swingPhase(e, t);
+  const hand = arm(ctx, 1.5, -20 + u, 0.9 + ph * (ph < 0 ? 3.3 : 0.8), 8, 3.2, skin, skin);
+  drawClub(ctx, hand.hx, hand.hy, -1.1 + ph * (ph < 0 ? 1.6 : 1.5));
+}
+
+/** ゴブリンの赤いバンダナ。cx, hy: 頭の中心。結び目のしっぽは風になびく */
+function bandana(ctx: C, cx: number, hy: number, t: number, seed: number, view: 'side' | 'front' | 'back') {
+  const tail = (x0: number, y0: number, dx: number, dy: number, ph: number) => {
+    const wv = Math.sin(t * 9 + seed + ph) * 1.1;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 - 0.9);
+    ctx.quadraticCurveTo(x0 + dx * 0.5, y0 + dy * 0.5 - 1 + wv, x0 + dx, y0 + dy + wv * 1.5);
+    ctx.lineTo(x0 + dx * 0.85, y0 + dy + 1.8 + wv * 1.5);
+    ctx.quadraticCurveTo(x0 + dx * 0.5, y0 + dy * 0.5 + 1 + wv, x0, y0 + 0.9);
+    ctx.fill();
+  };
+  ctx.fillStyle = '#9a2620';
+  if (view === 'side') {
+    tail(cx - 6.4, hy - 2.6, -7, 1, 0);
+    tail(cx - 6.4, hy - 2.2, -5.5, 4.5, 1.7);
+  } else if (view === 'front') {
+    tail(cx + 6.2, hy - 2.6, 5, 2.5, 0);
+  } else {
+    tail(cx, hy - 1.6, -3, 5, 0);
+    tail(cx, hy - 1.6, 3, 4.5, 1.7);
+  }
+  ctx.fillStyle = lin(ctx, 0, hy - 8, 0, hy - 1, [
+    [0, '#ec5a44'],
+    [1, '#a2241c'],
+  ]);
+  ctx.beginPath();
+  let edge: [number, number, number, number, number, number];
+  if (view === 'side') {
+    ctx.arc(cx, hy, 7.5, Math.PI * 1.08, Math.PI * 1.82);
+    edge = [cx, hy - 6.4, cx - 7.25, hy - 1.85, cx + 6.3, hy - 4];
+  } else if (view === 'front') {
+    ctx.arc(cx, hy, 7.5, Math.PI * 1.13, Math.PI * 1.87);
+    edge = [cx, hy - 7, cx - 6.9, hy - 2.95, cx + 6.9, hy - 2.95];
+  } else {
+    ctx.arc(cx, hy, 7.5, Math.PI, Math.PI * 2);
+    edge = [cx, hy - 3, cx - 7.5, hy, cx + 7.5, hy];
+  }
+  ctx.quadraticCurveTo(edge[0], edge[1], edge[2], edge[3]);
+  ctx.fill();
+  // 縁どりと白い水玉
+  ctx.strokeStyle = '#5e1210';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(edge[4], edge[5]);
+  ctx.quadraticCurveTo(edge[0], edge[1], edge[2], edge[3]);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,240,220,0.8)';
+  const dots: [number, number][] = view === 'side' ? [[-2, -5.6], [2.5, -6.3], [-4.5, -3.6]] : view === 'front' ? [[-3.2, -5.4], [0, -6.6], [3.2, -5.4]] : [[-3.5, -4], [0, -5.5], [3.5, -4], [-1.8, -2.4], [1.8, -2.4]];
+  for (const [dx, dy] of dots) {
+    circlePath(ctx, cx + dx, hy + dy, 0.55);
+    ctx.fill();
+  }
+  if (view !== 'front') {
+    ctx.fillStyle = '#b8302a';
+    circlePath(ctx, view === 'side' ? cx - 6.6 : cx, view === 'side' ? hy - 2.4 : hy - 1.6, 1.6);
+    ctx.fill();
+  }
+}
+
+/** ゴブリンの牙の首飾り。pts: 牙をぶら下げる位置 */
+function fangNecklace(ctx: C, pts: [number, number][], sag: number) {
+  ctx.strokeStyle = '#3a2412';
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.stroke();
+  ctx.fillStyle = '#f2ead2';
+  ctx.beginPath();
+  for (const [x, y] of pts.slice(1, -1)) {
+    ctx.moveTo(x - 0.7, y);
+    ctx.lineTo(x, y + sag);
+    ctx.lineTo(x + 0.7, y);
+  }
+  ctx.fill();
+}
+
+/** ゴブリンのほおの戦化粧 */
+function warPaint(ctx: C, lines: [number, number, number, number][]) {
+  ctx.strokeStyle = 'rgba(200,40,30,0.85)';
+  ctx.lineWidth = 0.7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const [x0, y0, x1, y1] of lines) {
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+  }
+  ctx.stroke();
 }
 
 /** ゴブリンのトゲこん棒。rot の方向（+x）へ伸びる */
@@ -1396,6 +1852,132 @@ function drawClub(ctx: C, x: number, y: number, rot: number) {
   ctx.restore();
 }
 
+/** 骸骨のぼろぼろのマフラーのはし。(x0, y0) から (dx, dy) の向きへ伸び、波打ってなびく */
+function scarfTail(ctx: C, x0: number, y0: number, dx: number, dy: number, t: number, ph: number, wide = 1.3) {
+  const len = Math.hypot(dx, dy);
+  const nx = -dy / len;
+  const ny = dx / len;
+  const n = 5;
+  const at = (k: number, side: number) => {
+    const wv = Math.sin(t * 8 + ph - k * 3) * 1.4 * k;
+    const half = wide * (1 - k * 0.25) * side;
+    return [x0 + dx * k + nx * (half + wv), y0 + dy * k + ny * (half + wv)];
+  };
+  ctx.fillStyle = lin(ctx, x0, y0, x0 + dx, y0 + dy, [
+    [0, '#b02a34'],
+    [1, '#6a1420'],
+  ]);
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const [x, y] = at(i / n, -1);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  // 裂けた先
+  const [ex, ey] = at(1, 0);
+  ctx.lineTo(ex + dx * 0.1, ey + dy * 0.1);
+  ctx.lineTo(ex - dx * 0.04, ey - dy * 0.04);
+  for (let i = n; i >= 0; i--) {
+    const [x, y] = at(i / n, 1);
+    ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** 骸骨の首に巻いたマフラー */
+function scarfWrap(ctx: C, x: number, y: number, rx: number) {
+  ctx.fillStyle = lin(ctx, 0, y - 2, 0, y + 2, [
+    [0, '#c43a42'],
+    [1, '#7a1824'],
+  ]);
+  ellipsePath(ctx, x, y, rx, 1.9);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(60,8,16,0.6)';
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(x - rx * 0.7, y + 0.2);
+  ctx.quadraticCurveTo(x, y + 1, x + rx * 0.7, y + 0.2);
+  ctx.stroke();
+}
+
+/** 骸骨の角つきの鉄かぶと。cx, hy: 頭蓋骨の中心 */
+function skullHelm(ctx: C, cx: number, hy: number, view: 'side' | 'front' | 'back') {
+  const horn = (bx: number, by: number, dir: number) => {
+    ctx.fillStyle = lin(ctx, bx, by, bx + dir * 6, by - 8, [
+      [0, '#efe4c4'],
+      [1, '#8a7a5a'],
+    ]);
+    ctx.beginPath();
+    ctx.moveTo(bx - dir * 0.4, by + 1.5);
+    ctx.quadraticCurveTo(bx + dir * 5.8, by + 0.6, bx + dir * 6.4, by - 7.6);
+    ctx.quadraticCurveTo(bx + dir * 3.2, by - 2.4, bx + dir * 0.2, by - 1.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(90,74,50,0.6)';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    for (const k of [0.3, 0.55]) {
+      ctx.moveTo(bx + dir * (k * 5.4), by + 1.1 - k * 1.2);
+      ctx.lineTo(bx + dir * (k * 4.4 + 0.4), by - 1.8 - k * 1.6);
+    }
+    ctx.stroke();
+  };
+  const steel = lin(ctx, 0, hy - 8, 0, hy, [
+    [0, '#c4cad4'],
+    [0.5, '#7c828e'],
+    [1, '#454a54'],
+  ]);
+  let a0: number;
+  let a1: number;
+  if (view === 'side') {
+    horn(cx - 2.2, hy - 4.8, -1);
+    a0 = Math.PI;
+    a1 = Math.PI * 1.82;
+  } else {
+    for (const s of [-1, 1]) horn(cx + s * 5, hy - 3.8, s);
+    a0 = view === 'front' ? Math.PI + 0.42 : Math.PI - 0.1;
+    a1 = view === 'front' ? Math.PI * 2 - 0.42 : Math.PI * 2 + 0.1;
+  }
+  const r = 6.8;
+  const cy = hy - 0.5;
+  const sx = cx + Math.cos(a0) * r;
+  const sy = cy + Math.sin(a0) * r;
+  const ex = cx + Math.cos(a1) * r;
+  const ey = cy + Math.sin(a1) * r;
+  ctx.fillStyle = steel;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, a0, a1);
+  ctx.closePath();
+  ctx.fill();
+  // ふちの帯と鋲
+  ctx.strokeStyle = '#3a3e48';
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.lineTo(ex, ey);
+  ctx.stroke();
+  ctx.fillStyle = '#d8dce4';
+  for (const k of [0.2, 0.5, 0.8]) {
+    circlePath(ctx, sx + (ex - sx) * k, sy + (ey - sy) * k - 1.4, 0.45);
+    ctx.fill();
+  }
+  // てっぺんの照り
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 1.4, Math.PI * 1.3, Math.PI * 1.55);
+  ctx.stroke();
+  if (view === 'front') {
+    // 鼻当て
+    ctx.fillStyle = '#5a606c';
+    ctx.beginPath();
+    ctx.roundRect(cx - 0.6, ey - 0.6, 1.2, 3.6, 0.5);
+    ctx.fill();
+  }
+}
+
 function bone(ctx: C, x0: number, y0: number, x1: number, y1: number, w: number) {
   ctx.strokeStyle = '#e8e2cc';
   ctx.lineWidth = w;
@@ -1416,6 +1998,9 @@ function drawSkeleton(ctx: C, e: Enemy, t: number, moving: boolean) {
   groundShadow(ctx, 0, 0, 10, 3.6);
   ctx.scale(e.facing, 1);
   const lp = (ph: number) => ({ fx: Math.sin(ph) * 6 * mv, fy: -Math.max(0, Math.cos(ph)) * 2.5 * mv });
+  // マフラーのはし（歩くと後ろへ大きくなびく）
+  scarfTail(ctx, -1, -27.5 + u, -9 - mv * 2, 3 - mv * 2, t, e.seed);
+  scarfTail(ctx, -1, -27 + u, -6.5 - mv * 2, 5.5 - mv * 2, t, e.seed + 1.6, 1.1);
   // 奥の脚
   const b = lp(w + Math.PI);
   ctx.globalAlpha = 0.85;
@@ -1448,6 +2033,7 @@ function drawSkeleton(ctx: C, e: Enemy, t: number, moving: boolean) {
   ctx.fillStyle = '#e8e2cc';
   ellipsePath(ctx, f.fx + 2, f.fy - 0.8, 2.8, 1.2);
   ctx.fill();
+  scarfWrap(ctx, 0.3, -26.6 + u, 4.2);
   // 頭蓋骨
   const hy = -31 + u;
   ctx.fillStyle = rad(ctx, 2, hy - 3, 0.5, 1, hy, 7, [
@@ -1463,10 +2049,6 @@ function drawSkeleton(ctx: C, e: Enemy, t: number, moving: boolean) {
   ctx.fillStyle = '#1c1410';
   ellipsePath(ctx, 3.8, hy - 0.4, 1.8, 2.1);
   ctx.fill();
-  glow(ctx, 4, hy - 0.3, 3, '#ff4030', 0.55);
-  ctx.fillStyle = '#ff6040';
-  circlePath(ctx, 4, hy - 0.3, 0.6);
-  ctx.fill();
   ctx.fillStyle = '#1c1410';
   ctx.beginPath();
   ctx.moveTo(6.4, hy + 1.4);
@@ -1481,11 +2063,20 @@ function drawSkeleton(ctx: C, e: Enemy, t: number, moving: boolean) {
     ctx.lineTo(2.4 + i * 1.2, hy + 5.6);
   }
   ctx.stroke();
+  skullHelm(ctx, 1, hy, 'side');
+  eyeFlame(ctx, 4, hy - 0.3, t, e.seed, e.aggro, -1.2);
   // 錆びた剣を持つ腕
-  const swing = e.aggro ? Math.sin(t * 7 + e.seed) * 0.4 : 0;
-  bone(ctx, 1, -24 + u, 4, -18 + u, 1.8);
-  bone(ctx, 4, -18 + u, 8, -16 + u + swing * 3, 1.6);
-  drawRustySword(ctx, 8, -16 + u + swing * 3, -1.3 + swing);
+  // 予備動作で剣を頭の後ろへ振りかぶり、前へ斬りつける
+  const ph = swingPhase(e, t);
+  const aU = 0.46 + ph * (ph < 0 ? 2.6 : 0.8);
+  const aF = aU + (ph < 0 ? 0.65 + ph * 0.45 : 0.65);
+  const ex = 1 + Math.sin(aU) * 6.7;
+  const ey = -24 + u + Math.cos(aU) * 6.7;
+  const hx = ex + Math.sin(aF) * 4.5;
+  const hy2 = ey + Math.cos(aF) * 4.5;
+  bone(ctx, 1, -24 + u, ex, ey, 1.8);
+  bone(ctx, ex, ey, hx, hy2, 1.6);
+  drawRustySword(ctx, hx, hy2, -1.3 + ph * (ph < 0 ? 1.3 : 1.6));
 }
 
 /** 骸骨の錆びた剣。rot の方向（+x）へ伸びる */
@@ -1542,13 +2133,11 @@ function drawGhost(ctx: C, e: Enemy, t: number) {
   ctx.closePath();
   ctx.fill();
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#2a2a50';
-  ellipsePath(ctx, 2.5, -20, 1.5, 2.4);
-  ctx.fill();
-  ellipsePath(ctx, 6.2, -20, 1.3, 2.2);
-  ctx.fill();
-  ellipsePath(ctx, 4.8, -14.5, 1.4, 1.9);
-  ctx.fill();
+  ghostFace(ctx, e, t, [
+    [2.3, 1, 1],
+    [6.1, 0.82, 1],
+  ], 4.6, 1.4);
+  ghostWisps(ctx, e, t);
   // 腕
   ctx.strokeStyle = 'rgba(220,228,255,0.8)';
   ctx.lineWidth = 2.2;
@@ -1557,6 +2146,21 @@ function drawGhost(ctx: C, e: Enemy, t: number) {
   ctx.moveTo(6, -13);
   ctx.quadraticCurveTo(10, -11 + Math.sin(t * 4) * 1.5, 13, -14 + Math.sin(t * 4) * 2);
   ctx.stroke();
+  ghostCharge(ctx, e, t, 13.5, -14.5);
+}
+
+/** ゴーストが火の玉を撃つ前、手もとに火がたまっていく */
+function ghostCharge(ctx: C, e: Enemy, t: number, x: number, y: number) {
+  if (e.atk !== 'wind') return;
+  const k = atkK(e);
+  glow(ctx, x, y, 5 + 10 * k, '#ff8030', 0.35 + 0.45 * k);
+  ctx.fillStyle = rad(ctx, x, y, 0.2, x, y, 1 + 3 * k, [
+    [0, '#fff6c0'],
+    [0.5, '#ffb040'],
+    [1, 'rgba(255,90,30,0.4)'],
+  ]);
+  circlePath(ctx, x, y, (1 + 3 * k) * (0.9 + 0.1 * Math.sin(t * 30)));
+  ctx.fill();
 }
 
 function drawGolem(ctx: C, e: Enemy, t: number, moving: boolean) {
@@ -1575,7 +2179,9 @@ function drawGolem(ctx: C, e: Enemy, t: number, moving: boolean) {
   const backSwing = mv ? Math.sin(w) * 0.35 : 0;
   ctx.save();
   ctx.translate(-6, -42 + u);
-  ctx.rotate(backSwing);
+  // 予備動作で両腕を頭の上へ振り上げ、前へたたきつける
+  const raise = golemRaise(e);
+  ctx.rotate(backSwing - raise * (Math.PI - 0.6));
   ctx.fillStyle = '#5a5862';
   ctx.beginPath();
   ctx.roundRect(-5, 0, 10, 26, 4);
@@ -1624,7 +2230,7 @@ function drawGolem(ctx: C, e: Enemy, t: number, moving: boolean) {
   ellipsePath(ctx, 12, -22 + u, 3.5, 1.6);
   ctx.fill();
   // 胸の紋様
-  const pulse = 0.55 + Math.sin(t * 3 + e.seed) * 0.25;
+  const pulse = golemPulse(e, t);
   glow(ctx, 2, -34 + u, 12, '#ff8a30', pulse * 0.6);
   ctx.strokeStyle = `rgba(255,160,60,${pulse})`;
   ctx.lineWidth = 1.3;
@@ -1635,19 +2241,25 @@ function drawGolem(ctx: C, e: Enemy, t: number, moving: boolean) {
   ctx.moveTo(2, -34 + u);
   ctx.lineTo(8, -35 + u);
   ctx.stroke();
+  golemCrystals(ctx, e, t, [
+    [-12, -49 + u, -0.65, 7, 1.7],
+    [-10, -50 + u, -0.2, 11, 2.2],
+    [-7, -50.5 + u, 0.25, 6.5, 1.6],
+    [-18.5, -37 + u, -1.2, 6, 1.5],
+  ]);
   // 頭
   ctx.fillStyle = stone(4, -62, 18, -50);
   ctx.beginPath();
   ctx.roundRect(2, -61 + u, 15, 12, [4, 5, 2, 2]);
   ctx.fill();
-  glow(ctx, 13, -55.5 + u, 6, '#ffa030', 0.8);
+  glow(ctx, 13, -55.5 + u, e.aggro ? 9 : 6, '#ffa030', e.aggro ? 1 : 0.8);
   ctx.fillStyle = '#ffd070';
   ctx.fillRect(10.5, -56.5 + u, 5, 1.8);
   // 手前の腕
   const swing = mv ? -Math.sin(w) * 0.35 : 0.1;
   ctx.save();
   ctx.translate(8, -44 + u);
-  ctx.rotate(swing - 0.15);
+  ctx.rotate(swing - 0.15 - raise * (Math.PI - 0.4));
   ctx.fillStyle = stone(-6, 0, 6, 30);
   ctx.beginPath();
   ctx.roundRect(-5.5, 0, 11, 22, 4);
@@ -1683,74 +2295,31 @@ function drawEnemyFrontBack(ctx: C, e: Enemy, t: number, moving: boolean, back: 
 }
 
 function slimeFB(ctx: C, e: Enemy, t: number, back: boolean) {
-  const sq = Math.sin(e.anim * 7) * 0.13;
+  const { sq, lift } = slimePose(e);
   const w = 13 * (1 + sq);
   const h = 15 * (1 - sq);
-  groundShadow(ctx, 0, 0, 14, 4.5);
-  ctx.fillStyle = rad(
-    ctx,
-    back ? w * 0.25 : -w * 0.25,
-    -h * 0.8,
-    1,
-    0,
-    -h * 0.4,
-    w * 1.35,
-    back
-      ? [
-          [0, '#a8e894'],
-          [0.35, '#52b048'],
-          [0.85, '#277a2b'],
-          [1, '#1a521f'],
-        ]
-      : [
-          [0, '#c8f7b0'],
-          [0.35, '#64c858'],
-          [0.85, '#2f8a33'],
-          [1, '#1f5e24'],
-        ],
-  );
-  ctx.beginPath();
-  ctx.moveTo(-w, -0.5);
-  ctx.bezierCurveTo(-w * 1.05, -h * 1.25, w * 1.05, -h * 1.25, w, -0.5);
-  ctx.quadraticCurveTo(0, 1.8, -w, -0.5);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(16,60,20,0.55)';
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
-  // 中の泡
-  ctx.fillStyle = 'rgba(220,255,210,0.28)';
-  circlePath(ctx, w * 0.3, -h * 0.3, 1.5);
-  ctx.fill();
-  circlePath(ctx, -w * 0.2, -h * 0.22 + Math.sin(t * 2 + e.seed) * 0.8, 1);
-  ctx.fill();
+  groundShadow(ctx, 0, 0, 14 - lift * 0.4, 4.5 - lift * 0.12);
+  ctx.translate(0, -lift);
+  const tip = Math.sin(e.anim * 7 - 0.9) * 1.1;
+  slimeBody(ctx, e, t, w, h, tip, back ? w * 0.3 : -w * 0.42, back);
   if (back) {
-    // 透けて見える核と、てっぺんのつや
+    // 透けて見える核
     ctx.fillStyle = 'rgba(15,70,20,0.3)';
     ellipsePath(ctx, 0, -h * 0.45, w * 0.35, h * 0.25);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ellipsePath(ctx, w * 0.1, -h * 0.82, 4.2, 1.5);
-    ctx.fill();
   } else {
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ellipsePath(ctx, -w * 0.5, -h * 0.68, 3, 1.6, -0.7);
-    ctx.fill();
-    for (const ex of [-w * 0.3, w * 0.3]) {
-      ctx.fillStyle = '#fff';
-      ellipsePath(ctx, ex, -h * 0.5, 2.2, 2.8);
-      ctx.fill();
-      ctx.fillStyle = '#132';
-      ellipsePath(ctx, ex, -h * 0.45, 1.2, 1.7);
-      ctx.fill();
-      ctx.fillStyle = '#fff';
-      circlePath(ctx, ex + 0.4, -h * 0.5, 0.45);
-      ctx.fill();
-    }
-    ctx.strokeStyle = '#1d4a1f';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.arc(0, -h * 0.26, 1.8, 0.25, Math.PI - 0.25);
-    ctx.stroke();
+    slimeFace(
+      ctx,
+      e,
+      t,
+      [
+        [-w * 0.32, 1, 1],
+        [w * 0.32, 1, -1],
+      ],
+      -h * 0.5,
+      0,
+      -h * 0.25,
+    );
   }
 }
 
@@ -1766,35 +2335,82 @@ function batFB(ctx: C, e: Enemy, t: number, back: boolean) {
     batWing(ctx, -2 - flap * 11, back ? '#5a4282' : '#4a3268', -2.5);
     ctx.restore();
   }
+  batBody(ctx, e, t, back, false);
+}
+
+/**
+ * コウモリのまんまるの体・大きな耳・顔。side なら横向き（+x が前）。
+ * ふだんはつぶらな赤い目、気づくと目がつり上がって赤く光り、口を開けて牙を見せる。
+ */
+function batBody(ctx: C, e: Enemy, t: number, back: boolean, side: boolean) {
+  const angry = e.aggro;
+  const fur = back ? '#5a4282' : '#4a3268';
+  // 足
+  ctx.strokeStyle = '#2a1838';
+  ctx.lineWidth = 0.9;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const s of [-1, 1]) {
+    ctx.moveTo(s * 1.4, 4.8);
+    ctx.lineTo(s * 1.7, 6.9);
+  }
+  ctx.stroke();
+  // 耳
+  const ears: [number, number][] = side
+    ? [
+        [-1.4, -0.2],
+        [2.4, 0.3],
+      ]
+    : [
+        [-2.8, -0.38],
+        [2.8, 0.38],
+      ];
+  for (const [bx, tilt] of ears) {
+    ctx.fillStyle = fur;
+    ctx.beginPath();
+    ctx.moveTo(bx - 2.1, -3.4);
+    ctx.quadraticCurveTo(bx - 1.4 + tilt * 3, -9, bx + tilt * 6, -11.8);
+    ctx.quadraticCurveTo(bx + 2 + tilt * 2, -7, bx + 2.2, -3.2);
+    ctx.closePath();
+    ctx.fill();
+    if (!back) {
+      ctx.fillStyle = '#d68aae';
+      ctx.beginPath();
+      ctx.moveTo(bx - 0.9, -4.2);
+      ctx.quadraticCurveTo(bx - 0.5 + tilt * 3, -8.2, bx + tilt * 5.2, -10);
+      ctx.quadraticCurveTo(bx + 1.2 + tilt * 2, -6.8, bx + 1.2, -4);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
   // 体
   ctx.fillStyle = rad(
     ctx,
-    0,
-    -2,
+    side ? 1.5 : 0,
+    -2.5,
     0.5,
     0,
     0,
-    6.5,
+    7.2,
     back
       ? [
-          [0, '#6a5090'],
+          [0, '#6e5494'],
           [1, '#33224a'],
         ]
       : [
-          [0, '#8a6ab0'],
+          [0, '#9a7ac4'],
           [1, '#3e2a5a'],
         ],
   );
-  ellipsePath(ctx, 0, 0, 5.2, 5);
+  ellipsePath(ctx, 0, 0, side ? 6.4 : 6.6, 6);
   ctx.fill();
-  // 耳
-  ctx.fillStyle = '#4a3268';
+  // 頭のてっぺんのくせ毛
   ctx.beginPath();
-  for (const s of [-1, 1]) {
-    ctx.moveTo(s * 1, -3.8);
-    ctx.lineTo(s * 3.6, -9.5);
-    ctx.lineTo(s * 4.4, -2.8);
-  }
+  ctx.moveTo(-1.8, -5.5);
+  ctx.lineTo(-1, -7.6);
+  ctx.lineTo(-0.1, -5.8);
+  ctx.lineTo(0.9, -7.9);
+  ctx.lineTo(1.8, -5.5);
   ctx.fill();
   if (back) {
     // 背中の毛並み
@@ -1806,45 +2422,95 @@ function batFB(ctx: C, e: Enemy, t: number, back: boolean) {
       ctx.quadraticCurveTo(fx + 0.6, 0, fx, 3);
     }
     ctx.stroke();
-  } else {
-    ctx.fillStyle = '#c07a9a';
-    ctx.beginPath();
-    for (const s of [-1, 1]) {
-      ctx.moveTo(s * 2.2, -4);
-      ctx.lineTo(s * 3.5, -7.8);
-      ctx.lineTo(s * 3.8, -3.6);
+    return;
+  }
+  // 胸のふわ毛
+  const cx = side ? 2.4 : 0;
+  ctx.fillStyle = 'rgba(220,196,244,0.55)';
+  ctx.beginPath();
+  ctx.moveTo(cx - 2.8, 1.8);
+  ctx.quadraticCurveTo(cx, 0.6, cx + 2.8, 1.8);
+  ctx.lineTo(cx + 2, 4.6);
+  ctx.lineTo(cx + 1, 3.6);
+  ctx.lineTo(cx, 5.2);
+  ctx.lineTo(cx - 1, 3.6);
+  ctx.lineTo(cx - 2, 4.6);
+  ctx.closePath();
+  ctx.fill();
+  // 目
+  const ey = -1.3;
+  const eyes: [number, number][] = side ? [[3.5, 1]] : [
+    [-2.5, 1],
+    [2.5, -1],
+  ];
+  const look = side ? 0.5 : 0;
+  for (const [ex, inward] of eyes) {
+    if (!angry) blush(ctx, ex - inward * 1.1 - (side ? 1.2 : 0), ey + 2.6, 1.4, 0.75, 0.5);
+    if (angry) glow(ctx, ex, ey, 4, '#ff3040', 0.6);
+    if (!angry && blinking(e, t)) {
+      cuteEye(ctx, ex, ey + 0.4, 1.8, 2, true, '#2a1030');
+      continue;
     }
+    ctx.fillStyle = '#fff';
+    ellipsePath(ctx, ex, ey, 2.05, 2.3);
     ctx.fill();
-    ctx.fillStyle = 'rgba(200,170,230,0.35)';
-    ellipsePath(ctx, 0, 1.8, 3, 2.6);
+    ctx.fillStyle = angry ? '#ff2a40' : '#d8304c';
+    circlePath(ctx, ex + look, ey + 0.25, 1.55);
     ctx.fill();
-    for (const s of [-1, 1]) {
-      glow(ctx, s * 2, -1, 3, '#ff3030', 0.6);
-      ctx.fillStyle = '#ff4a4a';
-      circlePath(ctx, s * 2, -1, 0.95);
+    ctx.fillStyle = '#2a0612';
+    circlePath(ctx, ex + look, ey + 0.25, angry ? 0.55 : 0.8);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    circlePath(ctx, ex + look - 0.55, ey - 0.45, 0.6);
+    ctx.fill();
+    if (angry) {
+      // つり上がったまぶた
+      ctx.fillStyle = '#6a4e94';
+      ctx.beginPath();
+      ctx.moveTo(ex - 2.5, ey - 2.9);
+      ctx.lineTo(ex + 2.5, ey - 2.9);
+      ctx.lineTo(ex + 2.5, ey + (inward > 0 ? -0.5 : -2));
+      ctx.lineTo(ex - 2.5, ey + (inward > 0 ? -2 : -0.5));
+      ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = '#2a1030';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(ex - 2.2, ey + (inward > 0 ? -1.9 : -0.6));
+      ctx.lineTo(ex + 2.2, ey + (inward > 0 ? -0.6 : -1.9));
+      ctx.stroke();
     }
-    ctx.fillStyle = '#2a1838';
-    ellipsePath(ctx, 0, 0.8, 0.9, 0.6);
+  }
+  // 鼻・口・牙
+  const mx = side ? 5 : 0;
+  ctx.fillStyle = '#2a1838';
+  ellipsePath(ctx, side ? 5.8 : 0, 0.9, 0.7, 0.45);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  if (angry) {
+    ctx.fillStyle = '#3a0e20';
+    ellipsePath(ctx, mx, 2.7, 1.5, 1);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.beginPath();
-    for (const s of [-1, 1]) {
-      ctx.moveTo(s * 0.4, 2);
-      ctx.lineTo(s * 1, 3.7);
-      ctx.lineTo(s * 1.6, 2);
+    for (const s of side ? [-1] : [-1, 1]) {
+      ctx.moveTo(mx + s * 1.2, 1.9);
+      ctx.lineTo(mx + s * 0.8, 3.4);
+      ctx.lineTo(mx + s * 0.3, 1.9);
     }
     ctx.fill();
+  } else {
+    ctx.strokeStyle = '#2a1838';
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.arc(mx, 1.6, 1.1, 0.3, Math.PI - 0.3);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(mx + 0.2, 2.5);
+    ctx.lineTo(mx + 0.6, 3.6);
+    ctx.lineTo(mx + 1, 2.4);
+    ctx.fill();
   }
-  // 足
-  ctx.strokeStyle = '#2a1838';
-  ctx.lineWidth = 0.9;
-  ctx.beginPath();
-  for (const s of [-1, 1]) {
-    ctx.moveTo(s * 1.2, 4.6);
-    ctx.lineTo(s * 1.6, 6.4);
-  }
-  ctx.stroke();
 }
 
 function goblinFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean) {
@@ -1922,6 +2588,19 @@ function goblinFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean) {
   if (!back) {
     ctx.fillStyle = '#a08040';
     ctx.fillRect(-1, -14.2 + u, 2, 2.2);
+    fangNecklace(
+      ctx,
+      [
+        [-4.4, -22.4 + u],
+        [-3, -20.6 + u],
+        [-1.5, -19.8 + u],
+        [0, -19.5 + u],
+        [1.5, -19.8 + u],
+        [3, -20.6 + u],
+        [4.4, -22.4 + u],
+      ],
+      1.9,
+    );
   }
   // 頭と耳
   const hy = -27 + u;
@@ -1963,6 +2642,7 @@ function goblinFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean) {
   );
   circlePath(ctx, 0, hy, 7);
   ctx.fill();
+  bandana(ctx, 0, hy, t, e.seed, back ? 'back' : 'front');
   if (back) {
     // 後頭部の毛と首のしわ
     ctx.strokeStyle = '#2a2014';
@@ -1981,8 +2661,14 @@ function goblinFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean) {
     ctx.stroke();
   } else {
     // 目・怒り眉・鼻・牙
+    warPaint(ctx, [
+      [-2, hy + 0.6, -4.6, hy + 0.2],
+      [-2.2, hy + 1.8, -4.8, hy + 1.4],
+      [2, hy + 0.6, 4.6, hy + 0.2],
+      [2.2, hy + 1.8, 4.8, hy + 1.4],
+    ]);
     for (const s of [-1, 1]) {
-      glow(ctx, s * 2.8, hy - 1.2, 2.6, '#ffe040', 0.5);
+      glow(ctx, s * 2.8, hy - 1.2, e.aggro ? 4.2 : 2.6, '#ffe040', e.aggro ? 0.9 : 0.5);
       ctx.fillStyle = '#ffe24a';
       ellipsePath(ctx, s * 2.8, hy - 1.2, 1.6, 1.2);
       ctx.fill();
@@ -2023,16 +2709,18 @@ function goblinFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean) {
     ctx.fill();
   }
   // こん棒を持つ腕（追いかけてくるときは振り上げる）
-  const swing = e.aggro ? Math.sin(t * 9 + e.seed) : 0;
-  const hx = sd * 8.6;
-  const hyH = -12.5 + u - Math.max(0, swing) * 8;
+  const ph = swingPhase(e, t);
+  const raise = Math.max(0, -ph);
+  const fwd = Math.max(0, ph);
+  const hx = sd * (8.6 - raise * 3);
+  const hyH = -12.5 + u - raise * 14 + fwd;
   ctx.strokeStyle = skin;
   ctx.lineWidth = 3.2;
   ctx.beginPath();
   ctx.moveTo(sd * 5.5, -19 + u);
   ctx.lineTo(hx, hyH);
   ctx.stroke();
-  drawClub(ctx, hx, hyH, -Math.PI / 2 + sd * (0.55 - swing * 0.35));
+  drawClub(ctx, hx, hyH, -Math.PI / 2 + sd * (0.55 - raise + fwd * 1.7));
   ctx.fillStyle = skin;
   circlePath(ctx, hx, hyH, 1.8);
   ctx.fill();
@@ -2121,6 +2809,16 @@ function skeletonFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean)
   const sw = mv ? Math.sin(w) * 1.2 : 0;
   bone(ctx, -sd * 6, -26.5 + u, -sd * 7.6, -20.5 + u, 1.8);
   bone(ctx, -sd * 7.6, -20.5 + u, -sd * 7.8, -14.5 + u - sw, 1.6);
+  // マフラー（正面では胸の前、背中では背中に垂れる）
+  scarfWrap(ctx, 0, -27.3 + u, 5);
+  const sway = mv ? Math.sin(w) * 1.5 : 0;
+  if (back) {
+    scarfTail(ctx, -0.8, -27 + u, -1.5 + sway, 10, t, e.seed);
+    scarfTail(ctx, 0.8, -27 + u, 1.8 + sway, 8.5, t, e.seed + 1.6, 1.1);
+  } else {
+    scarfTail(ctx, 2.6, -26.6 + u, 1.2 + sway, 8.5, t, e.seed, 1.1);
+    scarfTail(ctx, 3.2, -26.6 + u, 3 + sway, 7, t, e.seed + 1.6, 1);
+  }
   // 頭蓋骨
   const hy = -32.5 + u;
   ctx.fillStyle = rad(
@@ -2162,10 +2860,6 @@ function skeletonFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean)
       ctx.fillStyle = '#1c1410';
       ellipsePath(ctx, s * 2.4, hy - 0.2, 1.8, 2.1);
       ctx.fill();
-      glow(ctx, s * 2.4, hy - 0.1, 3, '#ff4030', 0.55);
-      ctx.fillStyle = '#ff6040';
-      circlePath(ctx, s * 2.4, hy - 0.1, 0.6);
-      ctx.fill();
     }
     ctx.fillStyle = '#1c1410';
     ctx.beginPath();
@@ -2184,13 +2878,19 @@ function skeletonFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean)
     }
     ctx.stroke();
   }
+  skullHelm(ctx, 0, hy, back ? 'back' : 'front');
+  if (!back) for (const s of [-1, 1]) eyeFlame(ctx, s * 2.4, hy - 0.1, t, e.seed + s, e.aggro);
   // 錆びた剣を持つ腕
-  const swing = e.aggro ? Math.sin(t * 7 + e.seed) : 0;
-  const hx = sd * 8.4;
-  const hyH = -15 + u - Math.max(0, swing) * 7;
-  bone(ctx, sd * 6, -26.5 + u, sd * 7.8, -20.5 + u, 1.8);
-  bone(ctx, sd * 7.8, -20.5 + u, hx, hyH, 1.6);
-  drawRustySword(ctx, hx, hyH, -Math.PI / 2 + sd * (0.5 - swing * 0.4));
+  const ph = swingPhase(e, t);
+  const raise = Math.max(0, -ph);
+  const fwd = Math.max(0, ph);
+  const hx = sd * (8.4 - raise * 2);
+  const hyH = -15 + u - raise * 16 + fwd;
+  const elx = sd * (7.8 + raise * 0.8);
+  const ely = -20.5 + u - raise * 8;
+  bone(ctx, sd * 6, -26.5 + u, elx, ely, 1.8);
+  bone(ctx, elx, ely, hx, hyH, 1.6);
+  drawRustySword(ctx, hx, hyH, -Math.PI / 2 + sd * (0.5 - raise * 0.9 + fwd * 1.8));
 }
 
 function ghostFB(ctx: C, e: Enemy, t: number, back: boolean) {
@@ -2209,6 +2909,8 @@ function ghostFB(ctx: C, e: Enemy, t: number, back: boolean) {
     ctx.quadraticCurveTo(s * 11, -12 + a, s * 12.5, -16 + a);
   }
   ctx.stroke();
+  // 背中向きでは体の向こうでためるので、体より先に描く
+  if (back) ghostCharge(ctx, e, t, 0, -14);
   // 体（すそは波打つ）
   const wv = (k: number) => Math.sin(t * 6 + k + e.seed) * 1.6;
   ctx.globalAlpha = back ? 0.8 : 0.88;
@@ -2237,14 +2939,13 @@ function ghostFB(ctx: C, e: Enemy, t: number, back: boolean) {
     ctx.arc(0, -19, 3.5, 0.5, 4.5);
     ctx.stroke();
   } else {
-    ctx.fillStyle = '#2a2a50';
-    for (const s of [-1, 1]) {
-      ellipsePath(ctx, s * 3, -20, 1.5, 2.4);
-      ctx.fill();
-    }
-    ellipsePath(ctx, 0, -14.2, 1.5, 2);
-    ctx.fill();
+    ghostFace(ctx, e, t, [
+      [-3, 1, 1],
+      [3, 1, -1],
+    ], 0, 0);
   }
+  if (!back) ghostCharge(ctx, e, t, 0, -10);
+  ghostWisps(ctx, e, t);
 }
 
 function golemFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean) {
@@ -2259,6 +2960,8 @@ function golemFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean) {
     ]);
   groundShadow(ctx, 0, 0, 24, 7, 0.38);
   ctx.translate(mv ? Math.sin(w) : 0, 0);
+  // 正面・背中では、振り上げた腕がたたきつける瞬間に一気に下りる（腕が体の前で交差しないように）
+  const raise = e.atk === 'wind' ? golemRaise(e) : 0;
   // 脚
   for (const [side, ph] of [
     [-1, w],
@@ -2322,7 +3025,7 @@ function golemFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean) {
   }
   // 胸の紋様（正面だけ）
   if (!back) {
-    const pulse = 0.55 + Math.sin(t * 3 + e.seed) * 0.25;
+    const pulse = golemPulse(e, t);
     glow(ctx, 0, -35 + u, 12, '#ff8a30', pulse * 0.6);
     ctx.strokeStyle = `rgba(255,160,60,${pulse})`;
     ctx.lineWidth = 1.3;
@@ -2346,7 +3049,7 @@ function golemFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean) {
     ellipsePath(ctx, -1, -60.5 + u, 5, 1.6);
     ctx.fill();
   } else {
-    glow(ctx, 0, -55.5 + u, 7, '#ffa030', 0.8);
+    glow(ctx, 0, -55.5 + u, e.aggro ? 10 : 7, '#ffa030', e.aggro ? 1 : 0.8);
     ctx.fillStyle = '#ffd070';
     ctx.fillRect(-5, -56.4 + u, 10, 1.8);
   }
@@ -2355,7 +3058,7 @@ function golemFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean) {
     const sw = mv ? Math.sin(w + (s > 0 ? Math.PI : 0)) * 2.5 : 0;
     ctx.save();
     ctx.translate(s * 19, -45 + u);
-    ctx.rotate(-s * 0.08);
+    ctx.rotate(-s * 0.08 + s * raise * (Math.PI - 0.55));
     ctx.fillStyle = stone(-6, 0, 6, 30);
     ctx.beginPath();
     ctx.roundRect(-5.5, 0, 11, 21 + sw * 0.4, 4);
@@ -2366,6 +3069,24 @@ function golemFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean) {
     ctx.fill();
     ctx.restore();
   }
+  // 肩の結晶
+  const cr: [number, number, number, number, number][] = [];
+  for (const s of [-1, 1]) {
+    cr.push([s * 13, -50.5 + u, s * 0.15, 7, 1.7], [s * 16, -49 + u, s * 0.55, 10.5, 2.2], [s * 19.5, -46.5 + u, s * 1.05, 6, 1.5]);
+  }
+  golemCrystals(ctx, e, t, cr);
+}
+
+/** ゴーレムの光の脈打ち。気づいていると速く、強く光る */
+function golemPulse(e: Enemy, t: number): number {
+  return e.aggro ? 0.8 + Math.sin(t * 8 + e.seed) * 0.2 : 0.55 + Math.sin(t * 3 + e.seed) * 0.25;
+}
+
+/** ゴーレムの体から生えた、内側から光る鉱石の結晶。pts: [x, y, 傾き, 長さ, 太さ] */
+function golemCrystals(ctx: C, e: Enemy, t: number, pts: [number, number, number, number, number][]) {
+  const p = golemPulse(e, t);
+  for (const [x, y, a, len] of pts) glow(ctx, x + Math.sin(a) * len * 0.5, y - Math.cos(a) * len * 0.5, len * 0.9, '#ff9a40', p * 0.45);
+  for (const [x, y, a, len, w] of pts) crystal(ctx, x, y, a, len, w, ['#ffecb8', '#e0661c']);
 }
 
 // ================================================================ 宝箱
