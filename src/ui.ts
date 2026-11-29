@@ -1,12 +1,12 @@
 import type { Game } from './game';
 import type { Input } from './input';
 import { MAX_HP, MAX_MP } from './constants';
-import { FIELD_DUNGEONS, RANKS, RANK_B, RUINS, dungeonById, rankDef, trialFor, type DungeonDef } from './dungeons';
+import { FIELD_DUNGEONS, RANKS, RANK_B, RUINS, bountyReward, dungeonById, rankDef, ruinBossById, trialFor, type DungeonDef } from './dungeons';
 import { BOOKS, BOOK_KIND_NAME, APPRAISE_HINT, SCHOOL_NAME, SCHOOL_WEAPON, SKILLS, STANCES, STATS, stanceText, STAT_ICON, STAT_NAME, TREASURE_NAME, bookById, bookMaxLv, bookSummary, bookTag, luckText, lvUpCost, appraisePrice, sellPrice, UNIDENTIFIED_COLOR, UNIDENTIFIED_NAME, spSpent, type BookKind, type School, type Stat } from './skills';
 import { BANK_INTEREST_CAP, BANK_RATE, HOTBAR_SIZE, MAX_CARRY, bankInterest, hasSave, spCost } from './state';
 import { PHASE_ICON, PHASE_NAME, clockText, offText, phaseOf, type SaleTarget } from './daytime';
 import type { BookDef } from './skills';
-import { ARMORS, ARMOR_EFFECT_TEXT, MATS, MAX_PLUS, ORES, WEAPONS, WEAPON_EFFECT_TEXT, WEAPON_TYPE_ICON, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, oreById, weaponById, weaponStat, weaponStatText, type ArmorDef, type Recipe, type WeaponDef, type WeaponType } from './equipment';
+import { ARMORS, ARMOR_EFFECT_TEXT, MATS, MAX_PLUS, ORES, WEAPONS, WEAPON_EFFECT_TEXT, WEAPON_TYPE_ICON, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matOfEnemy, oreById, weaponById, weaponStat, weaponStatText, type ArmorDef, type Recipe, type WeaponDef, type WeaponType } from './equipment';
 
 type SmithyTab = 'shop' | 'forge' | 'craft' | 'sell';
 
@@ -1222,6 +1222,7 @@ export class UI {
         <h2>🏛️ 古代遺跡</h2>
         <p class="npc">ひんやりとした空気が流れ出ている…。</p>
         <p class="note">最深到達: ${reached > 0 ? `地下 ${reached} 階` : 'なし'}（地下${(RUINS.checkpoints ?? []).join('階・')}階に到達すると、そこから挑戦できる）</p>
+        ${this.bountyNote()}
         <div class="btns col">${btns}<button data-act="close" class="sub">やめる</button></div>
       </div>`,
       (act, arg) => {
@@ -1231,11 +1232,26 @@ export class UI {
     );
   }
 
+  /** 遺跡の入口に出す、討伐依頼のボスの知らせ */
+  private bountyNote(): string {
+    const b = this.game.data.bounty;
+    const boss = b && ruinBossById(b.boss);
+    if (!b || !boss || !b.accepted) return '';
+    return b.done
+      ? `<p class="note bounty-note">📜 討伐依頼の${boss.name}は倒した。ギルドに報告しよう。</p>`
+      : `<p class="note bounty-note">📜 討伐依頼：<b>${boss.icon} ${boss.name}</b> が <b>地下 ${b.floor} 階</b>に居座っている。</p>`;
+  }
+
+  /** ギルドで討伐依頼の報酬を受け取ったときの知らせ（一度出したら消す） */
+  private bountyMsg = '';
+
   // ---------------------------------------------------------------- ハンターギルド
 
   showGuild() {
     const g = this.game;
     const d = g.data;
+    // 依頼板に新しい討伐依頼が出る（受注するまでボスは遺跡に現れない）
+    g.postBounty();
     const r = rankDef(d.rank);
     const trial = trialFor(d.rank);
     const req = trial?.requires ? dungeonById(trial.requires) : undefined;
@@ -1284,14 +1300,62 @@ export class UI {
           <div class="sact">${ready ? `<button data-act="go" data-arg="${trial.id}">試験に挑む</button>` : `<span class="lock">『${req?.name}』を<br>踏破すると受験できる</span>`}</div>
         </div>`
       : '';
-    const npc =
-      d.rank === 0 && !d.conquered.length
+    const bounty = d.bounty;
+    const bBoss = bounty && ruinBossById(bounty.boss);
+    let bountyRow = '';
+    if (d.rank < RANK_B) {
+      bountyRow = `<h4>討伐依頼</h4>
+        <div class="srow dg locked">
+          <div class="sicon">🔒</div>
+          <div class="sinfo">
+            <div class="sname">古代遺跡の討伐依頼<span class="rtag" style="--rc:${rankDef(RANK_B).color}">ランク${rankDef(RANK_B).name}</span></div>
+            <div class="sdesc">古代遺跡に居座る強大な魔物の討伐。ランク${rankDef(RANK_B).name}になると受けられる。</div>
+          </div>
+          <div class="sact"><span class="lock">ランク${rankDef(RANK_B).name}で<br>受けられる</span></div>
+        </div>`;
+    } else if (bounty && bBoss) {
+      const rw = bountyReward(bBoss, bounty.floor);
+      const mat = matOfEnemy(bBoss.base);
+      const rwText = `${rw.gold} G・竜炎石 ${rw.flame} 個${mat ? `・${mat.name} ${rw.mats} 個` : ''}・回復薬 2 個・エーテル 1 個`;
+      bountyRow = `<h4>討伐依頼${d.bounties ? `<small class="dep">（これまでの達成 ${d.bounties} 件）</small>` : ''}</h4>
+        <div class="srow dg bounty ${bounty.done ? 'ready' : ''}">
+          <div class="sicon">${bBoss.icon}</div>
+          <div class="sinfo">
+            <div class="sname">${bBoss.name}<span class="rtag" style="--rc:#ff9070">${RUINS.icon} 地下 ${bounty.floor} 階</span>${bounty.done ? '<span class="dtag">討伐済み</span>' : bounty.accepted ? '<span class="dtag">受注中</span>' : ''}</div>
+            <div class="sdesc">${bBoss.desc}<br><small>報酬：${rwText}<br>${
+              bounty.done
+                ? '討伐の報告を受け付けている。'
+                : bounty.accepted
+                  ? `古代遺跡の地下 ${bounty.floor} 階に居座っている。倒すまで、何度でもその階で待ちかまえている。`
+                  : `受注すると、古代遺跡の地下 ${bounty.floor} 階に現れる。倒すまで、何度でもその階で待ちかまえる。`
+            }</small></div>
+          </div>
+          <div class="sact">${
+            bounty.done
+              ? '<button data-act="claim">報告して<br>報酬を受け取る</button>'
+              : bounty.accepted
+                ? '<span class="lock">町の遺跡の<br>入口から</span>'
+                : '<button data-act="accept">受注する</button>'
+          }</div>
+        </div>`;
+    }
+    const claimed = this.bountyMsg;
+    this.bountyMsg = '';
+    const npc = claimed
+      ? claimed
+      : bounty?.done
+        ? '受付嬢「討伐、お見事でした！ さっそく報酬をお渡ししますね。」'
+        : d.rank === 0 && !d.conquered.length
         ? '受付嬢「ようこそ、ハンターギルドへ！ 新人さんはランクE から。まずは森の洞窟の一番奥にある踏破の宝箱を目指してみてください。踏破できたら昇格試験を受けられますよ。」'
         : ready
           ? '受付嬢「踏破の報告、確かに受け取りました！ 昇格試験の準備はできています。腕に自信がついたらいつでもどうぞ。」'
-          : d.rank >= RANK_B
-            ? '受付嬢「あなたほどのハンターなら、古代遺跡の奥にも挑めるはず。どうかご無事で。」'
-            : '受付嬢「ダンジョンの最後の階には、踏破の証になる宝箱があります。開けたら昇格試験を受けられますよ。」';
+          : d.rank >= RANK_B && bBoss && bounty && !bounty.accepted
+            ? `受付嬢「古代遺跡の地下 ${bounty.floor} 階で、${bBoss.name}が目撃されています。討伐依頼を受けてくださるなら、受注の手続きをしますね。」`
+            : d.rank >= RANK_B && bBoss && bounty
+            ? `受付嬢「${bBoss.name}は古代遺跡の地下 ${bounty.floor} 階に居座っています。倒してくだされば報酬をお出しします。どうかご無事で。」`
+            : d.rank >= RANK_B
+              ? '受付嬢「あなたほどのハンターなら、古代遺跡の奥にも挑めるはず。どうかご無事で。」'
+              : '受付嬢「ダンジョンの最後の階には、踏破の証になる宝箱があります。開けたら昇格試験を受けられますよ。」';
     this.open(
       'guild',
       `<div class="panel shop-panel guild-panel">
@@ -1307,11 +1371,24 @@ export class UI {
         </div>
         <div class="shop-list">
           ${trialRow}
+          ${bountyRow}
           <h4>ダンジョン</h4>
           ${rows}
         </div>
       </div>`,
       (act, arg) => {
+        if (act === 'accept') {
+          g.acceptBounty();
+          const b = g.data.bounty;
+          const boss = b && ruinBossById(b.boss);
+          if (b && boss) this.bountyMsg = `受付嬢「受注を受け付けました！ ${boss.name}は古代遺跡の地下 ${b.floor} 階です。町の遺跡の入口からどうぞ。」`;
+          return this.showGuild();
+        }
+        if (act === 'claim') {
+          const r = g.claimBounty();
+          if (r) this.bountyMsg = `受付嬢「${r.boss}の討伐、確かに確認しました！ こちらが報酬の ${r.gold} G と竜炎石・素材です。…あっ、ちょうど次の依頼が届いていますよ。受けるかどうかはお任せします。」`;
+          return this.showGuild();
+        }
         this.close();
         if (act === 'go') g.enterDungeon(arg);
       },

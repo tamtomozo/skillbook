@@ -265,8 +265,11 @@ export interface DungeonResult {
 /** 階の最後の部屋に置くもの。stairs: 下り階段 / treasure: 秘宝の箱 / conquer: 踏破の宝箱と帰り道 */
 export type FloorGoal = { kind: 'stairs' } | { kind: 'treasure' } | { kind: 'conquer'; gold: number };
 
-/** floor: その階の危険度（敵・宝箱・鉱石・罠の強さが決まる） */
-export function generateDungeon(floor: number, eligibleBooks: string[], goal: FloorGoal = { kind: 'stairs' }): DungeonResult {
+/**
+ * floor: その階の危険度（敵・宝箱・鉱石・罠の強さが決まる）。
+ * boss: 討伐依頼のボス。ゴールの部屋とは別の、いちばん広い部屋に手下と居座る
+ */
+export function generateDungeon(floor: number, eligibleBooks: string[], goal: FloorGoal = { kind: 'stairs' }, boss?: BossDef): DungeonResult {
   const rng = new RNG((Date.now() ^ Math.imul(floor, 7919)) >>> 0);
   const W = 56;
   const H = 42;
@@ -347,6 +350,15 @@ export function generateDungeon(floor: number, eligibleBooks: string[], goal: Fl
   }
   const others = rooms.slice(1);
   const goalRoom = others.reduce((a, b) => (dist[m.key(b.cx, b.cy)] > dist[m.key(a.cx, a.cy)] ? b : a), others[0] ?? startRoom);
+  // 討伐依頼のボスの部屋：ゴールの部屋を除いたいちばん広い部屋（なければゴールの部屋）
+  const bossRoom = boss
+    ? others.filter((r) => r !== goalRoom).reduce<Room | null>((a, b) => (!a || b.w * b.h > a.w * a.h ? b : a), null) ?? goalRoom
+    : null;
+  // ボスの立つ所（ゴールの部屋なら階段から少し離す）。宝箱や鉱脈を置かない
+  const bossAt: [number, number] | null = bossRoom
+    ? [bossRoom.cx, bossRoom === goalRoom ? Math.max(bossRoom.y, bossRoom.cy - 2) : bossRoom.cy]
+    : null;
+  if (bossAt) used.add(m.key(bossAt[0], bossAt[1]));
 
   const chests: Chest[] = [];
   const addChest = (tx: number, ty: number, locked: boolean, content: ChestContent, legendary = false) => {
@@ -430,8 +442,22 @@ export function generateDungeon(floor: number, eligibleBooks: string[], goal: Fl
 
   // 敵
   const spawns: Spawn[] = [];
+  if (boss && bossRoom && bossAt) {
+    // ボスは部屋のまんなか、手下はそのまわり（同じ部屋にふつうの敵は出ない）
+    const [bx, by] = bossAt;
+    spawns.push({ ...center(bx, by), def: bossEnemyDef(boss) });
+    boss.minions.forEach((id, i) => {
+      const dx = (i % 2 ? 1 : -1) * (2 + Math.floor(i / 2));
+      const dy = i % 2 ? 1 : -1;
+      const x = Math.max(bossRoom.x, Math.min(bossRoom.x + bossRoom.w - 1, bx + dx));
+      const y = Math.max(bossRoom.y, Math.min(bossRoom.y + bossRoom.h - 1, by + dy));
+      const spot = !used.has(m.key(x, y)) && m.get(x, y) === T.FLOOR ? [x, y] : randomSpot(bossRoom);
+      if (spot) spawns.push({ ...center(spot[0], spot[1]), def: enemyDef(id) });
+    });
+  }
   const pool = ENEMIES.filter((e) => e.minFloor <= floor && e.maxFloor >= floor);
   for (const room of others) {
+    if (room === bossRoom) continue;
     const n = rng.int(1, Math.min(5, 2 + Math.floor(floor / 2)));
     for (let i = 0; i < n; i++) {
       const spot = randomSpot(room);

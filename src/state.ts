@@ -1,6 +1,6 @@
 import { BOOKS, SKILLS, START_BOOK, isBook, lvUpCost, spSpent } from './skills';
 import { eqSellPrice } from './equipment';
-import { DUNGEONS, FIELD_DUNGEONS, RANK_B, RANK_S, RUINS, rankDef } from './dungeons';
+import { BOUNTY_FLOORS, DUNGEONS, FIELD_DUNGEONS, RANK_B, RANK_S, RUINS, rankDef, ruinBossById } from './dungeons';
 import { START_MINUTES } from './daytime';
 
 export const HOTBAR_SIZE = 5;
@@ -14,6 +14,16 @@ export const SAVE_VER = 2;
 export interface UnidentifiedBook {
   no: number;
   book: string;
+}
+
+/** ギルドの討伐依頼。boss は RUIN_BOSSES の id、floor は古代遺跡の何階に居座っているか */
+export interface Bounty {
+  boss: string;
+  floor: number;
+  /** ギルドで受注した。受注するまではボスは遺跡に現れない */
+  accepted: boolean;
+  /** 倒した（ギルドに報告すると報酬がもらえる） */
+  done: boolean;
 }
 
 export interface SaveData {
@@ -70,6 +80,10 @@ export interface SaveData {
   reached: Record<string, number>;
   /** ゲーム内の時刻（冒険を始めてからの通算の分。何日目かと時刻はここから決まる） */
   minutes: number;
+  /** ギルドに出ている討伐依頼（ギルドを開くと出る。受注するまでボスは現れない） */
+  bounty: Bounty | null;
+  /** これまでに報告した討伐依頼の数 */
+  bounties: number;
   /** 古いセーブから移行したときの知らせ（一度表示したら消す） */
   notice?: string;
 }
@@ -105,6 +119,8 @@ export function newSave(): SaveData {
     conquered: [],
     reached: {},
     minutes: START_MINUTES,
+    bounty: null,
+    bounties: 0,
   };
 }
 
@@ -146,6 +162,9 @@ export function loadGame(): SaveData | null {
     d.rank = Math.max(0, Math.min(RANK_S, Math.floor(Number(d.rank) || 0)));
     d.conquered = (d.conquered ?? []).filter((id) => DUNGEONS.some((x) => x.id === id));
     d.reached = { ...(d.reached ?? {}) };
+    const b = d.bounty;
+    d.bounty = b && ruinBossById(b.boss) && BOUNTY_FLOORS.includes(b.floor) ? { boss: b.boss, floor: b.floor, accepted: b.accepted ?? true, done: !!b.done } : null;
+    d.bounties = Math.max(0, Math.floor(Number(d.bounties) || 0));
     d.books = d.books.filter(isBook);
     d.carried = d.carried.filter((b) => d.books.includes(b)).slice(0, MAX_CARRY);
     if (d.books.length === 0) {

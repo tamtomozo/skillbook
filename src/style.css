@@ -1547,6 +1547,23 @@ button.danger {
   border-color: #ffb060;
   background: radial-gradient(ellipse at left, rgba(255, 170, 80, 0.16), rgba(0, 0, 0, 0.2));
 }
+.srow.dg.bounty {
+  border-color: rgba(255, 144, 112, 0.6);
+  background: radial-gradient(ellipse at left, rgba(255, 110, 80, 0.12), rgba(0, 0, 0, 0.2));
+}
+.srow.dg.bounty.ready {
+  border-color: #ffd84a;
+  background: radial-gradient(ellipse at left, rgba(255, 216, 74, 0.18), rgba(0, 0, 0, 0.2));
+}
+.bounty-note b {
+  color: #ff9070;
+  font-weight: normal;
+}
+.shop-list h4 .dep {
+  font-size: 12px;
+  margin-left: 6px;
+  opacity: 0.75;
+}
 .small-panel .dep {
   font-size: 12px;
   margin-left: 4px;

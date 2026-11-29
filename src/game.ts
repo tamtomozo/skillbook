@@ -1,7 +1,7 @@
 import { FONT, LIGHT_R, MAX_HP, MAX_MP, TILE } from './constants';
 import { Input } from './input';
 import { T, TileMap, buildHome, buildTown, generateArena, generateDungeon, type FloorGoal, type Furniture, type Label } from './map';
-import { RANK_S, dungeonById, rankDef, type DungeonDef } from './dungeons';
+import { BOUNTY_FLOORS, RANK_B, RANK_S, RUINS, RUIN_BOSSES, bountyReward, dungeonById, rankDef, ruinBossById, type DungeonDef } from './dungeons';
 import {
   EMOTE_DUR,
   Enemy,
@@ -543,6 +543,7 @@ export class Game {
     d.maxFloor = Math.max(d.maxFloor, depth);
     d.reached[dg.id] = Math.max(d.reached[dg.id] ?? 0, floor);
     const last = floor >= dg.depths.length;
+    const bounty = this.bountyHere();
     let g;
     if (last && dg.trial) {
       g = generateArena(dg.trial);
@@ -555,7 +556,7 @@ export class Game {
         : dg.final
           ? { kind: 'treasure' }
           : { kind: 'conquer', gold: d.conquered.includes(dg.id) ? Math.round(reward / 2) : reward };
-      g = generateDungeon(depth, eligible, goal);
+      g = generateDungeon(depth, eligible, goal, bounty ?? undefined);
     }
     this.map = g.map;
     this.labels = [];
@@ -574,6 +575,7 @@ export class Game {
       this.ui.log(`昇格試験の相手、${dg.trial.name}が待ちかまえている。倒せば合格だ！（階段で町へ戻ればやり直せる）`, '#ffb060');
     } else {
       this.banner(`${dg.name}　地下 ${floor} 階`);
+      if (bounty) this.ui.log(`この階のどこかに、討伐依頼の${bounty.name}が居座っている…！`, '#ff9070');
       if (last && dg.final) this.ui.log('最深部だ…強い秘宝の気配がする！', '#e0a0ff');
       else if (last) this.ui.log('最後の階だ。どこかに踏破の宝箱があるはず。', '#ffd88a');
     }
@@ -599,6 +601,73 @@ export class Game {
       this.ui.log(`銀行の預金に利息 ${interest} G がついた。（預金 ${d.bank} G）`, '#ffd84a');
     }
     if (this.dungeon) this.enterDungeon(this.dungeon.id, this.floor + 1);
+  }
+
+  /** いる階（古代遺跡）に居座っている、まだ倒していない討伐依頼のボス */
+  private bountyHere() {
+    const b = this.data.bounty;
+    if (!b || !b.accepted || b.done || this.dungeon?.id !== RUINS.id || this.floor !== b.floor) return null;
+    return ruinBossById(b.boss) ?? null;
+  }
+
+  /**
+   * ギルドに新しい討伐依頼を出す（ランクB 以上で、依頼が出ていないとき）。
+   * ボスと居座る階はランダム（前回と同じボスにはしない）。受注するまでボスは現れない
+   */
+  postBounty() {
+    const d = this.data;
+    if (d.rank < RANK_B || d.bounty) return;
+    const last = this.lastBountyBoss;
+    const pool = RUIN_BOSSES.filter((b) => b.id !== last);
+    const boss = pool[Math.floor(Math.random() * pool.length)];
+    const floor = BOUNTY_FLOORS[Math.floor(Math.random() * BOUNTY_FLOORS.length)];
+    d.bounty = { boss: boss.id, floor, accepted: false, done: false };
+    saveGame(d);
+  }
+
+  /** ギルドで討伐依頼を受注する。これでボスが遺跡に現れる */
+  acceptBounty() {
+    const b = this.data.bounty;
+    const boss = b && ruinBossById(b.boss);
+    if (!b || !boss || b.accepted) return;
+    b.accepted = true;
+    this.ui.log(`討伐依頼を受注した：古代遺跡の地下 ${b.floor} 階の${boss.name}を倒せ！`, '#ff9070');
+    saveGame(this.data);
+  }
+
+  /** 最後に報告した討伐依頼のボス（次の依頼で同じボスが続かないように） */
+  private lastBountyBoss = '';
+
+  /** 討伐依頼のボスを倒した。報酬はギルドに報告するともらえる */
+  private defeatBounty() {
+    const d = this.data;
+    const boss = this.bountyHere();
+    if (!boss || !d.bounty) return;
+    d.bounty.done = true;
+    this.banner(`${boss.name}を討伐した！`);
+    this.ui.log(`討伐依頼の${boss.name}を倒した！ ハンターギルドに報告すれば報酬がもらえる。`, '#ffb060');
+    saveGame(d);
+  }
+
+  /** 討伐依頼の達成を報告して報酬を受け取る。受け取った報酬を返す */
+  claimBounty(): { gold: number; flame: number; mats: number; mat: string; boss: string } | null {
+    const d = this.data;
+    const b = d.bounty;
+    const boss = b && ruinBossById(b.boss);
+    if (!b || !b.done || !boss) return null;
+    const r = bountyReward(boss, b.floor);
+    const mat = matOfEnemy(boss.base);
+    d.gold += r.gold;
+    this.gainOre('flame', r.flame);
+    if (mat) d.mats[mat.id] = (d.mats[mat.id] ?? 0) + r.mats;
+    d.potions += 2;
+    d.ethers += 1;
+    d.bounties++;
+    d.bounty = null;
+    this.lastBountyBoss = boss.id;
+    this.ui.log(`討伐依頼の報酬 ${r.gold} G・竜炎石 ${r.flame} 個${mat ? `・${mat.name} ${r.mats} 個` : ''}・回復薬 2 個・エーテル 1 個を受け取った！`, '#ffd84a');
+    saveGame(d);
+    return { ...r, mat: mat?.name ?? '', boss: boss.name };
   }
 
   /** 昇格試験のボスを倒した：ランクが上がる */
@@ -1654,7 +1723,10 @@ export class Game {
       this.player.mp = Math.min(MAX_MP, this.player.mp + 5);
       this.burst(e.x, e.y - 10, '#a8f4ff', 6, 50);
     }
-    if (e.def.boss) this.passTrial();
+    if (e.def.boss) {
+      if (this.dungeon?.trial) this.passTrial();
+      else this.defeatBounty();
+    }
     const cost = spCost(this.data.spBought);
     if (this.data.exp >= cost && this.data.exp - e.exp < cost) {
       this.ui.log('EXPが貯まった！ 町の神殿でSPに変えてもらえる。', '#9fe870');
@@ -1839,6 +1911,8 @@ export class Game {
         }
       } else {
         e.wanderT -= dt;
+        // ボスは自分の部屋に居座って動かない
+        if (e.def.boss) e.wanderT = 1;
         if (e.wanderT <= 0) {
           e.wanderT = rand(1, 3);
           if (Math.random() < 0.4) {
@@ -1898,8 +1972,14 @@ export class Game {
       // 撃つ瞬間のプレイヤーの方へ
       const dx = p.x - e.x;
       const dy = p.y - e.y;
-      const d = Math.max(1, Math.hypot(dx, dy));
-      this.projectiles.push({ x: e.x, y: e.y, vx: (dx / d) * 170, vy: (dy / d) * 170, r: 6, dmg: e.dmg, life: 3, maxLife: 3, from: 'enemy', kind: 'fireball' });
+      // ボスは扇形に3発
+      const spread = e.def.boss ? [-0.32, 0, 0.32] : [0];
+      const a = Math.atan2(dy, dx);
+      for (const s of spread) {
+        const vx = Math.cos(a + s) * 170;
+        const vy = Math.sin(a + s) * 170;
+        this.projectiles.push({ x: e.x, y: e.y, vx, vy, r: e.def.boss ? 8 : 6, dmg: e.dmg, life: 3, maxLife: 3, from: 'enemy', kind: 'fireball' });
+      }
       return;
     }
     if (A.kind === 'lunge') {
@@ -2312,10 +2392,10 @@ export class Game {
     this.drawBanner();
   }
 
-  /** 昇格試験のボスの体力（画面の上） */
+  /** ボスの体力（画面の上）。討伐依頼のボスは気づいてから出す */
   private drawBossBar() {
     const boss = this.enemies.find((e) => e.alive && e.def.boss);
-    if (!boss) return;
+    if (!boss || (!this.dungeon?.trial && !boss.aggro)) return;
     const ctx = this.ctx;
     // 左上の HUD と右上の地図をよけて、画面の上の真ん中に出す
     const w = Math.max(200, Math.min(380, this.VW - 600));

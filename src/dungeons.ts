@@ -167,6 +167,94 @@ export function trialFor(rank: number): DungeonDef | undefined {
   return DUNGEONS.find((d) => d.trial && d.rank === rank);
 }
 
+/**
+ * 古代遺跡の討伐依頼のボス。ギルドで依頼を確かめると、遺跡のランダムな階に居座る。
+ * 倒すまでは何度その階に来ても待ちかまえている。倒してギルドに報告すると報酬がもらえる。
+ */
+export interface RuinBossDef extends BossDef {
+  id: string;
+  icon: string;
+  /** ギルドの依頼書に書かれる説明 */
+  desc: string;
+  /** 報酬のゴールド（居座る階が深いほど上乗せされる。bountyReward） */
+  gold: number;
+}
+
+export const RUIN_BOSSES: RuinBossDef[] = [
+  {
+    id: 'kingslime',
+    icon: '🟢',
+    name: 'キングスライム',
+    desc: '遺跡の湿った広間でぶくぶくと太った、王冠のような頭のスライム。押しつぶされると骨まで溶かされる。',
+    base: 'slime',
+    hp: 30,
+    dmg: 2.4,
+    scale: 2.4,
+    minions: ['slime', 'slime', 'slime'],
+    gold: 1200,
+  },
+  {
+    id: 'goblinking',
+    icon: '👑',
+    name: 'ゴブリンの王',
+    desc: '遺跡に砦を築いたゴブリンたちの王。荒っぽい手下を引き連れて、迷いこんだハンターを襲う。',
+    base: 'goblin',
+    hp: 18,
+    dmg: 1.6,
+    scale: 1.8,
+    minions: ['goblin', 'goblin', 'goblin'],
+    gold: 1400,
+  },
+  {
+    id: 'bonelord',
+    icon: '💀',
+    name: '亡国の騎士王',
+    desc: '遺跡とともに滅んだ国の王。いまも骸骨の近衛兵を従え、玉座の間を離れようとしない。',
+    base: 'skeleton',
+    hp: 13,
+    dmg: 1.5,
+    scale: 1.8,
+    minions: ['skeleton', 'skeleton', 'ghost'],
+    gold: 1600,
+  },
+  {
+    id: 'wraith',
+    icon: '👻',
+    name: '怨霊の大公',
+    desc: '遺跡にさまよう霊たちの主。一度に三つの火の玉を放つ。近づくほどに冷気が強くなる。',
+    base: 'ghost',
+    hp: 16,
+    dmg: 1.3,
+    scale: 1.9,
+    minions: ['ghost', 'bat', 'bat'],
+    gold: 1600,
+  },
+  {
+    id: 'colossus',
+    icon: '🗿',
+    name: '遺跡の守護神像',
+    desc: '秘宝を守るために造られた最古の巨像。目覚めたまま遺跡の通り道に立ちはだかっている。',
+    base: 'golem',
+    hp: 5.5,
+    dmg: 1.4,
+    scale: 1.55,
+    minions: ['golem', 'skeleton'],
+    gold: 1800,
+  },
+];
+
+export function ruinBossById(id: string): RuinBossDef | undefined {
+  return RUIN_BOSSES.find((b) => b.id === id);
+}
+
+/** 討伐依頼のボスが居座る階の候補（地下1階と、秘宝のある最深部は除く） */
+export const BOUNTY_FLOORS = [2, 3, 4, 5, 6, 7, 8, 9];
+
+/** 討伐依頼の報酬。ゴールドは深い階ほど増える。ほかに竜炎石と、ボスのもとになった魔物の素材 */
+export function bountyReward(b: RuinBossDef, floor: number): { gold: number; flame: number; mats: number } {
+  return { gold: b.gold + 150 * floor, flame: 2 + Math.floor(floor / 4), mats: 4 };
+}
+
 /** ボスの魔物の定義（危険度による強化は Enemy 側でかかる） */
 export function bossEnemyDef(b: BossDef): EnemyDef {
   const base = enemyDef(b.base);
