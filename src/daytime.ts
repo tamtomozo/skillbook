@@ -12,8 +12,8 @@ export const DAY_MIN = 24 * 60;
 export const DAWN = 5 * 60;
 /** ゲームを始めたときの時刻（1日目の朝 7:00） */
 export const START_MINUTES = 7 * 60;
-/** ベッドで寝ると目が覚める時刻 */
-export const WAKE = 6 * 60;
+/** ベッドで休むと進む時間（分） */
+export const SLEEP_MIN = 3 * 60;
 
 /** 0:00 からの分（0〜1439） */
 export const clockOf = (minutes: number) => ((minutes % DAY_MIN) + DAY_MIN) % DAY_MIN;
@@ -32,12 +32,9 @@ export function phaseOf(minutes: number): Phase {
   return 'night';
 }
 
-/** 寝てから起きるまで：夕方6時〜朝6時なら次の朝まで、それ以外はひと休み（1時間） */
+/** 寝てから起きるまで：いつ寝ても3時間たつ */
 export function sleepUntil(minutes: number): number {
-  const c = clockOf(minutes);
-  if (c >= 18 * 60) return minutes - c + DAY_MIN + WAKE;
-  if (c < WAKE) return minutes - c + WAKE;
-  return minutes + 60;
+  return minutes + SLEEP_MIN;
 }
 
 /** 時刻の表示を切り替える間隔（分）。表示は 7:00 → 7:15 → 7:30 のように進む */

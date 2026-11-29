@@ -109,6 +109,8 @@ export class Game {
   private bulwarkT = 0;
   private bannerText = '';
   private bannerT = 0;
+  /** 暗転（ベッドで休むときなど）。t は経過秒。暗くなりきったところで mid を一度だけ呼ぶ */
+  private blackout: { t: number; mid: (() => void) | null } | null = null;
   private interact: Interact | null = null;
   private lastTime = 0;
   /** いまの時間帯（変わったときに知らせる） */
@@ -983,18 +985,19 @@ export class Game {
     this.ui.log(`🏷️ 今日は${shop}で${s.name}が${offText(s.off)}のセールをやっている！`, '#ff8a8a');
   }
 
-  /** いまベッドに入ると朝まで眠るか（夕方6時〜朝6時） */
-  sleepsTillMorning(): boolean {
-    const c = clockOf(this.data.minutes);
-    return c >= 18 * 60 || c < 6 * 60;
+  /** ベッドで休む。暗転して、暗いあいだに眠る */
+  private sleep() {
+    if (this.blackout) return;
+    this.player.moving = false;
+    this.interact = null;
+    this.blackout = { t: 0, mid: () => this.doSleep() };
   }
 
-  /** ベッドで休む。夜なら朝まで眠り、昼ならひと休み（1時間） */
-  private sleep() {
-    const night = this.sleepsTillMorning();
+  /** 3時間眠る */
+  private doSleep() {
     const before = this.day;
     this.data.minutes = sleepUntil(this.data.minutes);
-    this.rest(night ? 'ぐっすり眠って朝を迎えた。' : 'ベッドでひと休みした。');
+    this.rest(this.day !== before ? 'ぐっすり眠って朝を迎えた。' : 'ベッドで3時間休んだ。');
     this.phase = phaseOf(this.data.minutes);
     if (this.day !== before) {
       this.banner(`${this.day}日目の朝`);
@@ -1023,6 +1026,18 @@ export class Game {
       return;
     }
     if (!this.started) return;
+    // 暗転中は時間も操作も止める
+    if (this.blackout) {
+      const b = this.blackout;
+      b.t += dt;
+      if (b.mid && b.t >= BLACKOUT_OUT) {
+        const mid = b.mid;
+        b.mid = null;
+        mid();
+      }
+      if (b.t >= BLACKOUT_OUT + BLACKOUT_HOLD + BLACKOUT_IN) this.blackout = null;
+      return;
+    }
     this.advanceClock(dt);
     // スキルブック・装備・アイテムのウィンドウ（Tab は前回のタブで開く）
     const tab = menuTabKey(inp);
@@ -2176,7 +2191,7 @@ export class Game {
         if (dist(p.x, p.y, nx, ny) < 22) {
           if (f.kind === 'shelf') return { label: '本棚を見る', act: () => this.ui.showShelf() };
           if (f.kind === 'box') return { label: 'ボックスを開ける（装備の持ち替え）', act: () => this.ui.showBox() };
-          return { label: this.sleepsTillMorning() ? 'ベッドで眠る（朝まで）' : 'ベッドで休む', act: () => this.sleep() };
+          return { label: 'ベッドで休む（3時間）', act: () => this.sleep() };
         }
       }
     }
@@ -2389,7 +2404,24 @@ export class Game {
     this.drawPrompt(camX, camY);
     if (this.scene === 'dungeon') this.drawMinimap();
     this.drawBossBar();
+    this.drawBlackout();
     this.drawBanner();
+  }
+
+  /** 暗転の黒幕（暗くなる → しばらく真っ暗 → 明るくなる） */
+  private drawBlackout() {
+    const b = this.blackout;
+    if (!b) return;
+    const t = b.t;
+    const a =
+      t < BLACKOUT_OUT ? t / BLACKOUT_OUT
+      : t < BLACKOUT_OUT + BLACKOUT_HOLD ? 1
+      : 1 - (t - BLACKOUT_OUT - BLACKOUT_HOLD) / BLACKOUT_IN;
+    const ctx = this.ctx;
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, this.VW, this.VH);
+    ctx.globalAlpha = 1;
   }
 
   /** ボスの体力（画面の上）。討伐依頼のボスは気づいてから出す */
@@ -2963,6 +2995,11 @@ export class Game {
     ctx.globalAlpha = 1;
   }
 }
+
+/** 暗転の長さ（秒）：暗くなる・真っ暗・明るくなる */
+const BLACKOUT_OUT = 0.6;
+const BLACKOUT_HOLD = 0.7;
+const BLACKOUT_IN = 0.8;
 
 function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.beginPath();
