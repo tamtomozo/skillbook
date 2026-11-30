@@ -1758,6 +1758,32 @@ button:disabled .salep {
   font-size: 12px;
   color: #8a7a60;
 }
+.box-panel .matrow .num {
+  margin-left: auto;
+  font-weight: normal;
+  color: #ffd84a;
+}
+.matuse {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.matuse li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  margin-bottom: 4px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 13px;
+}
+.matuse li > :last-child {
+  margin-left: auto;
+}
+.matuse li.locked {
+  color: #8a7a60;
+}
 .box-panel .eqi {
   width: 24px;
   font-size: 18px;

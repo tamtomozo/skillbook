@@ -184,12 +184,13 @@ export interface OreDef {
   color: [string, string];
   /** この危険度の階から掘れる */
   minFloor: number;
+  desc: string;
 }
 
 export const ORES: OreDef[] = [
-  { id: 'iron', name: '鉄鉱石', icon: '🪨', color: ['#d8dce8', '#6a7084'], minFloor: 1 },
-  { id: 'silver', name: '魔法銀鉱', icon: '💎', color: ['#c8f4ff', '#3a90d0'], minFloor: 3 },
-  { id: 'flame', name: '竜炎石', icon: '🔥', color: ['#ffd080', '#d03a20'], minFloor: 6 },
+  { id: 'iron', name: '鉄鉱石', icon: '🪨', color: ['#d8dce8', '#6a7084'], minFloor: 1, desc: '鍛冶の基本になる、ずっしりと重い鉱石。' },
+  { id: 'silver', name: '魔法銀鉱', icon: '💎', color: ['#c8f4ff', '#3a90d0'], minFloor: 3, desc: '魔力を帯びて青く輝く銀の鉱石。' },
+  { id: 'flame', name: '竜炎石', icon: '🔥', color: ['#ffd080', '#d03a20'], minFloor: 6, desc: '竜の炎が固まったという、熱を失わない石。' },
 ];
 
 export function oreById(id: string): OreDef {
@@ -213,15 +214,16 @@ export interface MatDef {
   enemy: string;
   /** 見た目の色（明・暗） */
   color: [string, string];
+  desc: string;
 }
 
 export const MATS: MatDef[] = [
-  { id: 'jelly', name: 'スライムゼリー', icon: '🟢', enemy: 'slime', color: ['#b8f0a0', '#3a9a3a'] },
-  { id: 'wing', name: 'コウモリの翼', icon: '🦇', enemy: 'bat', color: ['#c8a8e8', '#5a3a80'] },
-  { id: 'fang', name: 'ゴブリンの牙', icon: '🦷', enemy: 'goblin', color: ['#fff8e0', '#b0a070'] },
-  { id: 'bone', name: '古びた骨', icon: '🦴', enemy: 'skeleton', color: ['#f4f0e0', '#a09880'] },
-  { id: 'ecto', name: '霊気の結晶', icon: '🫧', enemy: 'ghost', color: ['#e0f8ff', '#70b0e0'] },
-  { id: 'core', name: 'ゴーレムの核', icon: '🔷', enemy: 'golem', color: ['#a0f0ff', '#2a80b0'] },
+  { id: 'jelly', name: 'スライムゼリー', icon: '🟢', enemy: 'slime', color: ['#b8f0a0', '#3a9a3a'], desc: 'ぷるぷると弾む、スライムの体のかけら。' },
+  { id: 'wing', name: 'コウモリの翼', icon: '🦇', enemy: 'bat', color: ['#c8a8e8', '#5a3a80'], desc: '薄くて丈夫な、コウモリの翼の皮膜。' },
+  { id: 'fang', name: 'ゴブリンの牙', icon: '🦷', enemy: 'goblin', color: ['#fff8e0', '#b0a070'], desc: '鋭くとがった、ゴブリンの大きな牙。' },
+  { id: 'bone', name: '古びた骨', icon: '🦴', enemy: 'skeleton', color: ['#f4f0e0', '#a09880'], desc: '長い年月を経てもくずれない、スケルトンの骨。' },
+  { id: 'ecto', name: '霊気の結晶', icon: '🫧', enemy: 'ghost', color: ['#e0f8ff', '#70b0e0'], desc: 'ゴーストが消えたあとに残る、ひんやりした結晶。' },
+  { id: 'core', name: 'ゴーレムの核', icon: '🔷', enemy: 'golem', color: ['#a0f0ff', '#2a80b0'], desc: 'ゴーレムを動かしていた、青く脈打つ核。' },
 ];
 
 export function matById(id: string): MatDef {

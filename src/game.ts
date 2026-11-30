@@ -2190,7 +2190,7 @@ export class Game {
         const ny = Math.max(f.y * TILE, Math.min((f.y + f.h) * TILE, p.y));
         if (dist(p.x, p.y, nx, ny) < 22) {
           if (f.kind === 'shelf') return { label: '本棚を見る', act: () => this.ui.showShelf() };
-          if (f.kind === 'box') return { label: 'ボックスを開ける（装備の持ち替え）', act: () => this.ui.showBox() };
+          if (f.kind === 'box') return { label: 'ボックスを開ける（装備の持ち替え・鉱石と素材）', act: () => this.ui.showBox() };
           return { label: 'ベッドで休む（3時間）', act: () => this.sleep() };
         }
       }

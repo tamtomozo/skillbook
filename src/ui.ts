@@ -6,9 +6,13 @@ import { BOOKS, BOOK_KIND_NAME, APPRAISE_HINT, SCHOOL_NAME, SCHOOL_WEAPON, SKILL
 import { BANK_INTEREST_CAP, BANK_RATE, HOTBAR_SIZE, MAX_CARRY, bankInterest, hasSave, spCost } from './state';
 import { PHASE_ICON, PHASE_NAME, clockText, offText, phaseOf, type SaleTarget } from './daytime';
 import type { BookDef } from './skills';
+import { enemyDef } from './entities';
 import { ARMORS, ARMOR_EFFECT_TEXT, MATS, MAX_PLUS, ORES, WEAPONS, WEAPON_EFFECT_TEXT, WEAPON_TYPE_ICON, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matOfEnemy, oreById, weaponById, weaponStat, weaponStatText, type ArmorDef, type Recipe, type WeaponDef, type WeaponType } from './equipment';
 
 type SmithyTab = 'shop' | 'forge' | 'craft' | 'sell';
+
+/** ボックスのタブ（装備の持ち替え／鉱石と魔物の素材） */
+type BoxTab = 'equip' | 'mats';
 
 type ShopTab = 'buy' | 'sell' | 'appraise';
 /** 道具屋の店主のせりふ（タブごと） */
@@ -69,6 +73,9 @@ export class UI {
   private menuTab: MenuTab = 'book';
   /** ボックスで選んでいる装備（"weapon:steel" など） */
   private boxSel = '';
+  private boxTab: BoxTab = 'equip';
+  /** ボックスで選んでいる鉱石・素材（"ore:iron" など） */
+  private boxMatSel = '';
   /** 道具屋で最後に鑑定した本（正体を見せる）と、それが予備になったか */
   private revealed = '';
   private revealedSpare = false;
@@ -300,7 +307,7 @@ export class UI {
           <li>宝箱からは持っている本と<b>同じ本</b>が出ることもある。同じ本は<b>予備</b>になり、<b>道具屋の「本を売る」</b>で売れる。使っている本も売れる（上げるのに使ったSPは全部戻り、その本の技は忘れる）。</li>
           <li>持ち歩けるスキルブックは<b>3冊まで</b>。残りは<b>わが家の本棚</b>にしまい、家で入れ替える。本棚にある本のスキルは、覚えていても使えず、レベルも上げられない。</li>
           <li>体力・MPの上限は<b>100で固定</b>。スキルブックと装備で強くなろう。</li>
-          <li><b>武器防具屋</b>では武器（剣・杖・盾）と鎧を売っている。剣は攻撃力、杖は魔力、盾と鎧は防御力を上げる。通常攻撃は、剣なら斬る、杖なら魔力の弾、盾なら盾で殴る。危険度の高い階に到達すると品ぞろえが増える。店の<b>鍛冶場</b>では、代金と<b>鉱石</b>で持っている装備を最大+5まで鍛えられる。<b>装備を売る</b>タブでは、使わない装備を買い取ってもらえる（値段と鍛えた代金の合計の半額。装備中の品は売れない）。買った装備はその場で身につけ、外した装備は<b>わが家のボックス</b>にしまわれる。装備の持ち替えはボックスでできる。鉱石はダンジョンの壁ぎわの鉱脈を [E] で3回たたいて掘るほか、敵（特にゴーレム）や宝箱からも手に入る。</li>
+          <li><b>武器防具屋</b>では武器（剣・杖・盾）と鎧を売っている。剣は攻撃力、杖は魔力、盾と鎧は防御力を上げる。通常攻撃は、剣なら斬る、杖なら魔力の弾、盾なら盾で殴る。危険度の高い階に到達すると品ぞろえが増える。店の<b>鍛冶場</b>では、代金と<b>鉱石</b>で持っている装備を最大+5まで鍛えられる。<b>装備を売る</b>タブでは、使わない装備を買い取ってもらえる（値段と鍛えた代金の合計の半額。装備中の品は売れない）。買った装備はその場で身につけ、外した装備は<b>わが家のボックス</b>にしまわれる。装備の持ち替えはボックスででき、持っている鉱石と魔物の素材もここで見られる。鉱石はダンジョンの壁ぎわの鉱脈を [E] で3回たたいて掘るほか、敵（特にゴーレム）や宝箱からも手に入る。</li>
           <li>魔物は倒すと、ときどき<b>素材</b>（スライムゼリー・コウモリの翼・ゴブリンの牙など）を落とす。武器防具屋の<b>装備作成</b>タブで、素材と鉱石から<b>店では買えない特別な武器と防具</b>を作れる。作った装備には追加効果がある。</li>
           <li>わが家のベッドで休むと全回復＆セーブ。休むと3時間たつ。ダンジョンで倒れるとゲームオーバーになり、前回のセーブからやりなおす。</li>
           <li>町には<b>1日</b>の流れがある（現実の12分で1日。メニューを開いているあいだは時間が止まる）。朝焼け・夕焼けに染まり、夜は街灯や窓に灯りがともる。日付は夜明け（5時）に変わる。</li>
@@ -648,8 +655,54 @@ export class UI {
 
   // ---------------------------------------------------------------- ボックス（わが家）
 
-  /** わが家のボックス：装備していない武器・防具をしまっておき、ここで持ち替える（スキルブックと同じ、左に一覧・右に詳細） */
+  /** わが家のボックス：装備していない武器・防具をしまっておき、ここで持ち替える。鉱石と魔物の素材も見られる（スキルブックと同じ、左に一覧・右に詳細） */
   showBox() {
+    const mats = this.boxTab === 'mats';
+    const tabBtn = (id: BoxTab, label: string) => `<button class="tab ${this.boxTab === id ? 'on' : ''}" data-act="tab" data-arg="${id}">${label}</button>`;
+    const { list, detail } = mats ? this.boxMats() : this.boxEquip();
+    this.open(
+      'box',
+      `<div class="panel book-panel box-panel">
+        <div class="phead"><h2>📦 ボックス</h2><button class="x" data-act="close">✕</button></div>
+        <div class="tabs">${tabBtn('equip', '🛡️ 装備')}${tabBtn('mats', '🪨 鉱石・素材')}</div>
+        ${mats ? '' : `<div class="bparams">${this.menuParams()}</div>`}
+        <div class="book-body">
+          <ul class="book-list">${list}</ul>
+          <div class="book-detail">${detail}</div>
+        </div>
+      </div>`,
+      (act, arg) => {
+        if (act === 'close') return this.close();
+        if (act === 'tab') {
+          this.boxTab = arg === 'mats' ? 'mats' : 'equip';
+          return this.showBox();
+        }
+        if (act === 'sel') {
+          if (mats) this.boxMatSel = arg;
+          else this.boxSel = arg;
+        } else if (act === 'equip') this.boxSwap(arg);
+        const scroll = this.modal.querySelector('.book-list')?.scrollTop ?? 0;
+        this.showBox();
+        const nl = this.modal.querySelector('.book-list');
+        if (nl) nl.scrollTop = scroll;
+      },
+    );
+  }
+
+  /** ボックスで選んだ装備（"weapon:steel" など）に持ち替える */
+  private boxSwap(key: string) {
+    const g = this.game;
+    const d = g.data;
+    const [kind, id] = key.split(':');
+    const k = kind === 'armor' ? 'armor' : 'weapon';
+    const prev = k === 'weapon' ? weaponById(d.weapon) : armorById(d.armor);
+    g.equip(k, id);
+    const now = k === 'weapon' ? weaponById(d.weapon) : armorById(d.armor);
+    if (now.id === id && prev.id !== id) this.log(`${eqName(now.name, g.plusOf(now.id))}を装備し、${eqName(prev.name, g.plusOf(prev.id))}をボックスにしまった。`);
+  }
+
+  /** ボックスの「装備」タブ：一覧と、選んだ品の詳細 */
+  private boxEquip(): { list: string; detail: string } {
     const g = this.game;
     const d = g.data;
     const cw = weaponById(d.weapon);
@@ -673,33 +726,62 @@ export class UI {
       `<li class="group">📦 武器（${boxW.length}）</li>${boxW.map((x) => wItem(x, false)).join('') || '<li class="none">しまってある武器はない</li>'}` +
       `<li class="group">📦 防具（${boxA.length}）</li>${boxA.map((x) => aItem(x, false)).join('') || '<li class="none">しまってある防具はない</li>'}`;
 
-    this.open(
-      'box',
-      `<div class="panel book-panel box-panel">
-        <div class="phead"><h2>📦 ボックス</h2><button class="x" data-act="close">✕</button></div>
-        <div class="bparams">${this.menuParams()}</div>
-        <div class="book-body">
-          <ul class="book-list">${list}</ul>
-          <div class="book-detail">${this.boxDetail(this.boxSel, cw, cwp, ca, cap)}</div>
-        </div>
-      </div>`,
-      (act, arg) => {
-        if (act === 'close') return this.close();
-        if (act === 'sel') this.boxSel = arg;
-        else if (act === 'equip') {
-          const [kind, id] = arg.split(':');
-          const k = kind === 'armor' ? 'armor' : 'weapon';
-          const prev = k === 'weapon' ? weaponById(d.weapon) : armorById(d.armor);
-          g.equip(k, id);
-          const now = k === 'weapon' ? weaponById(d.weapon) : armorById(d.armor);
-          if (now.id === id && prev.id !== id) this.log(`${eqName(now.name, g.plusOf(now.id))}を装備し、${eqName(prev.name, g.plusOf(prev.id))}をボックスにしまった。`);
-        }
-        const list = this.modal.querySelector('.book-list')?.scrollTop ?? 0;
-        this.showBox();
-        const nl = this.modal.querySelector('.book-list');
-        if (nl) nl.scrollTop = list;
-      },
-    );
+    return { list, detail: this.boxDetail(this.boxSel, cw, cwp, ca, cap) };
+  }
+
+  /** ボックスの「鉱石・素材」タブ：持っている鉱石と魔物の素材の一覧と、選んだ品の詳細 */
+  private boxMats(): { list: string; detail: string } {
+    const g = this.game;
+    const ores = ORES.filter((x) => g.oreOf(x.id) > 0);
+    const mats = MATS.filter((x) => g.matOf(x.id) > 0);
+    const keys = [...ores.map((x) => `ore:${x.id}`), ...mats.map((x) => `mat:${x.id}`)];
+    if (!keys.includes(this.boxMatSel)) this.boxMatSel = keys[0] ?? '';
+    const item = (key: string, icon: string, name: string, n: number) =>
+      `<li class="matrow ${key === this.boxMatSel ? 'sel' : ''}" data-act="sel" data-arg="${key}"><span class="eqi">${icon}</span><span class="bn">${name}</span><b class="num">×${n}</b></li>`;
+    const list =
+      `<li class="group">🪨 鉱石</li>${ores.map((x) => item(`ore:${x.id}`, x.icon, x.name, g.oreOf(x.id))).join('') || '<li class="none">持っている鉱石はない</li>'}` +
+      `<li class="group">🦴 魔物の素材</li>${mats.map((x) => item(`mat:${x.id}`, x.icon, x.name, g.matOf(x.id))).join('') || '<li class="none">持っている素材はない</li>'}`;
+    const detail = this.boxMatSel
+      ? this.boxMatDetail(this.boxMatSel)
+      : '<p class="note">鉱石も魔物の素材も、まだ持っていない。鉱石はダンジョンの鉱脈や宝箱から、素材は魔物を倒すと手に入る。</p>';
+    return { list, detail };
+  }
+
+  /** ボックスの右側：選んだ鉱石・素材の数と、手に入れ方、使いみち */
+  private boxMatDetail(key: string): string {
+    const g = this.game;
+    const d = g.data;
+    const [kind, id] = key.split(':');
+    const isOre = kind === 'ore';
+    const x = isOre ? oreById(id) : matById(id);
+    const have = isOre ? g.oreOf(x.id) : g.matOf(x.id);
+    const from = isOre ? `危険度${oreById(id).minFloor}以上の階の鉱脈・魔物・宝箱` : `${enemyDef(matById(id).enemy).name}を倒すと、ときどき落とす`;
+    const chip = (n: number) => `<span class="oreneed ${have >= n ? 'ok' : 'short'}">${x.icon} ${have}/${n}</span>`;
+    const row = (icon: string, name: string, right: string, cls = '') => `<li class="${cls}"><span class="eqi">${icon}</span><span>${name}</span>${right}</li>`;
+
+    const forge = isOre
+      ? Array.from({ length: MAX_PLUS }, (_, p) => ({ p, need: forgeOre(p) }))
+          .filter(({ need }) => need.ore.id === x.id)
+          .map(({ p, need }) => row('⚒️', `装備を +${p + 1} に鍛える`, chip(need.n)))
+          .join('')
+      : '';
+    // 作り方をまだ教わっていない装備は名前を伏せる
+    const craft = [...WEAPONS, ...ARMORS]
+      .map((e) => ({ e, n: e.craft?.[isOre ? 'ores' : 'mats'][x.id] ?? 0 }))
+      .filter(({ n }) => n > 0)
+      .map(({ e, n }) => {
+        if (d.weapons.includes(e.id) || d.armors.includes(e.id)) return row(e.icon, e.name, '<span class="done">作成済み</span>');
+        if (d.maxFloor < e.minFloor) return row('❔', '？？？', `<span class="lock">危険度${e.minFloor}の階に到達で作り方が分かる</span>`, 'locked');
+        return row(e.icon, e.name, chip(n));
+      })
+      .join('');
+    return `<div class="bhead" style="--c:${x.color[1]}">
+              <h3><span class="eqi">${x.icon}</span>${x.name}<span class="blv">×${have}</span></h3>
+              <p>${x.desc}</p>
+              <p>手に入れ方：${from}</p>
+            </div>
+            ${forge ? `<h4>鍛冶場で鍛える</h4><ul class="matuse">${forge}</ul>` : ''}
+            ${craft ? `<h4>装備作成で作る</h4><ul class="matuse">${craft}</ul>` : ''}`;
   }
 
   /** ボックスの右側：選んだ装備の詳細と、いまの装備との比べ */
