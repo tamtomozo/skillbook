@@ -24,6 +24,12 @@ function ensure(): AudioContext | null {
   return ctx;
 }
 
+/** 効果音（se.ts）から使う、音の出口とノイズ */
+export function audio(): { c: AudioContext; master: GainNode; noise: AudioBuffer } | null {
+  const c = ensure();
+  return c && { c, master, noise: noiseBuffer };
+}
+
 export function playClick(kind: 'button' | 'tab') {
   const c = ensure();
   if (!c) return;
@@ -96,6 +102,59 @@ export function playTick() {
   o.connect(g).connect(master);
   o.start(t);
   o.stop(t + 0.05);
+}
+
+/** 足もとの地面：草・土の道・木の床・石の床 */
+export type Ground = 'grass' | 'dirt' | 'wood' | 'stone';
+
+/** 足音全体の音量。何度も鳴るので、ボタンの音より控えめにする */
+const STEP_VOLUME = 0.7;
+
+/** 足音の作り：擦れる音（ノイズ）の高さ・鋭さ・大きさ・長さと、踏みこむ低い音の高さ・大きさ・長さ */
+const STEP: Record<Ground, { freq: number; q: number; vol: number; len: number; soft: number; low: number; lowVol: number; lowLen: number; echo: number }> = {
+  grass: { freq: 3000, q: 0.6, vol: 0.05, len: 0.075, soft: 0.016, low: 90, lowVol: 0.03, lowLen: 0.05, echo: 0 },
+  dirt: { freq: 1100, q: 0.8, vol: 0.08, len: 0.055, soft: 0.004, low: 105, lowVol: 0.06, lowLen: 0.06, echo: 0 },
+  wood: { freq: 850, q: 1.4, vol: 0.06, len: 0.035, soft: 0.002, low: 175, lowVol: 0.11, lowLen: 0.07, echo: 0 },
+  stone: { freq: 1900, q: 1.1, vol: 0.09, len: 0.03, soft: 0.002, low: 125, lowVol: 0.06, lowLen: 0.045, echo: 0.22 },
+};
+
+/** 足音。左右の足と1歩ごとのばらつきで、少しずつ高さと大きさを変える。石の床では小さく響く */
+export function playFootstep(ground: Ground, left: boolean) {
+  const c = ensure();
+  if (!c || c.state !== 'running') return;
+  const s = STEP[ground];
+  const pitch = (left ? 1.04 : 0.96) * (0.93 + Math.random() * 0.14);
+  const loud = STEP_VOLUME * (0.8 + Math.random() * 0.3);
+
+  const hit = (t: number, k: number) => {
+    const n = c.createBufferSource();
+    n.buffer = noiseBuffer;
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = s.freq * pitch;
+    bp.Q.value = s.q;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(s.vol * loud * k, t + s.soft);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + s.soft + s.len);
+    n.connect(bp).connect(g).connect(master);
+    n.start(t, Math.random());
+    n.stop(t + s.soft + s.len + 0.01);
+  };
+  const t = c.currentTime + 0.003;
+  hit(t, 1);
+  if (s.echo) hit(t + 0.11, s.echo);
+
+  const o = c.createOscillator();
+  o.frequency.setValueAtTime(s.low * pitch, t);
+  o.frequency.exponentialRampToValueAtTime(s.low * pitch * 0.6, t + s.lowLen);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(s.lowVol * loud, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + s.lowLen);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + s.lowLen + 0.01);
 }
 
 /**

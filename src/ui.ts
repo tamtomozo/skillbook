@@ -9,6 +9,8 @@ import type { BookDef } from './skills';
 import { Enemy, enemyDef } from './entities';
 import { drawEnemy } from './art';
 import { playBountyFanfare } from './sound';
+import { playSe } from './se';
+import { setMenuDrums } from './bgm';
 import { ARMORS, ARMOR_EFFECT_TEXT, MATS, MAX_PLUS, ORES, WEAPONS, WEAPON_EFFECT_TEXT, WEAPON_TYPE_ICON, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matOfEnemy, oreById, weaponById, weaponStat, weaponStatText, type ArmorDef, type Recipe, type WeaponDef, type WeaponType } from './equipment';
 
 type SmithyTab = 'shop' | 'forge' | 'craft' | 'sell';
@@ -258,6 +260,7 @@ export class UI {
 
   private open(kind: ModalKind, html: string, onAct: (act: string, arg: string) => void, closable = true) {
     this.kind = kind;
+    setMenuDrums(kind === 'menu');
     this.closable = closable;
     this.onAct = onAct;
     this.modal.innerHTML = html;
@@ -266,6 +269,7 @@ export class UI {
 
   close() {
     this.kind = null;
+    setMenuDrums(false);
     this.onAct = null;
     this.modal.classList.add('hidden');
     this.modal.innerHTML = '';
@@ -1248,7 +1252,10 @@ export class UI {
           this.templeGot = 0;
           return this.close();
         }
-        if (act === 'convert' || act === 'convertall') this.templeGot = g.convertExp(act === 'convertall');
+        if (act === 'convert' || act === 'convertall') {
+          this.templeGot = g.convertExp(act === 'convertall');
+          if (this.templeGot > 0) playSe('blessing');
+        }
         this.showTemple();
       },
     );
@@ -1335,7 +1342,7 @@ export class UI {
       </div>`,
       (act, arg) => {
         this.close();
-        if (act === 'go') this.game.enterDungeon(RUINS.id, Number(arg));
+        if (act === 'go') this.game.enterRuins(Number(arg));
       },
     );
   }
@@ -1499,7 +1506,7 @@ export class UI {
           return this.showBountyDone(r);
         }
         this.close();
-        if (act === 'go') g.enterDungeon(arg);
+        if (act === 'go') g.depart(arg);
       },
     );
   }

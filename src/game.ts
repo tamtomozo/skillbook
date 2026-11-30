@@ -21,6 +21,8 @@ import { drawArrow, drawBook, drawOrb, drawChest, drawWhite, drawEmote, drawEnem
 import { Terrain, type Light, type Sortable, type View } from './terrain';
 import { menuTabKey } from './ui';
 import { UI } from './ui';
+import { playFootstep } from './sound';
+import { playSe, type SeName } from './se';
 import { GAME_MIN_PER_SEC, clockOf, clockText, dayOf, discount, offText, phaseOf, saleOfDay, skyOf, sleepUntil, type Phase, type SaleDef, type SaleTarget } from './daytime';
 
 /** 旋舞剣の剣が回る楕円の半径（横・縦） */
@@ -109,9 +111,11 @@ export class Game {
   private bulwarkT = 0;
   private bannerText = '';
   private bannerT = 0;
-  /** 暗転（ベッドで休むとき・階段の移動）。t は経過秒。暗くなりきったところで mid を一度だけ呼ぶ */
+  /** 暗転（ベッドで休むとき・階段や出入り口の移動）。t は経過秒。暗くなりきったところで mid を一度だけ呼ぶ */
   private blackout: { t: number; len: BlackoutLen; mid: (() => void) | null } | null = null;
   private interact: Interact | null = null;
+  /** 最後に足音を鳴らした時刻 */
+  private lastStepT = 0;
   private lastTime = 0;
   /** いまの時間帯（変わったときに知らせる） */
   private phase: Phase = 'day';
@@ -533,6 +537,16 @@ export class Game {
     if (save) saveGame(this.data);
   }
 
+  /** 遺跡の入口から floor 階へ。階段を降りる足音とともに暗転する */
+  enterRuins(floor: number) {
+    this.takeStairs('stairsDown', () => this.enterDungeon(RUINS.id, floor));
+  }
+
+  /** ギルドからダンジョンへ出発する。暗転して、暗いあいだに移る */
+  depart(id: string, floor = 1) {
+    this.startBlackout(BLACKOUT_MOVE, () => this.enterDungeon(id, floor));
+  }
+
   /** ダンジョンの floor 階へ */
   enterDungeon(id: string, floor = 1) {
     const dg = dungeonById(id);
@@ -592,6 +606,13 @@ export class Game {
   private die() {
     this.player.hp = 0;
     this.ui.showDeath(() => this.continueGame(true));
+  }
+
+  /** 階段の移動：足音とともに暗転し、暗いあいだに移る */
+  private takeStairs(se: 'stairsDown' | 'stairsUp', move: () => void) {
+    if (this.blackout) return;
+    playSe(se);
+    this.startBlackout(BLACKOUT_MOVE, move);
   }
 
   /** 階段を降りる。銀行の預金に利息がつく */
@@ -905,11 +926,13 @@ export class Game {
     this.burst(vx, vy - 12, ore.color[0], 4, 90);
     // 画面ではなく鉱脈だけを揺らす
     v.shake = VEIN_SHAKE;
+    playSe('mine');
     if (v.hits > 0) {
       this.float(vx, vy - 34, 'カン！', '#e8e0d0');
       return;
     }
     v.mined = true;
+    playSe('mineBreak');
     const n = 2 + (Math.random() < 0.5 ? 1 : 0);
     for (let i = 0; i < n; i++) {
       this.pickups.push({ x: vx + rand(-12, 12), y: vy + rand(4, 14), kind: 'ore', ore: ore.id, amount: 1, t: 0 });
@@ -1077,6 +1100,7 @@ export class Game {
     let mx = (inp.isDown('KeyD', 'ArrowRight') ? 1 : 0) - (inp.isDown('KeyA', 'ArrowLeft') ? 1 : 0);
     let my = (inp.isDown('KeyS', 'ArrowDown') ? 1 : 0) - (inp.isDown('KeyW', 'ArrowUp') ? 1 : 0);
     p.moving = mx !== 0 || my !== 0;
+    const stepBefore = stepCount(p.anim);
     if (p.moving) {
       const l = Math.hypot(mx, my);
       mx /= l;
@@ -1091,9 +1115,13 @@ export class Game {
       }
       p.anim += dt * (p.speedBuff > 0 ? 1.7 : 1);
     }
+    const fromX = p.x;
+    const fromY = p.y;
     // 夜翼の外套で少し速くなる
     const speed = 130 * (p.speedBuff > 0 ? 1.7 : 1) * (this.armorEffect === 'swift' ? 1.15 : 1);
     moveBox(this.map, p, (mx * speed + p.kbx) * dt, (my * speed + p.kby) * dt);
+    // 足が地面に着いた瞬間に足音。壁に向かって足踏みしているだけなら鳴らさない
+    if (p.moving && stepCount(p.anim) !== stepBefore && dist(p.x, p.y, fromX, fromY) > speed * dt * 0.2) this.footstep();
     const decay = Math.min(1, dt * 10);
     p.kbx -= p.kbx * decay;
     p.kby -= p.kby * decay;
@@ -1160,6 +1188,15 @@ export class Game {
     }
     this.updateOrbit(dt);
     this.updateShieldArts(dt);
+  }
+
+  /** 足音。足もとの地面で音が変わる。速く走っているときは鳴りすぎないよう間引く */
+  private footstep() {
+    if (this.time - this.lastStepT < STEP_MIN_GAP) return;
+    this.lastStepT = this.time;
+    const p = this.player;
+    const t = this.map.get(Math.floor(p.x / TILE), Math.floor((p.y + p.h / 2 - 1) / TILE));
+    playFootstep(this.scene === 'home' ? 'wood' : this.scene === 'dungeon' ? 'stone' : t === T.PATH ? 'dirt' : 'grass', stepCount(p.anim) % 2 === 0);
   }
 
   /** 技の予備動作で、まわりから体へ吸いこまれていく光の粒（k: 予備動作の進み具合） */
@@ -1268,6 +1305,7 @@ export class Game {
       this.bulwarkT -= dt;
       if (this.bulwarkT <= 0) {
         // 受け止めきったら衝撃波
+        playSe('bulwarkEnd');
         this.ring(p.x, p.y, 10, 140, '#ffe080', 0.5);
         this.ring(p.x, p.y, 10, 100, '#ffffff', 0.35);
         this.burst(p.x, p.y - 14, '#ffe080', 24, 160);
@@ -1312,6 +1350,7 @@ export class Game {
 
   private releaseAttack() {
     const p = this.player;
+    playSe(this.weaponType);
     if (this.weaponType === 'staff') {
       // 杖：魔力の弾を放つ
       this.swing(0.24);
@@ -1364,6 +1403,8 @@ export class Game {
     p.windup = 0;
     p.castId = id;
     p.castT = p.castDur = skillCast(id).t;
+    // すばやい技は、ためる音を出さない
+    if (p.castDur >= 0.25) playSe('cast');
   }
 
   /** 技の予備動作が終わった瞬間 */
@@ -1372,6 +1413,7 @@ export class Game {
     const mp = this.mpCost(id);
     if (p.mp < mp || this.skillBlock(id)) return;
     if (!this.castSkill(id)) return;
+    playSe(id);
     p.mp -= mp;
     this.cooldowns[id] = SKILLS[id].cd;
   }
@@ -1695,6 +1737,11 @@ export class Game {
 
   // ================================================================ 戦闘
 
+  /** 場所のある効果音。プレイヤーから遠いほど小さくする */
+  private playSeAt(name: SeName, x: number, y: number) {
+    playSe(name, 1 - dist(x, y, this.player.x, this.player.y) / SE_RANGE);
+  }
+
   hitEnemy(e: Enemy, base: number, fx: number, fy: number, kb: number) {
     if (!e.alive) return;
     // 運が高いほど会心の一撃（1.5倍）が出やすい
@@ -1702,6 +1749,7 @@ export class Game {
     const dmg = Math.max(1, Math.round(base * rand(0.9, 1.1) * (crit ? 1.5 : 1)));
     e.hp -= dmg;
     e.flash = 0.12;
+    this.playSeAt(crit ? 'crit' : 'hit', e.x, e.y);
     if (!e.aggro) this.notice(e);
     const d = Math.max(1, dist(fx, fy, e.x, e.y));
     const k = e.def.id === 'golem' || e.def.boss ? kb * 0.25 : kb;
@@ -1716,6 +1764,7 @@ export class Game {
 
   private killEnemy(e: Enemy) {
     e.alive = false;
+    this.playSeAt(e.def.boss ? 'bossKill' : 'kill', e.x, e.y);
     this.data.exp += e.exp;
     this.float(e.x, e.y + e.h / 2 - e.def.height - hoverOf(e, this.time) - 16, `+${e.exp} EXP`, '#9fe870');
     this.burst(e.x, e.y - 8, e.def.color, 14, 90);
@@ -1759,11 +1808,13 @@ export class Game {
     if (p.invuln > 0) return;
     if (p.barrier > 0) {
       this.float(p.x, p.y - 34, '無効', '#c8a0ff');
+      playSe('block');
       p.invuln = 0.3;
       return;
     }
     if (this.has('evade') && Math.random() < 0.2) {
       this.float(p.x, p.y - 34, 'かわした！', '#e8f4ff');
+      playSe('dodge');
       this.effects.push({ type: 'after', x: p.x, y: p.y, t: 0, dur: 0.3, facing: p.facing, dir: p.dir });
       p.invuln = 0.4;
       return;
@@ -1772,6 +1823,7 @@ export class Game {
     const heavy = this.armorEffect === 'heavy';
     const dmg = Math.max(1, Math.round(base * this.damageTaken * (heavy ? 0.9 : 1)));
     p.hp -= dmg;
+    playSe('hurt');
     const sturdy = this.has('sturdy');
     p.invuln = sturdy ? 1.3 : 0.8;
     if (!sturdy && !heavy) {
@@ -1988,6 +2040,7 @@ export class Game {
     const p = this.player;
     const A = e.def.attack;
     const sc = e.def.scale ?? 1;
+    this.playSeAt(ENEMY_SE[A.kind], e.x, e.y);
     if (A.kind === 'shoot') {
       // 撃つ瞬間のプレイヤーの方へ
       const dx = p.x - e.x;
@@ -2070,6 +2123,7 @@ export class Game {
             pr.life = pr.maxLife;
             this.ring(p.x, p.y, 6, 26, '#ffe080', 0.2);
             this.float(p.x, p.y - 34, 'はね返した！', '#ffe080');
+            playSe('reflected');
           } else {
             // 霊布の衣：飛び道具のダメージが半分
             this.damagePlayer(pr.dmg * (this.armorEffect === 'ward' ? 0.5 : 1), pr.x - pr.vx * 0.1, pr.y - pr.vy * 0.1);
@@ -2097,6 +2151,7 @@ export class Game {
       }
       if (it.t > 0.3 && d < 16) {
         it.t = -1;
+        playSe(PICK_SE[it.kind]);
         if (it.kind === 'gold') {
           const g = it.amount;
           this.data.gold += g;
@@ -2213,9 +2268,9 @@ export class Game {
           case T.SMITHY_DOOR:
             return { label: '武器防具屋に入る', act: () => this.ui.showSmithy() };
           case T.HOME_DOOR:
-            return { label: '家に入る', act: () => this.goHome(true) };
+            return { label: '家に入る', act: () => this.startBlackout(BLACKOUT_MOVE, () => this.goHome(true)) };
           case T.HOME_EXIT:
-            return { label: '外に出る', act: () => this.goTown(true, 'home') };
+            return { label: '外に出る', act: () => this.startBlackout(BLACKOUT_MOVE, () => this.goTown(true, 'home')) };
           case T.TEMPLE_DOOR:
             return { label: '神殿に入る', act: () => this.ui.showTemple() };
           case T.BANK_DOOR:
@@ -2225,9 +2280,9 @@ export class Game {
           case T.ENTRANCE:
             return { label: '遺跡に入る', act: () => this.ui.showEntrance() };
           case T.STAIRS_DOWN:
-            return { label: '階段を降りる', act: () => this.startBlackout(BLACKOUT_STAIRS, () => this.descend()) };
+            return { label: '階段を降りる', act: () => this.takeStairs('stairsDown', () => this.descend()) };
           case T.STAIRS_UP:
-            return { label: '町へ戻る', act: () => this.startBlackout(BLACKOUT_STAIRS, () => this.goTown(true)) };
+            return { label: '町へ戻る', act: () => this.takeStairs('stairsUp', () => this.goTown(true)) };
         }
       }
     }
@@ -2240,6 +2295,8 @@ export class Game {
     const cy = (c.ty + 0.5) * TILE;
     this.burst(cx, cy - 10, '#ffd84a', 16, 80);
     const ct = c.content;
+    playSe(c.locked ? 'chestLocked' : 'chest');
+    playSe(LOOT_SE[ct.kind]);
     switch (ct.kind) {
       case 'gold': {
         const g = ct.amount;
@@ -2548,7 +2605,7 @@ export class Game {
         drawHunter(ctx, p.x, feet, {
           facing: p.facing,
           dir: p.dir,
-          walk: p.anim * 17,
+          walk: p.anim * WALK_RATE,
           moving: p.moving,
           attack: p.attackAnim > 0 ? 1 - p.attackAnim / p.attackDur : -1,
           windup: p.windup > 0 ? 1 - p.windup / p.windDur : -1,
@@ -3001,6 +3058,21 @@ export class Game {
   }
 }
 
+/** 歩きの動きの速さ（anim 1秒あたりの脚の振りの角度） */
+const WALK_RATE = 17;
+/** 効果音が聞こえる距離 */
+const SE_RANGE = 420;
+/** 敵の攻撃の種類ごとの音 */
+const ENEMY_SE = { lunge: 'enemyLunge', swing: 'enemySwing', slam: 'enemySlam', shoot: 'enemyShoot' } as const;
+/** 拾ったものごとの音 */
+const PICK_SE = { gold: 'pickGold', potion: 'pickPotion', ether: 'pickPotion', ore: 'pickOre', mat: 'pickMat' } as const;
+/** 宝箱の中身ごとの音 */
+const LOOT_SE = { gold: 'lootGold', potion: 'lootItem', ether: 'lootItem', ore: 'lootItem', book: 'lootBook', conquer: 'lootConquer', treasure: 'lootTreasure' } as const;
+/** 足音の間隔の下限（秒） */
+const STEP_MIN_GAP = 0.14;
+/** 歩き始めてから足が着いた回数。脚の振り（drawHunter）は、角度が π/2 + nπ のときに足が着く */
+const stepCount = (anim: number) => Math.floor((anim * WALK_RATE) / Math.PI + 0.5);
+
 /** 討伐依頼を報告して受け取った報酬 */
 export interface BountyResult {
   boss: RuinBossDef;
@@ -3019,8 +3091,8 @@ interface BlackoutLen {
   in: number;
 }
 const BLACKOUT_SLEEP: BlackoutLen = { out: 0.6, hold: 0.7, in: 0.8 };
-/** 階段は何度も使うので短め */
-const BLACKOUT_STAIRS: BlackoutLen = { out: 0.35, hold: 0.25, in: 0.45 };
+/** 階段・家の出入り・ダンジョンへの出発。何度も使うので短め */
+const BLACKOUT_MOVE: BlackoutLen = { out: 0.35, hold: 0.25, in: 0.45 };
 
 function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.beginPath();
