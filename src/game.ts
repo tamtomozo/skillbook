@@ -17,7 +17,7 @@ import {
 import { ARMORS, MAX_PLUS, WEAPONS, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matDropRate, matOfEnemy, oreById, rollOre, weaponById, weaponStat, type ArmorEffect, type MatDef, type Recipe, type WeaponEffect, type WeaponType } from './equipment';
 import { BOOKS, UNIDENTIFIED_COLOR, SCHOOL_WEAPON, skillCast, STANCES, STANCE_BOOST, sellPrice, spSpent, SKILLS, TREASURE_NAME, bookById, bookMaxLv, bookOfSkill, critRate, dropMult, goldMult, isMagic, lvUpCost, appraisePrice, type Stat } from './skills';
 import { HOTBAR_SIZE, MAX_CARRY, bankInterest, loadGame, newSave, saveGame, spCost, type SaveData } from './state';
-import { drawArrow, drawBook, drawOrb, drawChest, drawWhite, drawEmote, drawEnemy, drawFireball, drawHunter, drawOreVein, drawOrbitSword, drawPickup, drawSlashWave, ellipsePath, glow, groundShadow, hoverOf } from './art';
+import { drawBook, drawOrb, drawChest, drawWhite, drawEmote, drawEnemy, drawFireball, drawHunter, drawOreVein, drawOrbitSword, drawPickup, drawSlashWave, ellipsePath, glow, groundShadow, hoverOf } from './art';
 import { Terrain, type Light, type Sortable, type View } from './terrain';
 import { menuTabKey } from './ui';
 import { UI } from './ui';
@@ -248,6 +248,8 @@ export class Game {
     this.data = d;
     this.cooldowns = {};
     this.started = true;
+    this.blackout = null;
+    this.interact = null;
     this.player.hp = MAX_HP;
     this.player.mp = MAX_MP;
     this.goHome(false);
@@ -1036,8 +1038,8 @@ export class Game {
   rest(msg = 'ぐっすり休んだ。') {
     this.player.hp = MAX_HP;
     this.player.mp = MAX_MP;
-    saveGame(this.data);
-    this.ui.log(`${msg}体力とMPが全回復した！（セーブしました）`, '#9fe870');
+    const saved = saveGame(this.data);
+    this.ui.log(`${msg}体力とMPが全回復した！（${saved ? 'セーブしました' : 'このブラウザには保存できないので、ページを閉じると失われます'}）`, '#9fe870');
   }
 
   // ================================================================ 更新
@@ -1079,15 +1081,21 @@ export class Game {
     }
 
     this.updatePlayer(dt);
-    for (const e of this.enemies) if (e.alive) this.updateEnemy(e, dt);
+    // 力尽きたら、そのフレームの残りは進めない（同時に起きたことでゲームオーバーの画面が上書きされないように）
+    for (const e of this.enemies) {
+      if (e.alive) this.updateEnemy(e, dt);
+      if (this.player.hp <= 0) return;
+    }
     this.separateEnemies();
     this.enemies = this.enemies.filter((e) => e.alive);
     this.updateProjectiles(dt);
+    if (this.player.hp <= 0) return;
     this.updatePickups(dt);
     this.updateEffects(dt);
     if (this.scene === 'dungeon') {
       this.updateExplore();
       this.checkTraps();
+      if (this.player.hp <= 0) return;
     }
     this.interact = this.findInteract();
     if (this.interact && inp.pressed('KeyE', 'Enter')) this.interact.act();
@@ -2127,6 +2135,7 @@ export class Game {
           } else {
             // 霊布の衣：飛び道具のダメージが半分
             this.damagePlayer(pr.dmg * (this.armorEffect === 'ward' ? 0.5 : 1), pr.x - pr.vx * 0.1, pr.y - pr.vy * 0.1);
+            if (p.hp <= 0) return;
             dead = true;
           }
         }
@@ -2802,7 +2811,11 @@ export class Game {
           if (ef.t < 0) break;
           const lift = 170 * (1 - k);
           ctx.globalAlpha = Math.min(1, (1 - k) * 3);
-          drawArrow(ctx, ef.x, ef.y - 12 - lift, Math.PI / 2, undefined, false, this.time);
+          ctx.translate(ef.x, ef.y - 12 - lift);
+          ctx.scale(1.6, 1.6);
+          drawFireball(ctx, 0, 0, 0, 1, this.time);
+          ctx.scale(1 / 1.6, 1 / 1.6);
+          ctx.translate(-ef.x, -(ef.y - 12 - lift));
           if (k > 0.8) glow(ctx, ef.x, ef.y - 6, 10, '#ffffff', 0.4);
           break;
         }

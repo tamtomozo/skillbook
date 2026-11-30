@@ -278,7 +278,8 @@ export class UI {
 
   handleKeys(inp: Input) {
     if (!this.kind) return;
-    if (this.closable && inp.pressed('Escape')) this.close();
+    // ✕ と同じ片付け（売るときの確認の取り消しなど）をしてから閉じる
+    if (this.closable && inp.pressed('Escape')) this.onAct?.('close', '');
     else if (this.kind === 'bounty') {
       // 演出の途中なら飛ばし、終わっていればギルドの画面に戻る
       if (inp.pressed('Escape', 'Enter', 'KeyE', 'Space')) this.onAct?.('ok', '');
@@ -1094,7 +1095,7 @@ export class UI {
                 this.eqConfirm === key
                   ? `<button class="danger" data-act="sell" data-arg="${key}">本当に売る？<br><small>${price} G</small></button>`
                   : `<button data-act="ask" data-arg="${key}">売る<br><small>${price} G</small></button>`;
-              note = plus > 0 ? `売ると鍛えた分（+${plus}）はなくなる。使った鉱石は戻らない。` : '売っても、また売り場で買える。';
+              note = plus > 0 ? `売ると鍛えた分（+${plus}）はなくなる。使った鉱石は戻らない。` : it.craft ? '売っても、素材があればまた作れる。' : '売っても、また売り場で買える。';
             }
             return `<div class="srow sell ${wears(it) ? 'equipped' : ''}">
               <div class="sicon">${it.icon}</div>

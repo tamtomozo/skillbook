@@ -139,17 +139,25 @@ export function spCost(n: number): number {
 
 const KEY = 'skillbook-hunter-save-v1';
 
-export function saveGame(d: SaveData): void {
+/** ストレージに書けなかったときのセーブ。ページを閉じるまで、倒れたときのやりなおしに使う */
+let memory: string | null = null;
+
+/** セーブする。ストレージに書けなければメモリに残し、false を返す */
+export function saveGame(d: SaveData): boolean {
+  const s = JSON.stringify(d);
   try {
-    localStorage.setItem(KEY, JSON.stringify(d));
+    localStorage.setItem(KEY, s);
+    memory = null;
+    return true;
   } catch {
-    /* ストレージが使えない環境では保存しない */
+    memory = s;
+    return false;
   }
 }
 
 export function loadGame(): SaveData | null {
   try {
-    const s = localStorage.getItem(KEY);
+    const s = memory ?? localStorage.getItem(KEY);
     if (!s) return null;
     const raw = JSON.parse(s) as Partial<SaveData>;
     const d = { ...newSave(), ...raw };
@@ -319,7 +327,7 @@ function migrateV1(d: SaveData, raw: Partial<SaveData>) {
   d.hotbar = ['smash', ...Array(HOTBAR_SIZE - 1).fill(null)];
   d.sp += sp;
   d.gold += gold;
-  d.notice = `スキルブックが「パラメタ・技・窮地」の3系統に生まれ変わった！ 古い本の代わりに『剣技の書・初級』を受け取り、本のレベル上げに使った SP ${sp} と、本の代金 ${gold} G が戻ってきた。`;
+  d.notice = `スキルブックが「パラメタ・技」の2系統に生まれ変わった！ 古い本の代わりに『剣技の書・初級』を受け取り、本のレベル上げに使った SP ${sp} と、本の代金 ${gold} G が戻ってきた。`;
 }
 
 export function hasSave(): boolean {

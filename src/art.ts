@@ -3482,48 +3482,6 @@ export function drawKnife(ctx: C, x: number, y: number, ang: number) {
   ctx.restore();
 }
 
-/** 飛んでいる矢。tint があれば矢じりが光る。explosive なら火薬袋つきの爆裂矢 */
-export function drawArrow(ctx: C, x: number, y: number, ang: number, tint?: string, explosive = false, time = 0) {
-  if (tint) glow(ctx, x + Math.cos(ang) * 7, y + Math.sin(ang) * 7, explosive ? 10 + Math.sin(time * 40) * 2 : 9, tint, 0.7);
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang);
-  ctx.fillStyle = 'rgba(255,255,255,0.22)';
-  ctx.fillRect(-20, -0.5, 10, 1);
-  ctx.fillStyle = '#c8a070';
-  ctx.fillRect(-10, -0.55, 16, 1.1);
-  ctx.fillStyle = '#e04a3e';
-  ctx.beginPath();
-  ctx.moveTo(-10, -0.5);
-  ctx.lineTo(-7, -0.5);
-  ctx.lineTo(-9, -2.6);
-  ctx.lineTo(-11.5, -2.6);
-  ctx.closePath();
-  ctx.moveTo(-10, 0.5);
-  ctx.lineTo(-7, 0.5);
-  ctx.lineTo(-9, 2.6);
-  ctx.lineTo(-11.5, 2.6);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = tint && !explosive ? '#f0fbff' : '#d8dce6';
-  ctx.beginPath();
-  ctx.moveTo(5.5, -2);
-  ctx.lineTo(10, 0);
-  ctx.lineTo(5.5, 2);
-  ctx.closePath();
-  ctx.fill();
-  if (explosive) {
-    ctx.fillStyle = '#7a2a18';
-    ctx.beginPath();
-    ctx.roundRect(1, -2.2, 4, 4.4, 1.2);
-    ctx.fill();
-    ctx.fillStyle = '#fff2a0';
-    circlePath(ctx, 3, -2.6, 0.9 + Math.sin(time * 40) * 0.3);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
 /** 杖から放つ魔力の弾 */
 export function drawOrb(ctx: C, x: number, y: number, time: number) {
   glow(ctx, x, y, 13, '#b080ff', 0.6);

@@ -354,11 +354,11 @@ export function generateDungeon(floor: number, eligibleBooks: string[], goal: Fl
   const bossRoom = boss
     ? others.filter((r) => r !== goalRoom).reduce<Room | null>((a, b) => (!a || b.w * b.h > a.w * a.h ? b : a), null) ?? goalRoom
     : null;
-  // ボスの立つ所（ゴールの部屋なら階段から少し離す）。宝箱や鉱脈を置かない
+  // ボスの立つ所（ゴールの部屋なら階段から少し離す）。体が1タイルより大きいので、まわりにも宝箱や鉱脈を置かない
   const bossAt: [number, number] | null = bossRoom
-    ? [bossRoom.cx, bossRoom === goalRoom ? Math.max(bossRoom.y, bossRoom.cy - 2) : bossRoom.cy]
+    ? [bossRoom.cx, bossRoom === goalRoom ? Math.max(bossRoom.y + 1, bossRoom.cy - 2) : bossRoom.cy]
     : null;
-  if (bossAt) used.add(m.key(bossAt[0], bossAt[1]));
+  if (bossAt) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) used.add(m.key(bossAt[0] + dx, bossAt[1] + dy));
 
   const chests: Chest[] = [];
   const addChest = (tx: number, ty: number, locked: boolean, content: ChestContent, legendary = false) => {
@@ -370,6 +370,8 @@ export function generateDungeon(floor: number, eligibleBooks: string[], goal: Fl
   const isFinal = goal.kind === 'treasure';
   if (isFinal) {
     addChest(goalRoom.cx, goalRoom.cy, false, { kind: 'treasure' }, true);
+    // 両わきに守りのゴーレムが立つので、ほかの宝箱や鉱脈を置かない
+    for (const dx of [-3, -2, -1, 1, 2, 3]) used.add(m.key(goalRoom.cx + dx, goalRoom.cy));
   } else if (goal.kind === 'conquer') {
     // 踏破の宝箱と、そのそばに町へ戻る階段
     addChest(goalRoom.cx, goalRoom.cy, true, { kind: 'conquer', gold: goal.gold, ore: rollOre(floor, rng.next()).id, ores: 3 });
@@ -442,33 +444,46 @@ export function generateDungeon(floor: number, eligibleBooks: string[], goal: Fl
 
   // 敵
   const spawns: Spawn[] = [];
+  /** 敵を部屋のタイルに置く。体が壁ぎわではみ出すなら部屋の中へ寄せ、宝箱や鉱脈に埋まるなら置かない */
+  const place = (def: EnemyDef, room: Room, [tx, ty]: readonly [number, number]): boolean => {
+    const c = center(tx, ty);
+    const inside = (v: number, t0: number, n: number, size: number) => Math.max(t0 * TILE + size / 2 + 1, Math.min((t0 + n) * TILE - size / 2 - 1, v));
+    const x = inside(c.x, room.x, room.w, def.w);
+    const y = inside(c.y, room.y, room.h, def.h);
+    if (m.boxHits(x, y, def.w, def.h)) return false;
+    spawns.push({ x, y, def });
+    used.add(m.key(tx, ty));
+    return true;
+  };
+  /** 敵を部屋の空いた所に置く。大きい敵は、体が収まる所が見つかるまで何度か探す */
+  const placeRandom = (def: EnemyDef, room: Room) => {
+    for (let i = 0; i < 8; i++) {
+      const spot = randomSpot(room);
+      if (!spot || place(def, room, spot)) return;
+    }
+  };
   if (boss && bossRoom && bossAt) {
     // ボスは部屋のまんなか、手下はそのまわり（同じ部屋にふつうの敵は出ない）
     const [bx, by] = bossAt;
-    spawns.push({ ...center(bx, by), def: bossEnemyDef(boss) });
+    place(bossEnemyDef(boss), bossRoom, bossAt);
     boss.minions.forEach((id, i) => {
       const dx = (i % 2 ? 1 : -1) * (2 + Math.floor(i / 2));
       const dy = i % 2 ? 1 : -1;
       const x = Math.max(bossRoom.x, Math.min(bossRoom.x + bossRoom.w - 1, bx + dx));
       const y = Math.max(bossRoom.y, Math.min(bossRoom.y + bossRoom.h - 1, by + dy));
-      const spot = !used.has(m.key(x, y)) && m.get(x, y) === T.FLOOR ? [x, y] : randomSpot(bossRoom);
-      if (spot) spawns.push({ ...center(spot[0], spot[1]), def: enemyDef(id) });
+      const def = enemyDef(id);
+      const free = !used.has(m.key(x, y)) && m.get(x, y) === T.FLOOR;
+      if (!free || !place(def, bossRoom, [x, y])) placeRandom(def, bossRoom);
     });
   }
   const pool = ENEMIES.filter((e) => e.minFloor <= floor && e.maxFloor >= floor);
   for (const room of others) {
     if (room === bossRoom) continue;
     const n = rng.int(1, Math.min(5, 2 + Math.floor(floor / 2)));
-    for (let i = 0; i < n; i++) {
-      const spot = randomSpot(room);
-      if (!spot) continue;
-      spawns.push({ ...center(spot[0], spot[1]), def: rng.pick(pool) });
-    }
+    for (let i = 0; i < n; i++) placeRandom(rng.pick(pool), room);
   }
   if (isFinal) {
-    for (const [dx, dy] of [[-2, 0], [2, 0]]) {
-      spawns.push({ ...center(goalRoom.cx + dx, goalRoom.cy + dy), def: enemyDef('golem') });
-    }
+    for (const dx of [-2, 2]) place(enemyDef('golem'), goalRoom, [goalRoom.cx + dx, goalRoom.cy]);
   }
 
   return { map: m, start: center(startRoom.cx, startRoom.cy + 1), chests, veins, spawns };
