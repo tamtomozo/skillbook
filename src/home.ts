@@ -528,19 +528,31 @@ function drawTable(ctx: C, f: Furniture, time: number, cleared: boolean) {
     const px = x0 + 40;
     const py = top + 2;
     glow(ctx, px, py, 16, '#c080ff', 0.5 + Math.sin(time * 3) * 0.15);
-    ctx.fillStyle = '#e8c050';
-    ellipsePath(ctx, px, py, 6, 4.5);
+    // 第零書の写本：星をちりばめた表紙
+    ctx.fillStyle = '#f2e8d0';
+    ctx.beginPath();
+    ctx.roundRect(px - 6, py - 4, 13, 9.5, 1);
     ctx.fill();
     ctx.fillStyle = '#3a2a6a';
-    ellipsePath(ctx, px, py, 4.6, 3.3);
-    ctx.fill();
-    ctx.strokeStyle = '#ffe0ff';
-    ctx.lineWidth = 0.9;
     ctx.beginPath();
-    const a = time * 1.5;
-    ctx.moveTo(px - Math.cos(a) * 3.5, py - Math.sin(a) * 2.5);
-    ctx.lineTo(px + Math.cos(a) * 3.5, py + Math.sin(a) * 2.5);
+    ctx.roundRect(px - 7, py - 5.5, 13.5, 9.5, 1.2);
+    ctx.fill();
+    ctx.strokeStyle = '#c8a040';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.roundRect(px - 5.8, py - 4.4, 11.1, 7.3, 0.8);
     ctx.stroke();
+    ctx.fillStyle = '#ffe8ff';
+    for (const [sx, sy, k] of [
+      [-3, -2, 0],
+      [0.5, 0.6, 2],
+      [3, -2.4, 4],
+    ]) {
+      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(time * 2 + k);
+      ellipsePath(ctx, px + sx, py + sy, 0.8, 0.8);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
 }
 

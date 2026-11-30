@@ -1,5 +1,9 @@
 import { MAX_HP, MAX_MP } from './constants';
 import type { HunterDir } from './art';
+import type { SceneId } from './story';
+
+/** 蒐集教団の者の姿（省略すると、ふつうの教団員） */
+export type CultLook = 'officer' | 'grief' | 'pope';
 
 export interface Box {
   x: number;
@@ -49,8 +53,13 @@ export interface EnemyDef {
   attack: AttackDef;
   /** 見た目の大きさの倍率（昇格試験のボス） */
   scale?: number;
-  /** 昇格試験のボス。倒すとランクが上がる */
+  /** ボス */
   boss?: boolean;
+  /** 教団の者の姿 */
+  look?: CultLook;
+  /** 戦う前と、倒したあとの会話（物語のボス） */
+  intro?: SceneId;
+  outro?: SceneId;
 }
 
 export const ENEMIES: EnemyDef[] = [
@@ -60,6 +69,9 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'skeleton', name: 'スケルトン', hp: 55, dmg: 14, speed: 70, exp: 18, gold: [6, 15], minFloor: 3, maxFloor: 99, w: 18, h: 14, height: 36, color: '#e8e4d0', attack: { kind: 'swing', range: 44, wind: 0.5, strike: 0.16, rest: 0.5, cd: 0.55, reach: 18, radius: 22 } },
   { id: 'ghost', name: 'ゴースト', hp: 40, dmg: 13, speed: 55, exp: 22, gold: [8, 18], minFloor: 4, maxFloor: 99, w: 18, h: 14, height: 36, flying: true, ranged: true, color: '#d8e0ff', attack: { kind: 'shoot', range: 300, wind: 0.55, strike: 0.1, rest: 0.3, cd: 1.6 } },
   { id: 'golem', name: 'ゴーレム', hp: 160, dmg: 22, speed: 42, exp: 50, gold: [20, 40], minFloor: 6, maxFloor: 99, w: 34, h: 22, height: 62, color: '#8a8a94', attack: { kind: 'slam', range: 56, wind: 0.85, strike: 0.14, rest: 0.75, cd: 0.9, reach: 22, radius: 44 } },
+  // 蒐集教団（物語の場面と教団の隠れ家にだけ出る）
+  { id: 'cultist', name: '教団員', hp: 46, dmg: 13, speed: 76, exp: 18, gold: [8, 16], minFloor: 999, maxFloor: 999, w: 18, h: 14, height: 38, color: '#6a4a8a', attack: { kind: 'swing', range: 42, wind: 0.48, strike: 0.16, rest: 0.5, cd: 0.6, reach: 17, radius: 21 } },
+  { id: 'cultmage', name: '教団の術者', hp: 36, dmg: 12, speed: 56, exp: 20, gold: [8, 18], minFloor: 999, maxFloor: 999, w: 18, h: 14, height: 38, ranged: true, color: '#8a5ac0', attack: { kind: 'shoot', range: 280, wind: 0.6, strike: 0.1, rest: 0.35, cd: 1.7 } },
 ];
 
 export function enemyDef(id: string): EnemyDef {
@@ -197,6 +209,16 @@ export interface Effect {
   dir?: HunterDir;
 }
 
+/** 予告のあとに炸裂する床の光（教主オルドの攻撃） */
+export interface Hazard {
+  x: number;
+  y: number;
+  r: number;
+  t: number;
+  dur: number;
+  dmg: number;
+}
+
 export interface FloatText {
   x: number;
   y: number;
@@ -226,6 +248,8 @@ export type ChestContent =
   | { kind: 'book'; book: string }
   /** ダンジョンの最後の階にある踏破の宝箱 */
   | { kind: 'conquer'; gold: number; ore: string; ores: number }
+  /** 序章の書庫の宝箱：最初のスキルブックが入っている */
+  | { kind: 'first' }
   | { kind: 'treasure' };
 
 export interface Chest {

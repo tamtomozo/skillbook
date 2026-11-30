@@ -225,6 +225,28 @@ const SE = {
     s.noise(5000, 9000, 1.4, 0.04, { at: 0.7, attack: 0.5 });
   },
 
+  // ---------------------------------------------------------------- わが家
+  /** ベッドで休むときのジングル：オルゴールの子守歌がゆっくり下りてきて、やわらかい和音に包まれる */
+  rest: (s: Synth) => {
+    const notes: [number, number][] = [
+      [0, 880],
+      [0.24, 784],
+      [0.48, 698],
+      [0.84, 784],
+      [1.08, 587],
+      [1.44, 523],
+      [1.8, 698],
+    ];
+    for (const [at, f] of notes) {
+      s.tone(f, f, 1.1, 0.085, { at, type: 'triangle', attack: 0.006 });
+      // オルゴールの金属の響き
+      s.tone(f * 4, f * 4, 0.35, 0.016, { at });
+    }
+    chord(s, [175, 262, 349], 1.5, 0.05, { attack: 0.3 });
+    chord(s, [196, 233, 349], 1, 0.045, { at: 0.84, attack: 0.2 });
+    chord(s, [175, 262, 349, 440], 2, 0.045, { at: 1.5, attack: 0.35 });
+  },
+
   // ---------------------------------------------------------------- 技：剣
   smash: (s: Synth) => {
     s.noise(600, 2400, 0.16, 0.24, { attack: 0.03 });
@@ -330,7 +352,7 @@ const SE = {
 export type SeName = keyof typeof SE;
 
 /** ジングル：高さを変えずに鳴らし、続けて鳴らすときは前のものを消して最初から鳴らす */
-const JINGLES = new Set<SeName>(['blessing']);
+const JINGLES = new Set<SeName>(['blessing', 'rest']);
 let jingle: GainNode | null = null;
 
 let bus: GainNode | null = null;

@@ -289,17 +289,23 @@ export function bookSummary(b: BookDef): string {
   return b.skills.map((s) => `Lv${SKILLS[s].lv} ${SKILLS[s].icon}${SKILLS[s].name}`).join('・');
 }
 
-export const TREASURE_NAME = '星詠みの羅針盤';
+/** 古代遺跡の秘宝。手に入れてから、まぼろしの本の写本だと分かる */
+export const TREASURE_NAME = '第零書・アカシャ';
 
 /** 未鑑定の本（ダンジョンで拾い、まだ鑑定していない本）の見た目と、道具屋での鑑定の代金 */
 export const UNIDENTIFIED_COLOR = '#6a3a8a';
 export const UNIDENTIFIED_NAME = '未鑑定の書';
 /** 道具屋での鑑定の代金は本の系統で変わる（強い本ほど鑑定に手間がかかる） */
-export const APPRAISE_PRICE: Record<BookKind, number> = { stat: 150, tech: 350 };
+const APPRAISE_PRICE: Record<BookKind, number> = { stat: 150, tech: 350 };
 /** 店主が感じとる本の力（代金とあわせて、正体の手がかりになる） */
-export const APPRAISE_HINT: Record<BookKind, string> = { stat: 'かすかな力', tech: 'ただならぬ力' };
+const APPRAISE_HINT: Record<BookKind, string> = { stat: 'かすかな力', tech: 'ただならぬ力' };
+/** 浅い階で出る初級の本は、力が弱いので安い */
+const APPRAISE_LOW: Record<BookKind, number> = { stat: 50, tech: 80 };
+export function appraiseHint(b: BookDef): string {
+  return b.tier === 1 ? 'ほのかな力' : APPRAISE_HINT[b.kind];
+}
 export function appraisePrice(b: BookDef): number {
-  return APPRAISE_PRICE[b.kind];
+  return (b.tier === 1 ? APPRAISE_LOW : APPRAISE_PRICE)[b.kind];
 }
 
 /** ダンジョンでしか見つからない本を道具屋が買い取る値段 */

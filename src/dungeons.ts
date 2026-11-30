@@ -4,7 +4,8 @@
  * ダンジョンの各階には「危険度」がある。敵の強さ・出てくる敵・宝箱の中身・鉱石、
  * 店の入荷（SaveData.maxFloor = これまでに到達した最も高い危険度）はすべて危険度で決まる。
  */
-import { enemyDef, type EnemyDef } from './entities';
+import { enemyDef, type CultLook, type EnemyDef } from './entities';
+import type { SceneId } from './story';
 
 export interface RankDef {
   /** E / D / C / B / S */
@@ -30,7 +31,7 @@ export function rankDef(rank: number): RankDef {
   return RANKS[Math.max(0, Math.min(RANKS.length - 1, rank))];
 }
 
-/** 昇格試験の最後の階にいるボス */
+/** 昇格試験や物語のダンジョンの、最後の階にいるボス */
 export interface BossDef {
   /** 見た目と動きの元になる魔物 */
   base: string;
@@ -42,6 +43,11 @@ export interface BossDef {
   scale: number;
   /** 一緒に出てくる手下 */
   minions: string[];
+  /** 教団の者の姿 */
+  look?: CultLook;
+  /** 戦う前と、倒したあとの会話（物語のボス） */
+  intro?: SceneId;
+  outro?: SceneId;
 }
 
 export interface DungeonDef {
@@ -67,6 +73,14 @@ export interface DungeonDef {
   requires?: string;
   /** 踏破の宝箱のゴールド（2回目からは半分） */
   reward?: number;
+  /** 物語のボスの間（最後の階）。昇格試験ではない */
+  arena?: BossDef;
+  /** 部屋の奥の壁ぎわに並ぶ本棚の数（飾り） */
+  shelves?: number;
+  /** 出てくる敵（省略すると危険度で決まる） */
+  foes?: string[];
+  /** 物語のダンジョン。決まった場面のあいだだけギルドから行ける（game.ts の canDepart） */
+  story?: boolean;
 }
 
 export const DUNGEONS: DungeonDef[] = [
@@ -109,7 +123,7 @@ export const DUNGEONS: DungeonDef[] = [
     icon: '🏛️',
     rank: RANK_B,
     depths: [7, 7, 8, 8, 9, 9, 10, 10, 11, 11],
-    desc: '伝説の秘宝が眠る遺跡。ギルドはランクB以上のハンターにしか立ち入りを許していない。',
+    desc: 'まぼろしのスキルブックが眠ると噂される遺跡。ギルドはランクB以上のハンターにしか立ち入りを許していない。',
     from: 'ruin',
     final: true,
     checkpoints: [4, 7],
@@ -153,14 +167,83 @@ export const DUNGEONS: DungeonDef[] = [
   },
 ];
 
+/** 序章のダンジョン：最初のスキルブックが眠っている */
+export const ARCHIVE_ID = 'archive';
+DUNGEONS.push({
+  id: ARCHIVE_ID,
+  name: '忘れられた書庫',
+  icon: '📚',
+  rank: 0,
+  depths: [1],
+  desc: '森の奥に埋もれた古い書庫。師匠の書きつけに名前があった。',
+  tint: '#d8c8a0',
+  from: 'guild',
+  story: true,
+  shelves: 14,
+});
+
+/** 第1幕のダンジョン：蒐集教団の隠れ家 */
+export const HIDEOUT_ID = 'hideout';
+DUNGEONS.push({
+  id: HIDEOUT_ID,
+  name: '霧の谷の館',
+  icon: '🏚️',
+  rank: 2,
+  depths: [5, 6, 7],
+  desc: '霧にかくれた古い館。蒐集教団が、奪った本を運びこんでいる。',
+  tint: '#c0a8d8',
+  from: 'guild',
+  story: true,
+  shelves: 12,
+  foes: ['cultist', 'cultist', 'cultmage', 'bat'],
+  arena: { base: 'cultist', name: '写し手ヴェルム', hp: 11, dmg: 1.3, scale: 1.25, minions: ['cultist', 'cultmage'], look: 'officer', intro: 'officerMeet', outro: 'officerWin' },
+});
+
+/** 第3幕のダンジョン：賢者たちが第零書をほどいた図書館 */
+export const LIBRARY_ID = 'library';
+DUNGEONS.push({
+  id: LIBRARY_ID,
+  name: '沈める図書館',
+  icon: '🌊',
+  rank: RANK_S,
+  depths: [10, 10, 11, 11],
+  desc: '北の湖の底に沈んだ、古代の図書館。賢者たちが一冊の本をほどいた場所。',
+  tint: '#8cc0e8',
+  from: 'guild',
+  story: true,
+  shelves: 30,
+  foes: ['ghost', 'golem', 'skeleton', 'cultmage', 'cultist'],
+  arena: { base: 'golem', name: '書架の番人', hp: 5.5, dmg: 1.3, scale: 1.5, minions: ['ghost', 'ghost'], intro: 'libMeet', outro: 'truth' },
+});
+
+/** 第4幕のダンジョン：教主が第零書を組み直している塔 */
+export const TOWER_ID = 'tower';
+DUNGEONS.push({
+  id: TOWER_ID,
+  name: '書の塔',
+  icon: '🗼',
+  rank: RANK_S,
+  depths: [11, 11, 12],
+  desc: '蒐集教団の本拠。世界じゅうから吸いあげられた技が、頂へと集まっていく。',
+  tint: '#d0a8f0',
+  from: 'guild',
+  story: true,
+  shelves: 24,
+  foes: ['cultist', 'cultmage', 'cultist', 'ghost'],
+  arena: { base: 'cultmage', name: '教主オルド', hp: 85, dmg: 1.2, scale: 1.35, minions: [], look: 'pope', intro: 'popeMeet', outro: 'popeFall' },
+});
+
+/** 古代遺跡の最深部で待つ大蒐集家 */
+export const GRIEF: BossDef = { base: 'cultmage', name: '大蒐集家グリーフ', hp: 20, dmg: 1.3, scale: 1.3, minions: ['cultist', 'cultist'], look: 'grief', intro: 'griefMeet', outro: 'griefWin' };
+
 export const RUINS = DUNGEONS.find((d) => d.id === 'ruins')!;
 
 export function dungeonById(id: string): DungeonDef | undefined {
   return DUNGEONS.find((d) => d.id === id);
 }
 
-/** 通常のダンジョン（昇格試験を除く） */
-export const FIELD_DUNGEONS = DUNGEONS.filter((d) => !d.trial);
+/** 通常のダンジョン（昇格試験と物語のダンジョンを除く） */
+export const FIELD_DUNGEONS = DUNGEONS.filter((d) => !d.trial && !d.story);
 
 /** いまのランクで受けられる昇格試験（B 以上なら無し） */
 export function trialFor(rank: number): DungeonDef | undefined {
@@ -270,5 +353,8 @@ export function bossEnemyDef(b: BossDef): EnemyDef {
     height: Math.round(base.height * b.scale),
     scale: b.scale,
     boss: true,
+    look: b.look,
+    intro: b.intro,
+    outro: b.outro,
   };
 }

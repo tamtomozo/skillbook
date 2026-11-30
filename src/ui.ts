@@ -1,13 +1,15 @@
 import type { BountyResult, Game } from './game';
 import type { Input } from './input';
 import { MAX_HP, MAX_MP } from './constants';
-import { FIELD_DUNGEONS, RANKS, RANK_B, RUINS, bossEnemyDef, bountyReward, dungeonById, rankDef, ruinBossById, trialFor, type DungeonDef } from './dungeons';
-import { BOOKS, BOOK_KIND_NAME, APPRAISE_HINT, SCHOOL_NAME, SCHOOL_WEAPON, SKILLS, STANCES, STATS, stanceText, STAT_ICON, STAT_NAME, TREASURE_NAME, bookById, bookMaxLv, bookSummary, bookTag, luckText, lvUpCost, appraisePrice, sellPrice, UNIDENTIFIED_COLOR, UNIDENTIFIED_NAME, spSpent, type BookKind, type School, type Stat } from './skills';
+import { ARCHIVE_ID, DUNGEONS, FIELD_DUNGEONS, RANKS, RANK_B, RUINS, bossEnemyDef, bountyReward, dungeonById, rankDef, ruinBossById, trialFor, type DungeonDef } from './dungeons';
+import { BOOKS, BOOK_KIND_NAME, SCHOOL_NAME, SCHOOL_WEAPON, SKILLS, STANCES, STATS, stanceText, STAT_ICON, STAT_NAME, TIER_NAME, bookById, bookMaxLv, bookSummary, bookTag, luckText, lvUpCost, appraiseHint, appraisePrice, sellPrice, UNIDENTIFIED_COLOR, UNIDENTIFIED_NAME, spSpent, type BookKind, type School, type Stat } from './skills';
 import { BANK_INTEREST_CAP, BANK_RATE, HOTBAR_SIZE, MAX_CARRY, bankInterest, hasSave, spCost } from './state';
 import { PHASE_ICON, PHASE_NAME, clockText, offText, phaseOf, type SaleTarget } from './daytime';
 import type { BookDef } from './skills';
 import { Enemy, enemyDef } from './entities';
-import { drawEnemy } from './art';
+import { drawEnemy, drawHunter, drawShiori } from './art';
+import { FRAGMENTS, GAME_TITLE, HEARTS, SPEAKERS, canRead, codexCount, inPrologue, sealedBook, shioriSilent, townLine, type SceneDef, type SpeakerDef } from './story';
+import { REQUESTS, REQUEST_NPC_NAME, openRequest, requestNeeds, requestReady, type RequestNpc } from './requests';
 import { playBountyFanfare } from './sound';
 import { playSe } from './se';
 import { setMenuDrums } from './bgm';
@@ -26,11 +28,12 @@ const SHOP_TALK: Record<ShopTab, string> = {
   appraise: '店主「宝箱から出てきた本かい？ 見せてみな。目利きには自信があるんだ。力の強い本ほど鑑定料は高くなるぜ。」',
 };
 /** スキルブックと装備をまとめたウィンドウのタブ */
-export type MenuTab = 'book' | 'equip' | 'items';
+export type MenuTab = 'book' | 'codex' | 'equip' | 'items';
 /** タブの並び（Tab キーで順に切り替える）と、それぞれを開くキー */
-const MENU_TABS: MenuTab[] = ['book', 'equip', 'items'];
+const MENU_TABS: MenuTab[] = ['book', 'codex', 'equip', 'items'];
 const MENU_KEY: Record<MenuTab, { code: string; label: string }> = {
   book: { code: 'KeyK', label: 'K' },
+  codex: { code: 'KeyB', label: 'B' },
   equip: { code: 'KeyC', label: 'C' },
   items: { code: 'KeyI', label: 'I' },
 };
@@ -38,9 +41,9 @@ const MENU_KEY: Record<MenuTab, { code: string; label: string }> = {
 export function menuTabKey(inp: Input): MenuTab | null {
   return MENU_TABS.find((t) => inp.pressed(MENU_KEY[t].code)) ?? null;
 }
-type ModalKind = 'title' | 'menu' | 'shop' | 'entrance' | 'help' | 'death' | 'clear' | 'shelf' | 'box' | 'smithy' | 'temple' | 'bank' | 'guild' | 'promo' | 'bounty';
+type ModalKind = 'title' | 'menu' | 'shop' | 'entrance' | 'help' | 'death' | 'clear' | 'shelf' | 'box' | 'smithy' | 'temple' | 'bank' | 'guild' | 'promo' | 'bounty' | 'talk';
 /** 外側のクリックでは閉じない画面（選ばないと進めない画面と、うっかり閉じたくない知らせ） */
-const KEEP_ON_OUTSIDE: ModalKind[] = ['title', 'death', 'promo', 'clear', 'bounty'];
+const KEEP_ON_OUTSIDE: ModalKind[] = ['title', 'death', 'promo', 'clear', 'bounty', 'talk'];
 /** 討伐完了の演出の時間（ミリ秒）：印が押される・報酬のゴールドを数え始める・数え終わる・終わり（style.css の .bounty-done と合わせる） */
 const BOUNTY_FX = { stamp: 750, gold: 1350, goldEnd: 2150, end: 2700 };
 
@@ -51,7 +54,8 @@ const CONTROLS = `
   <tr><td>Space / J</td><td>攻撃（長押しで連続攻撃）</td></tr>
   <tr><td>1 〜 5 / アイコンをクリック</td><td>ホットバーのスキルを使う</td></tr>
   <tr><td>E / Enter</td><td>調べる・宝箱・階段・お店</td></tr>
-  <tr><td>K / C / I</td><td>スキルブック / 装備 / アイテムを開く</td></tr>
+  <tr><td>K / B / C / I</td><td>スキルブック / 索引 / 装備 / アイテムを開く</td></tr>
+  <tr><td>T / アイコンをクリック</td><td>シオリに次にすることを聞く</td></tr>
   <tr><td>Tab</td><td>ウィンドウを開く・タブを切り替える</td></tr>
   <tr><td>Q / R / アイコンをクリック</td><td>回復薬 / エーテルを使う</td></tr>
   <tr><td>Esc</td><td>ヘルプ・画面を閉じる</td></tr>
@@ -98,6 +102,11 @@ export class UI {
   private stanceEl: HTMLElement;
   private clockEl: HTMLElement;
   private saleEl: HTMLElement;
+  private goalEl: HTMLElement;
+  private shioriEl: HTMLElement;
+  private pageEl: HTMLElement;
+  /** 会話の窓：文字を出しきる・次のせりふへ進む */
+  private talkNext: (() => void) | null = null;
   private last = new WeakMap<HTMLElement, Record<string, string>>();
 
   constructor(private game: Game, root: HTMLElement) {
@@ -110,6 +119,7 @@ export class UI {
         <div class="name"><span class="rank"></span><span class="loc"></span></div>
         <div class="clock"></div>
         <div class="sale"></div>
+        <div class="goal"></div>
         <div class="bar hp"><div class="fill"></div><span class="lbl">HP</span><span class="txt"></span></div>
         <div class="bar mp"><div class="fill"></div><span class="lbl">MP</span><span class="txt"></span></div>
         <div class="stats"><span class="exp"></span><span class="sp"></span><span class="gold"></span></div>
@@ -118,11 +128,13 @@ export class UI {
       </div>
       <div class="hotbar">
         ${slotHtml}
+        <div class="slot page" data-code="KeyG" title="次の技の組"><span class="key">G</span><span class="icon"></span></div>
         <div class="slot item sep" data-code="KeyQ" title="回復薬"><span class="key">Q</span><span class="icon">🧪</span><span class="cnt potions"></span></div>
         <div class="slot item" data-code="KeyR" title="エーテル"><span class="key">R</span><span class="icon">💧</span><span class="cnt ethers"></span></div>
+        <div class="slot shiori sep" data-code="KeyT" title="シオリに次にすることを聞く"><span class="key">T</span><canvas width="96" height="96"></canvas></div>
       </div>
       <div class="log"></div>
-      <div class="help">[K] スキルブック　[C] 装備　[I] アイテム　[Esc] ヘルプ</div>
+      <div class="help">[K] スキルブック　[B] 索引　[C] 装備　[I] アイテム　[Esc] ヘルプ</div>
       <div class="modal hidden"></div>`;
     const q = (s: string) => root.querySelector(s) as HTMLElement;
     this.hpFill = q('.bar.hp .fill');
@@ -138,9 +150,13 @@ export class UI {
     this.stanceEl = q('.hud .stance');
     this.clockEl = q('.hud .clock');
     this.saleEl = q('.hud .sale');
+    this.goalEl = q('.hud .goal');
     this.potionEl = q('.cnt.potions');
     this.etherEl = q('.cnt.ethers');
     this.logEl = q('.log');
+    this.shioriEl = q('.slot.shiori');
+    this.pageEl = q('.slot.page');
+    this.drawFace(this.shioriEl.querySelector('canvas')!, SPEAKERS.shiori, 0.5);
     this.modal = q('.modal');
     root.querySelectorAll<HTMLElement>('.slot.skill').forEach((el) => {
       this.slots.push({ root: el, icon: el.querySelector('.icon')!, cost: el.querySelector('.cost')!, cd: el.querySelector('.cd')! });
@@ -199,11 +215,13 @@ export class UI {
     this.text(this.hpText, `${Math.ceil(Math.max(0, p.hp))} / ${MAX_HP}`);
     this.text(this.mpText, `${Math.floor(p.mp)} / ${MAX_MP}`);
     const dg = g.dungeon;
-    this.text(this.locEl, g.scene === 'town' ? 'はじまりの町' : g.scene === 'home' ? 'わが家' : !dg ? '' : dg.trial && g.floor >= dg.depths.length ? `${dg.trial.name}の間` : `${dg.name} 地下${g.floor}階`);
+    this.text(this.locEl, g.scene === 'town' ? 'はじまりの町' : g.scene === 'home' ? 'わが家' : !dg ? '' : (dg.trial ?? dg.arena) && g.floor >= dg.depths.length ? `${(dg.trial ?? dg.arena)!.name}の間` : `${dg.name} 地下${g.floor}階`);
     const ph = phaseOf(d.minutes);
     this.text(this.clockEl, `${PHASE_ICON[ph]} ${g.day}日目 ${clockText(d.minutes)}（${PHASE_NAME[ph]}）`);
     const sale = g.todaySale();
     this.text(this.saleEl, sale ? `🏷️ ${sale.shop === 'shop' ? '道具屋' : '武器防具屋'}：${sale.name} ${offText(sale.off)}` : '');
+    this.cls(this.shioriEl, 'on', g.hasShiori);
+    this.text(this.goalEl, g.story ? `📖 ${g.story.goal}` : '');
     const rk = rankDef(d.rank);
     this.text(this.rankEl, `ランク ${rk.name}`);
     this.put(this.rankEl, 'c', rk.color, (v) => this.rankEl.style.setProperty('--rc', v));
@@ -225,7 +243,7 @@ export class UI {
     this.cls(this.stanceEl, 'on', stances.length > 0);
 
     this.slots.forEach((s, i) => {
-      const id = d.hotbar[i];
+      const id = g.slotSkill(i);
       const sk = id ? SKILLS[id] : null;
       this.text(s.icon, sk ? sk.icon : '');
       const mp = sk ? g.mpCost(sk.id) : 0;
@@ -238,7 +256,12 @@ export class UI {
       this.put(s.cd, 'h', `${(cd * 100).toFixed(0)}%`, (v) => (s.cd.style.height = v));
       this.cls(s.root, 'nomp', !!sk && p.mp < mp);
       this.cls(s.root, 'empty', !sk);
+      // 共鳴のあいだ、まだ使っていない技を光らせる
+      this.cls(s.root, 'fresh', g.resonance && !!sk && !g.resUsed.has(sk.id));
     });
+    this.cls(this.pageEl, 'on', g.resonance);
+    this.text(this.pageEl.querySelector<HTMLElement>('.icon')!, `${g.resPage + 1}/${g.resPages}`);
+    this.cls(this.shioriEl, 'silent', shioriSilent(d));
   }
 
   log(msg: string, color = '#f3ead8') {
@@ -279,7 +302,10 @@ export class UI {
   handleKeys(inp: Input) {
     if (!this.kind) return;
     // ✕ と同じ片付け（売るときの確認の取り消しなど）をしてから閉じる
-    if (this.closable && inp.pressed('Escape')) this.onAct?.('close', '');
+    if (this.kind === 'talk') {
+      if (inp.pressed('Escape')) this.onAct?.('skip', '');
+      else if (inp.pressed('Enter', 'KeyE', 'Space', 'KeyJ')) this.talkNext?.();
+    } else if (this.closable && inp.pressed('Escape')) this.onAct?.('close', '');
     else if (this.kind === 'bounty') {
       // 演出の途中なら飛ばし、終わっていればギルドの画面に戻る
       if (inp.pressed('Escape', 'Enter', 'KeyE', 'Space')) this.onAct?.('ok', '');
@@ -295,8 +321,8 @@ export class UI {
     this.open(
       'title',
       `<div class="panel title-panel">
-        <div class="logo"><span class="logo-icon">📖</span>スキルブック・ハンター</div>
-        <p class="sub">伝説の秘宝『${TREASURE_NAME}』が眠る古代遺跡。<br>ハンターギルドでランクを上げ、遺跡の最深部（地下${RUINS.depths.length}階）を目指せ！</p>
+        <div class="logo"><span class="logo-icon">📖</span>${GAME_TITLE.replace('と', 'と<wbr>')}</div>
+        <p class="sub">どんな本を読んでも技を覚えられない「スキル無能」の冒険者と、<wbr>何も書かれていない一冊の本。<br>失われた技書を集め、まぼろしのスキルブックを追え！</p>
         <div class="btns">
           <button data-act="new">はじめから</button>
           <button data-act="cont" ${hasSave() ? '' : 'disabled'}>つづきから</button>
@@ -324,6 +350,7 @@ export class UI {
         <div class="phead"><h2>❔ 遊び方</h2><button class="x" data-act="close">✕</button></div>
         ${CONTROLS}
         <ul class="tips">
+          <li>画面左上の <b>📖</b> に、<b>次の目的</b>が出る。シオリが仲間になったら、[T] で次に何をすればよいかを聞ける。手に入れたスキルブックは『白紙のグリモア』の<b>索引</b>に写され、売っても記録は消えない（未鑑定の本は、鑑定すると写される）。会話は [E]・[Space]・クリックで進み、[Esc] で飛ばせる。</li>
           <li><b>ハンターギルド</b>でランク（E→D→C→B）が決まり、挑めるダンジョンが増えていく。ダンジョンの最後の階にある<b>踏破の宝箱</b>を開けると、ギルドで<b>昇格試験</b>を受けられる。試験の最後に待つボスを倒せば昇格。<b>古代遺跡</b>にはランクB から入れる。</li>
           <li>ダンジョンの各階には<b>危険度</b>があり、高いほど敵が強く、宝箱や鉱石が豪華になる。高い危険度の階に到達すると、お店の品ぞろえが増える。</li>
           <li><b>スキルブック</b>は2系統。<b>SP</b>を使って本の<b>レベル</b>を上げると効果が強くなる。
@@ -332,7 +359,10 @@ export class UI {
             <br>・<b>2段階の書</b>（危険度5以上の階の宝箱で見つかる）：1段目の技で「剣気」などの<b>状態</b>に入ると、<b>そのフロアにいる間</b>パラメタが少し上がり、2段目の大技が何度でも使えるようになる。階段を降りたり町へ戻ったりすると状態は解ける。</li>
           <li><b>攻撃力</b>は通常攻撃と剣・盾の技、<b>魔力</b>は杖の攻撃と魔術の威力を上げる。<b>防御力</b>が高いほど受けるダメージが減り（防御力50で半分）、盾の技の威力も上がる。<b>運</b>が高いと会心の一撃（ダメージ1.5倍）が出やすくなり、敵がアイテムやゴールドを多く落とす。</li>
           <li><b>SP</b>は敵を倒して得た<b>経験値(EXP)</b>を、町の<b>神殿</b>で変換してもらって獲得する。変換するたびに必要EXPは増えていく。</li>
-          <li>初級・中級の書は<b>道具屋</b>で買える（中級は危険度3の階に到達すると入荷）。上級の書と二段の書は<b>ダンジョンの宝箱</b>から見つかる。</li>
+          <li>初級・中級の書は<b>道具屋</b>で買える（中級は危険度3の階に到達すると入荷）。初級の書は浅い階の宝箱からも、上級の書と二段の書は深い階の<b>宝箱</b>から見つかる。まだ写していない本ほど出やすい。</li>
+          <li>町の人の<b>頼みごと</b>をかなえると、その人が大切にしてきたスキルブックをゆずってもらえる。頼みごとは、お店・神殿・銀行・ギルドの画面に出る。</li>
+          <li>最後の戦いでは、写したすべての本が<b>共鳴</b>し、持ち歩く本や武器に関係なく技が使える。[G] で技の組を切り替え、ちがう技を使うほどダメージが増える。</li>
+          <li>写した本が増えると、索引に<b>古の断章</b>が浮かび、物語が進む。</li>
           <li>本は手に入れた時点では<b>レベル0（効果なし）</b>。SPでレベルを上げると効果が出る。</li>
           <li>宝箱で拾った本は<b>未鑑定</b>で、正体が分からず使えない。<b>道具屋の「鑑定」</b>でゴールドを払って鑑定してもらうと、正体が分かり使えるようになる。未鑑定の本はかばんの枠を使わない。</li>
           <li>宝箱からは持っている本と<b>同じ本</b>が出ることもある。同じ本は<b>予備</b>になり、<b>道具屋の「本を売る」</b>で売れる。使っている本も売れる（上げるのに使ったSPは全部戻り、その本の技は忘れる）。</li>
@@ -413,7 +443,8 @@ export class UI {
     }).join('');
     // 効果がないときだけ、その理由を知らせる
     let state = '';
-    if (!carried) state = '<span class="lock">本棚にあるので効果がない</span>';
+    if (sealedBook(g.data, b.id)) state = '<span class="lock">本の力が奪われているので効果がない</span>';
+    else if (!carried) state = '<span class="lock">本棚にあるので効果がない</span>';
     else if (lv < 1) state = '<span class="lock">Lv0なので効果がない。SPでレベルを上げよう</span>';
     return `
       <div class="effect-card ${b.kind}">
@@ -437,16 +468,16 @@ export class UI {
       'menu',
       `<div class="panel book-panel">
         <div class="phead">
-          <div class="tabs mtabs">${tabBtn('book', '📖 スキルブック')}${tabBtn('equip', '🛡️ 装備')}${tabBtn('items', '🧪 アイテム')}</div>
+          <div class="tabs mtabs">${tabBtn('book', '📖 スキルブック')}${tabBtn('codex', '🗂️ 索引')}${tabBtn('equip', '🛡️ 装備')}${tabBtn('items', '🧪 アイテム')}</div>
           ${stats}
           <button class="x" data-act="close">✕</button>
         </div>
-        <div class="bparams">${this.menuParams()}</div>
-        ${tab === 'book' ? this.bookTab() : tab === 'equip' ? this.equipTab() : this.itemsTab()}
+        ${tab === 'codex' ? '' : `<div class="bparams">${this.menuParams()}</div>`}
+        ${tab === 'book' ? this.bookTab() : tab === 'codex' ? this.codexTab() : tab === 'equip' ? this.equipTab() : this.itemsTab()}
       </div>`,
       (act, arg) => {
         if (act === 'close') return this.close();
-        if (act === 'mtab') return this.showMenu(arg === 'equip' || arg === 'items' ? arg : 'book');
+        if (act === 'mtab') return this.showMenu(MENU_TABS.find((t) => t === arg) ?? 'book');
         if (act === 'use') {
           if (arg === 'ether') g.useEther();
           else g.usePotion();
@@ -465,6 +496,145 @@ export class UI {
         if (det && keepScroll) det.scrollTop = scroll;
       },
     );
+  }
+
+  /** 索引のタブの中身：物語の目的と、これまでに写した本（まだの本は、系統と手がかりだけ） */
+  private codexTab(): string {
+    const g = this.game;
+    const d = g.data;
+    const st = g.story;
+    const { n, all } = codexCount(d);
+    const where = (b: BookDef) => {
+      const r = REQUESTS.find((x) => x.book === b.id && !d.requests.includes(x.id));
+      const p = place(b);
+      return r ? `${p}／${REQUEST_NPC_NAME[r.npc]}` : p;
+    };
+    const place = (b: BookDef) =>
+      b.source === 'dungeon' ? `宝箱・危険度${b.minFloor}〜` : b.source === 'start' ? '忘れられた書庫' : b.minFloor > 0 ? `道具屋・危険度${b.minFloor}〜` : '道具屋';
+    const entry = (b: BookDef) =>
+      d.codex.includes(b.id)
+        ? `<li class="cx on" style="--c:${b.color}" title="${b.desc}"><span class="bk" style="--c:${b.color}"></span><span class="cn">${b.name}</span><small>${d.books.includes(b.id) ? `Lv${g.bookLv(b.id)}/${bookMaxLv(b)}` : '手放した'}</small></li>`
+        : `<li class="cx"><span class="bk"></span><span class="cn">？？？<em>${TIER_NAME[b.tier]}</em></span><small>${where(b)}</small></li>`;
+    const group = (title: string, list: BookDef[]) => {
+      const got = list.filter((b) => d.codex.includes(b.id)).length;
+      return `<section><h4>${title}<small>${got} / ${list.length}</small></h4><ul>${[...list].sort((a, b) => a.tier - b.tier).map(entry).join('')}</ul></section>`;
+    };
+    const tech = (s: School) => BOOKS.filter((b) => b.school === s);
+    const stat = (s: Stat) => BOOKS.filter((b) => b.stat?.key === s);
+    return `
+        <div class="codex">
+          <div class="cx-story"><div class="cx-ch">${st?.chapter ?? ''}</div><div class="cx-goal">📖 ${st?.goal ?? ''}</div></div>
+          <div class="cx-count"><span>写した本 <b>${n}</b> / ${all}</span><div class="cx-bar"><i style="width:${((n / all) * 100).toFixed(1)}%"></i></div></div>
+          <ul class="cx-frag">${FRAGMENTS.map((f) => (d.seen.includes(f.scene) ? `<li class="on">${f.text}</li>` : `<li>？？？<small>${f.hint}</small></li>`)).join('')}</ul>
+          <div class="cx-body">
+            ${(['sword', 'magic', 'shield'] as School[]).map((s) => group(`${SCHOOL_NAME[s]}の技`, tech(s))).join('')}
+          </div>
+          <div class="cx-body stat">
+            ${STATS.map((s) => group(`${STAT_ICON[s]} ${STAT_NAME[s]}`, stat(s))).join('')}
+          </div>
+        </div>`;
+  }
+
+  // ---------------------------------------------------------------- 会話
+
+  /** 会話の場面を見せる。最後まで進めるか飛ばすと、閉じて onEnd を呼ぶ */
+  showTalk(scene: SceneDef, onEnd?: () => void) {
+    let i = -1;
+    let shown = 0;
+    let typing = false;
+    const finish = () => {
+      this.talkNext = null;
+      this.close();
+      onEnd?.();
+    };
+    this.open(
+      'talk',
+      `<div class="talk ${scene.dark ? 'dark' : ''}" data-act="next">
+        <button class="tskip sub" data-act="skip">飛ばす <small>[Esc]</small></button>
+        <div class="tbox">
+          <div class="tface"><canvas width="192" height="192"></canvas><span class="ticon"></span></div>
+          <div class="tmain"><div class="tname"></div><div class="ttext"></div></div>
+          <div class="tmore">▼</div>
+        </div>
+      </div>`,
+      (act) => {
+        if (act === 'skip') finish();
+        else if (act === 'next') this.talkNext?.();
+      },
+      false,
+    );
+    const root = this.modal.querySelector<HTMLElement>('.talk')!;
+    const q = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const textEl = q('.ttext');
+    const chars = () => [...scene.lines[i][1]];
+    const say = () => {
+      const sp: SpeakerDef = SPEAKERS[scene.lines[i][0]];
+      root.style.setProperty('--tc', sp.color);
+      q('.tbox').classList.toggle('narr', !sp.name);
+      q('.tname').textContent = sp.name;
+      q('.ticon').textContent = sp.art ? '' : sp.icon ?? '';
+      q('.tface').classList.toggle('hide', !sp.art && !sp.icon);
+      textEl.textContent = '';
+      shown = 0;
+      typing = true;
+    };
+    const next = () => {
+      if (typing) {
+        typing = false;
+        textEl.textContent = scene.lines[i][1];
+      } else if (i + 1 < scene.lines.length) {
+        i++;
+        say();
+      } else return finish();
+      root.classList.toggle('typing', typing);
+    };
+    this.talkNext = next;
+    next();
+    const cv = root.querySelector('canvas')!;
+    let last = performance.now();
+    const tick = (now: number) => {
+      if (!root.isConnected) return;
+      if (typing) {
+        shown += Math.min(100, now - last) * 0.045;
+        const c = chars();
+        textEl.textContent = c.slice(0, Math.floor(shown)).join('');
+        if (shown >= c.length) {
+          typing = false;
+          root.classList.remove('typing');
+        }
+      }
+      last = now;
+      this.drawFace(cv, SPEAKERS[scene.lines[i][0]], now / 1000);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /** 会話の窓に出す姿 */
+  private drawFace(cv: HTMLCanvasElement, sp: SpeakerDef, time: number) {
+    const ctx = cv.getContext('2d')!;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    if (sp.art === 'shiori') {
+      ctx.translate(cv.width / 2, cv.height * 0.54);
+      ctx.scale(cv.width / 32, cv.width / 32);
+      drawShiori(ctx, 0, 0, time);
+    } else if (sp.art === 'cultist' || sp.art === 'officer' || sp.art === 'grief' || sp.art === 'pope') {
+      const e = new Enemy({ ...enemyDef(sp.art === 'grief' || sp.art === 'pope' ? 'cultmage' : 'cultist'), look: sp.art === 'cultist' ? undefined : sp.art }, 0, 0, 1);
+      e.dir = 'down';
+      e.seed = 0;
+      e.aggro = true;
+      ctx.translate(cv.width / 2, cv.height + 56);
+      ctx.scale(5.2, 5.2);
+      ctx.translate(0, -e.h / 2);
+      drawEnemy(ctx, e, time);
+    } else if (sp.art === 'hero') {
+      // 胸から上が大きく入るように、足もとは窓の下へはみ出させる
+      ctx.translate(cv.width / 2, cv.height + 70);
+      ctx.scale(5.2, 5.2);
+      const d = this.game.data;
+      drawHunter(ctx, 0, 0, { facing: 1, dir: 'down', walk: 0, moving: false, attack: -1, time, weapon: d.weapon, armor: d.armor, wtype: this.game.weaponType });
+    }
   }
 
   /** 消費アイテムのタブの中身（その場で使える） */
@@ -523,13 +693,15 @@ export class UI {
       const learnable = lv < max && d.sp >= lvUpCost(lv);
       return `<li class="${b.id === this.bookSel ? 'sel' : ''}" data-act="book" data-arg="${b.id}">
           <span class="bk" style="--c:${b.color}"></span><span class="bn">${b.name}<i class="kmini ${b.kind}">${BOOK_KIND_NAME[b.kind]}</i></span>
-          ${learnable ? '<span class="dot" title="レベルを上げられる"></span>' : ''}<small>${g.sparesOf(b.id) ? `<i class="spare">予備${g.sparesOf(b.id)}</i>` : ''}Lv${lv}/${max}</small></li>`;
+          ${learnable ? '<span class="dot" title="レベルを上げられる"></span>' : ''}<small>${sealedBook(d, b.id) ? '<i class="spare sealed">奪われた</i>' : g.sparesOf(b.id) ? `<i class="spare">予備${g.sparesOf(b.id)}</i>` : ''}Lv${lv}/${max}</small></li>`;
     };
     const inBag = d.carried.map(bookById);
     const list = `<li class="group">🎒 かばん ${inBag.length} / ${MAX_CARRY}</li>` + inBag.map(item).join('');
     const detail = this.bookSel
       ? this.bookDetail(bookById(this.bookSel))
-      : '<p class="note">かばんに本が入っていない。家の本棚で本をかばんに入れよう。</p>';
+      : canRead(d)
+        ? '<p class="note">かばんに本が入っていない。家の本棚で本をかばんに入れよう。</p>'
+        : '<p class="note">本を一冊も持っていない。あなたは、どんな本を読んでも技を覚えられない。</p>';
     const slots = d.hotbar
       .map((id, i) => `<div class="hslot"><span class="k">${i + 1}</span>${id ? `${SKILLS[id].icon} ${SKILLS[id].name}` : '<em>空き</em>'}</div>`)
       .join('');
@@ -659,7 +831,7 @@ export class UI {
         const b = bookById(c.book);
         return `<div class="bcard cursed" style="--c:${UNIDENTIFIED_COLOR}">
       <div class="spine"></div>
-      <div class="binfo"><div class="bname">${UNIDENTIFIED_NAME}<span class="ktag unid">正体不明</span></div><div class="bskills"><span class="sk">${APPRAISE_HINT[b.kind]}を秘めているようだ</span></div></div>
+      <div class="binfo"><div class="bname">${UNIDENTIFIED_NAME}<span class="ktag unid">正体不明</span></div><div class="bskills"><span class="sk">${appraiseHint(b)}を秘めているようだ</span></div></div>
       <div class="bact"><small class="unid-hint">道具屋で鑑定</small></div>
     </div>`;
       })
@@ -877,6 +1049,7 @@ export class UI {
   // ---------------------------------------------------------------- 道具屋
 
   showShop() {
+    if (this.game.meetHeart('shop', () => this.showShop())) return;
     const g = this.game;
     const d = g.data;
     const items = [
@@ -897,6 +1070,8 @@ export class UI {
         const locked = d.maxFloor < b.minFloor;
         const act = owned
           ? '<span class="done">購入済み</span>'
+          : !canRead(d)
+          ? '<span class="lock">いまのあなたには<br>読めない</span>'
           : locked
             ? `<span class="lock">危険度${b.minFloor}の階に<br>到達で入荷</span>`
             : `<button data-act="buybook" data-arg="${b.id}" ${d.gold >= g.priceOf('book', b.price) ? '' : 'disabled'}>${this.priceHtml('book', b.price)}</button>`;
@@ -957,6 +1132,7 @@ export class UI {
       this.withSale('shop', `<div class="panel shop-panel">
         <div class="phead"><h2>🏪 道具屋</h2><div class="pstats"><span>所持金 <b>${d.gold}</b> G</span></div><button class="x" data-act="close">✕</button></div>
         <p class="npc">${SHOP_TALK[this.shopTab]}</p>
+        ${this.townFolk('shop')}
         ${tabs}
         <div class="shop-list">${this.shopTab === 'buy' ? buyList : this.shopTab === 'sell' ? sellList : this.appraiseList()}
         </div>
@@ -968,6 +1144,7 @@ export class UI {
           this.revealed = '';
           return this.close();
         }
+        if (act === 'request') return this.finishRequest(arg, () => this.showShop());
         const prev = this.sellConfirm;
         this.sellConfirm = '';
         if (act === 'tab') {
@@ -995,6 +1172,7 @@ export class UI {
 
   /** 武器防具屋。売り場・鍛冶場・買い取りのタブがある。forged は直前に鍛えた品（光らせる） */
   showSmithy(tab?: SmithyTab, forged?: string) {
+    if (this.game.meetHeart('smith', () => this.showSmithy())) return;
     if (tab) this.smithyTab = tab;
     const g = this.game;
     const d = g.data;
@@ -1140,6 +1318,7 @@ export class UI {
         <div class="phead"><h2>⚒️ 武器防具屋</h2><div class="pstats"><span>所持金 <b>${d.gold}</b> G</span></div><button class="x" data-act="close">✕</button></div>
         ${tabs}
         <p class="npc">${npc}</p>
+        ${this.townFolk('smith')}
         ${eqnow}
         ${this.smithyTab === 'sell' ? '<p class="note">買い取り値は、売り場の値段と鍛えるのに払った代金を合わせた半額。装備中の品は売れない。</p>' : ''}
         ${this.smithyTab === 'forge' || this.smithyTab === 'craft' ? `<div class="orebag"><span>鉱石</span>${ORES.map((o) => `<b class="${g.oreOf(o.id) > 0 ? '' : 'none'}">${o.icon} ${o.name} ×${g.oreOf(o.id)}</b>`).join('')}</div>` : ''}
@@ -1150,6 +1329,7 @@ export class UI {
         </div>
       </div>`),
       (act, arg) => {
+        if (act === 'request') return this.finishRequest(arg, () => this.showSmithy());
         const prev = this.eqConfirm;
         this.eqConfirm = '';
         if (act === 'close') return this.close();
@@ -1181,7 +1361,7 @@ export class UI {
         const price = appraisePrice(b);
         return `<div class="srow unid">
           <div class="sicon book" style="--c:${UNIDENTIFIED_COLOR}">📕</div>
-          <div class="sinfo"><div class="sname">${UNIDENTIFIED_NAME}<span class="ktag unid">正体不明</span></div><div class="sdesc"><span class="cpow ${b.kind}">${APPRAISE_HINT[b.kind]}</span>を秘めているようだ。</div></div>
+          <div class="sinfo"><div class="sname">${UNIDENTIFIED_NAME}<span class="ktag unid">正体不明</span></div><div class="sdesc"><span class="cpow ${b.kind}">${appraiseHint(b)}</span>を秘めているようだ。</div></div>
           <div class="sact"><button data-act="appraise" data-arg="${c.no}" ${d.gold >= price ? '' : 'disabled'}>鑑定する<br><small>${price} G</small></button></div>
         </div>`;
       })
@@ -1222,6 +1402,7 @@ export class UI {
   // ---------------------------------------------------------------- 神殿
 
   showTemple() {
+    if (this.game.meetHeart('priest', () => this.showTemple())) return;
     const g = this.game;
     const d = g.data;
     const cost = spCost(d.spBought);
@@ -1233,7 +1414,8 @@ export class UI {
       'temple',
       `<div class="panel shop-panel temple-panel">
         <div class="phead"><h2>⛪ 神殿</h2><div class="pstats"><span>SP <b class="spv">${d.sp}</b></span><span>EXP <b>${d.exp}</b></span></div><button class="x" data-act="close">✕</button></div>
-        <p class="npc">神官「よくぞ戻られました。戦いで積んだ経験を祈りとして捧げれば、神はあなたに新たな力、スキルポイントを授けてくださいます。祈りを重ねるほど、より多くの経験が要りますぞ。」</p>
+        <p class="npc">神官「よくぞ戻られました。戦いで積んだ経験を祈りとして捧げれば、神はあなたに新たな力、スキルポイントを授けてくださいます。祈りを重ねるほど、より多くの経験が要りますぞ。……お師匠さまは、奥の間で静かに眠っておられます。」</p>
+        ${this.townFolk('priest')}
         <div class="shop-list">
           ${got}
           <h4>経験値をスキルポイントに変える</h4>
@@ -1248,11 +1430,12 @@ export class UI {
           <p class="note">EXPは敵を倒すと手に入る。SPに変えるたびに、次に必要なEXPは増えていく。</p>
         </div>
       </div>`,
-      (act) => {
+      (act, arg) => {
         if (act === 'close') {
           this.templeGot = 0;
           return this.close();
         }
+        if (act === 'request') return this.finishRequest(arg, () => this.showTemple());
         if (act === 'convert' || act === 'convertall') {
           this.templeGot = g.convertExp(act === 'convertall');
           if (this.templeGot > 0) playSe('blessing');
@@ -1268,6 +1451,7 @@ export class UI {
   private bankMsg = '';
 
   showBank() {
+    if (this.game.meetHeart('banker', () => this.showBank())) return;
     const g = this.game;
     const d = g.data;
     const amounts = [100, 1000];
@@ -1281,6 +1465,7 @@ export class UI {
       `<div class="panel bank-panel">
         <div class="phead"><h2>🏦 銀行</h2><button class="x" data-act="close">✕</button></div>
         <p class="npc">頭取「いらっしゃいませ。お預かりしたゴールドには、ダンジョンで階段を降りるたびに利息がつきます。冒険の前にぜひどうぞ。」</p>
+        ${this.townFolk('banker')}
         <div class="bank-sum">
           <div class="bcell safe"><div class="blbl">預金</div><div class="bval">${d.bank} G</div><div class="bsub">利息がつく</div></div>
           <div class="bcell"><div class="blbl">所持金</div><div class="bval">${d.gold} G</div><div class="bsub">買い物に使う</div></div>
@@ -1297,6 +1482,7 @@ export class UI {
           this.bankMsg = '';
           return this.close();
         }
+        if (act === 'request') return this.finishRequest(arg, () => this.showBank());
         if (act === 'deposit') {
           const n = g.deposit(Number(arg));
           if (n > 0) this.bankMsg = `${n} G をお預かりしました。`;
@@ -1307,6 +1493,32 @@ export class UI {
         this.showBank();
       },
     );
+  }
+
+  // ---------------------------------------------------------------- 町の人
+
+  /** 町の人のひとこと（物語の進み具合で変わる）と、頼みごと */
+  private townFolk(npc: RequestNpc): string {
+    const d = this.game.data;
+    const line = townLine(d, npc);
+    const r = openRequest(d, npc);
+    const talk = line ? `<p class="npc story">${line}</p>` : '';
+    if (!r) return talk;
+    const needs = requestNeeds(d, r)
+      .map((n) => `<b class="${n.have >= n.need ? 'ok' : ''}">${n.icon} ${n.name} ${Math.min(n.have, n.need)} / ${n.need}</b>`)
+      .join('');
+    return `${talk}
+        <div class="reqbox">
+          <div class="rqinfo"><div class="rqname">🤝 頼みごと「${r.title}」</div><div class="rqask">${REQUEST_NPC_NAME[npc]}「${r.ask}」</div><div class="rqneed">${needs}<span>お礼：📖 スキルブック</span></div></div>
+          <button data-act="request" data-arg="${r.id}" ${requestReady(d, r) ? '' : 'disabled'}>${r.bank && !r.mats ? '見せてもらう' : '渡す'}</button>
+        </div>`;
+  }
+
+  /** 頼みごとをかなえて、お礼の会話を見せる。終わると back で元の画面に戻る */
+  private finishRequest(id: string, back: () => void) {
+    const r = this.game.finishRequest(id);
+    if (r) this.showTalk(r.thanks, back);
+    else back();
   }
 
   // ---------------------------------------------------------------- 遺跡の入口
@@ -1364,6 +1576,7 @@ export class UI {
   // ---------------------------------------------------------------- ハンターギルド
 
   showGuild() {
+    if (this.game.meetHeart('clerk', () => this.showGuild())) return;
     const g = this.game;
     const d = g.data;
     // 依頼板に新しい討伐依頼が出る（受注するまでボスは遺跡に現れない）
@@ -1371,14 +1584,17 @@ export class UI {
     const r = rankDef(d.rank);
     const trial = trialFor(d.rank);
     const req = trial?.requires ? dungeonById(trial.requires) : undefined;
-    const ready = !!trial && (!req || d.conquered.includes(req.id));
+    const halted = !!trial && !inPrologue(d) && !g.canDepart(trial.id);
+    const ready = !!trial && !halted && (!req || d.conquered.includes(req.id));
     const next = trial
       ? ready
         ? `<b>昇格試験</b>を受けられる！ 合格すればランク ${rankDef(d.rank + 1).name}。`
+        : halted
+        ? '蒐集教団の騒ぎで、昇格試験は見合わせになっている。'
         : `『${req?.name}』を踏破すると、ランク ${rankDef(d.rank + 1).name} への昇格試験を受けられる。`
       : d.rank === RANK_B
-        ? '古代遺跡への立ち入りが許されている。最深部の秘宝を手に入れれば、伝説の S ランクだ。'
-        : '伝説の秘宝を手に入れた、ギルドの誇り。';
+        ? '古代遺跡への立ち入りが許されている。最深部にたどり着けば、伝説の S ランクだ。'
+        : '古代遺跡の底にたどり着いた、ギルドの誇り。';
     const ladder = RANKS.map(
       (x, i) => `<span class="${i < d.rank ? 'past' : i === d.rank ? 'cur' : ''}" style="--rc:${x.color}">${x.name}</span>`,
     ).join('<i>›</i>');
@@ -1393,6 +1609,8 @@ export class UI {
       const reached = d.reached[x.id] ?? 0;
       const act = !open
         ? `<span class="lock">ランク${rankDef(x.rank).name}で<br>挑める</span>`
+        : !g.canDepart(x.id)
+        ? '<span class="lock">技のない身では<br>まだ入れない</span>'
         : x.from === 'ruin'
           ? '<span class="lock">町の遺跡の<br>入口から</span>'
           : `<button data-act="go" data-arg="${x.id}">出発</button>`;
@@ -1413,9 +1631,23 @@ export class UI {
             <div class="sname">${trial.name}<span class="rtag" style="--rc:${rankDef(d.rank + 1).color}">→ ランク${rankDef(d.rank + 1).name}</span></div>
             <div class="sdesc">${trial.desc}<br><small>全${trial.depths.length}階・${range(trial)}・最後の階でボスと戦う（途中で町へ戻ればやり直せる）</small></div>
           </div>
-          <div class="sact">${ready ? `<button data-act="go" data-arg="${trial.id}">試験に挑む</button>` : `<span class="lock">『${req?.name}』を<br>踏破すると受験できる</span>`}</div>
+          <div class="sact">${ready ? `<button data-act="go" data-arg="${trial.id}">試験に挑む</button>` : halted ? '<span class="lock">教団の騒ぎで<br>見合わせ中</span>' : `<span class="lock">『${req?.name}』を<br>踏破すると受験できる</span>`}</div>
         </div>`
       : '';
+    const prologue = inPrologue(d);
+    const storyRow = DUNGEONS.filter((x) => x.story && d.rank >= x.rank && g.canDepart(x.id))
+      .map(
+        (x) => `<h4>📖 ${x.id === ARCHIVE_ID ? '師匠の手がかり' : '古の断章が示す場所'}</h4>
+        <div class="srow dg story">
+          <div class="sicon">${x.icon}</div>
+          <div class="sinfo">
+            <div class="sname">${x.name}</div>
+            <div class="sdesc">${x.desc}<br><small>全${x.depths.length}階・${range(x)}${x.arena ? '・最後の階でボスと戦う' : ''}</small></div>
+          </div>
+          <div class="sact"><button data-act="go" data-arg="${x.id}">出発</button></div>
+        </div>`,
+      )
+      .join('');
     const bounty = d.bounty;
     const bBoss = bounty && ruinBossById(bounty.boss);
     let bountyRow = '';
@@ -1459,6 +1691,10 @@ export class UI {
     this.bountyMsg = '';
     const npc = claimed
       ? claimed
+      : prologue
+      ? storyRow
+        ? '受付嬢「『忘れられた書庫』ですか？ 森の奥の、もうだれも近寄らない古い書庫です。お師匠さまも、昔よく通っていらしたとか……。道をお教えしますね。」'
+        : '受付嬢「お師匠さまのこと、うかがいました……。わたしたちにできることがあれば、何でも言ってくださいね。」'
       : bounty?.done
         ? '受付嬢「討伐、お見事でした！ さっそく報酬をお渡ししますね。」'
         : d.rank === 0 && !d.conquered.length
@@ -1477,6 +1713,7 @@ export class UI {
       `<div class="panel shop-panel guild-panel">
         <div class="phead"><h2>🛡️ ハンターギルド</h2><button class="x" data-act="close">✕</button></div>
         <p class="npc">${npc}</p>
+        ${this.townFolk('clerk')}
         <div class="guild-card" style="--rc:${r.color}">
           <div class="rank-badge">${r.name}</div>
           <div class="rinfo">
@@ -1486,6 +1723,7 @@ export class UI {
           </div>
         </div>
         <div class="shop-list">
+          ${storyRow}
           ${trialRow}
           ${bountyRow}
           <h4>ダンジョン</h4>
@@ -1493,6 +1731,7 @@ export class UI {
         </div>
       </div>`,
       (act, arg) => {
+        if (act === 'request') return this.finishRequest(arg, () => this.showGuild());
         if (act === 'accept') {
           g.acceptBounty();
           const b = g.data.bounty;
@@ -1639,14 +1878,40 @@ export class UI {
     );
   }
 
-  showClear() {
+  /** 終章：これまでに写した本と出会った人の名が並ぶ、完成した一冊 */
+  showEnding() {
+    const g = this.game;
+    const d = g.data;
+    const c = codexCount(d);
+    const people = ['師匠', ...HEARTS.map((h) => REQUEST_NPC_NAME[h.npc]), 'シオリ'];
+    const books = BOOKS.filter((b) => d.codex.includes(b.id))
+      .map((b) => `<span style="--c:${b.color}">${b.name}</span>`)
+      .join('');
+    this.open(
+      'clear',
+      `<div class="panel small-panel clear ending">
+        <div class="logo">📖 ${GAME_TITLE}</div>
+        <p class="end-title">最後の1ページ</p>
+        <div class="end-books">${books}</div>
+        <p class="note">技を渡してくれた人　${people.join('・')}</p>
+        <div class="end-stats"><span>冒険 <b>${g.day}</b> 日</span><span>写した本 <b>${c.n}</b> / ${c.all}</span><span>頼みごと <b>${d.requests.length}</b> / ${REQUESTS.length}</span><span>討伐依頼 <b>${d.bounties}</b> 件</span></div>
+        <p>これは、あなただけのスキルブック。</p>
+        <p class="note">——おしまい。そして、白い頁はまだつづく。</p>
+        <div class="btns"><button data-act="ok">冒険を続ける</button></div>
+      </div>`,
+      () => this.close(),
+    );
+  }
+
+  /** 第2幕の終わり */
+  showChapterEnd() {
     this.open(
       'clear',
       `<div class="panel small-panel clear">
-        <div class="logo">✨ GAME CLEAR ✨</div>
-        <p>ついに伝説の秘宝『<b>${TREASURE_NAME}</b>』を手に入れた！</p>
-        <p>ハンターギルドから、伝説の <b>ランク ${rankDef(this.game.data.rank).name}</b> に認定された！</p>
-        <p class="note">トレジャーハンターの名は、遺跡の伝説とともに語り継がれるだろう。<br>このまま冒険を続けることもできる。</p>
+        <div class="logo">📖 第2幕　終</div>
+        <p>まぼろしの本は、写本だった。世界じゅうの技が、どこかへ吸いあげられている。</p>
+        <p>答えは、「<b>沈める図書館</b>」に。</p>
+        <p class="note">物語は第3幕へつづく。<br>写した本 ${codexCount(this.game.data).n} / ${codexCount(this.game.data).all}　ランク ${rankDef(this.game.data.rank).name}</p>
         <div class="btns"><button data-act="ok">冒険を続ける</button></div>
       </div>`,
       () => this.close(),

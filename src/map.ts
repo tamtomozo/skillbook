@@ -260,16 +260,19 @@ export interface DungeonResult {
   chests: Chest[];
   veins: Vein[];
   spawns: Spawn[];
+  /** 壁ぎわの本棚（飾り。通り抜けられない） */
+  shelves: { tx: number; ty: number }[];
 }
 
-/** 階の最後の部屋に置くもの。stairs: 下り階段 / treasure: 秘宝の箱 / conquer: 踏破の宝箱と帰り道 */
-export type FloorGoal = { kind: 'stairs' } | { kind: 'treasure' } | { kind: 'conquer'; gold: number };
+/** 階の最後の部屋に置くもの。stairs: 下り階段 / treasure: 秘宝の箱 / conquer: 踏破の宝箱と帰り道 / first: 最初の本の宝箱と帰り道（序章の書庫） */
+export type FloorGoal = { kind: 'stairs' } | { kind: 'treasure'; boss?: BossDef } | { kind: 'first' } | { kind: 'conquer'; gold: number };
 
 /**
  * floor: その階の危険度（敵・宝箱・鉱石・罠の強さが決まる）。
- * boss: 討伐依頼のボス。ゴールの部屋とは別の、いちばん広い部屋に手下と居座る
+ * boss: 討伐依頼のボス。ゴールの部屋とは別の、いちばん広い部屋に手下と居座る。
+ * foes: 出てくる敵（省略すると危険度で決まる）。shelfCount: 壁ぎわに並べる本棚の数。goal.boss: 秘宝の箱の前に立つ物語のボス
  */
-export function generateDungeon(floor: number, eligibleBooks: string[], goal: FloorGoal = { kind: 'stairs' }, boss?: BossDef): DungeonResult {
+export function generateDungeon(floor: number, eligibleBooks: string[], goal: FloorGoal = { kind: 'stairs' }, boss?: BossDef, foes?: string[], shelfCount = 0): DungeonResult {
   const rng = new RNG((Date.now() ^ Math.imul(floor, 7919)) >>> 0);
   const W = 56;
   const H = 42;
@@ -372,9 +375,12 @@ export function generateDungeon(floor: number, eligibleBooks: string[], goal: Fl
     addChest(goalRoom.cx, goalRoom.cy, false, { kind: 'treasure' }, true);
     // 両わきに守りのゴーレムが立つので、ほかの宝箱や鉱脈を置かない
     for (const dx of [-3, -2, -1, 1, 2, 3]) used.add(m.key(goalRoom.cx + dx, goalRoom.cy));
-  } else if (goal.kind === 'conquer') {
-    // 踏破の宝箱と、そのそばに町へ戻る階段
-    addChest(goalRoom.cx, goalRoom.cy, true, { kind: 'conquer', gold: goal.gold, ore: rollOre(floor, rng.next()).id, ores: 3 });
+    // 箱の前に立つボスの場所
+    for (const dx of [-1, 0, 1]) for (const dy of [1, 2, 3]) used.add(m.key(goalRoom.cx + dx, goalRoom.cy + dy));
+  } else if (goal.kind === 'conquer' || goal.kind === 'first') {
+    // 踏破の宝箱（序章では最初の本の宝箱）と、そのそばに町へ戻る階段
+    if (goal.kind === 'first') addChest(goalRoom.cx, goalRoom.cy, false, { kind: 'first' });
+    else addChest(goalRoom.cx, goalRoom.cy, true, { kind: 'conquer', gold: goal.gold, ore: rollOre(floor, rng.next()).id, ores: 3 });
     m.set(goalRoom.cx, goalRoom.cy + 2, T.STAIRS_UP);
     used.add(m.key(goalRoom.cx, goalRoom.cy + 1));
     used.add(m.key(goalRoom.cx, goalRoom.cy + 2));
@@ -431,6 +437,18 @@ export function generateDungeon(floor: number, eligibleBooks: string[], goal: Fl
     i++;
   }
 
+  // 本棚：鉱脈と同じく、部屋の奥の壁ぎわ。となりあって並んでもよい
+  const shelves: { tx: number; ty: number }[] = [];
+  for (let tries = 0; shelves.length < shelfCount && tries < shelfCount * 20; tries++) {
+    const room = rng.pick(rooms);
+    const x = rng.int(room.x, room.x + room.w - 1);
+    const k = m.key(x, room.y);
+    if (m.get(x, room.y) !== T.FLOOR || m.get(x, room.y - 1) !== T.WALL || used.has(k)) continue;
+    shelves.push({ tx: x, ty: room.y });
+    m.blockers.add(k);
+    used.add(k);
+  }
+
   // 罠
   const trapCount = 3 + floor;
   for (let i = 0, tries = 0; i < trapCount && tries < 300; tries++) {
@@ -476,24 +494,31 @@ export function generateDungeon(floor: number, eligibleBooks: string[], goal: Fl
       if (!free || !place(def, bossRoom, [x, y])) placeRandom(def, bossRoom);
     });
   }
-  const pool = ENEMIES.filter((e) => e.minFloor <= floor && e.maxFloor >= floor);
+  const pool = foes ? foes.map(enemyDef) : ENEMIES.filter((e) => e.minFloor <= floor && e.maxFloor >= floor);
   for (const room of others) {
     if (room === bossRoom) continue;
+    // 最初の本の部屋は、宝箱を開けるまで静かにしておく
+    if (goal.kind === 'first' && room === goalRoom) continue;
+    // 物語のボスの部屋には、手下のほかは出ない
+    if (goal.kind === 'treasure' && goal.boss && room === goalRoom) continue;
     const n = rng.int(1, Math.min(5, 2 + Math.floor(floor / 2)));
     for (let i = 0; i < n; i++) placeRandom(rng.pick(pool), room);
   }
-  if (isFinal) {
+  if (goal.kind === 'treasure' && goal.boss) {
+    place(bossEnemyDef(goal.boss), goalRoom, [goalRoom.cx, Math.min(goalRoom.y + goalRoom.h - 1, goalRoom.cy + 2)]);
+    goal.boss.minions.forEach((id, i) => place(enemyDef(id), goalRoom, [goalRoom.cx + (i % 2 ? 2 : -2), goalRoom.cy]));
+  } else if (isFinal) {
     for (const dx of [-2, 2]) place(enemyDef('golem'), goalRoom, [goalRoom.cx + dx, goalRoom.cy]);
   }
 
-  return { map: m, start: center(startRoom.cx, startRoom.cy + 1), chests, veins, spawns };
+  return { map: m, start: center(startRoom.cx, startRoom.cy + 1), chests, veins, spawns, shelves };
 }
 
 /**
  * 昇格試験のボスの間。奥にボスと手下、手前に町へ戻る階段がある。
  * （ボスと手下の強さは Enemy を作るときに危険度で決まる）
  */
-export function generateArena(boss: BossDef): DungeonResult {
+export function generateArena(boss: BossDef, shelved = false): DungeonResult {
   const W = 26;
   const H = 20;
   const m = new TileMap(W, H, T.WALL);
@@ -520,7 +545,16 @@ export function generateArena(boss: BossDef): DungeonResult {
     const dx = (i % 2 ? 1 : -1) * (3 + Math.floor(i / 2) * 2);
     spawns.push({ ...center(cx + dx, y0 + 3 + (i % 2)), def: enemyDef(id) });
   });
-  return { map: m, start: center(cx, y1 - 2), chests: [], veins: [], spawns };
+  // 奥の壁いっぱいの本棚（物語のボスの間）
+  const shelves: { tx: number; ty: number }[] = [];
+  if (shelved) {
+    for (let x = x0; x <= x1; x++) {
+      if (Math.abs(x - cx) < 2) continue;
+      shelves.push({ tx: x, ty: y0 });
+      m.blockers.add(m.key(x, y0));
+    }
+  }
+  return { map: m, start: center(cx, y1 - 2), chests: [], veins: [], spawns, shelves };
 }
 
 // ---------------------------------------------------------------- わが家（室内）

@@ -2,6 +2,7 @@ import { BOOKS, SKILLS, START_BOOK, isBook, lvUpCost, spSpent } from './skills';
 import { eqSellPrice } from './equipment';
 import { BOUNTY_FLOORS, DUNGEONS, FIELD_DUNGEONS, RANK_B, RANK_S, RUINS, rankDef, ruinBossById } from './dungeons';
 import { START_MINUTES } from './daytime';
+import { LEGACY_SEEN, canRead } from './story';
 
 export const HOTBAR_SIZE = 5;
 /** 持ち歩けるスキルブックの数 */
@@ -84,6 +85,12 @@ export interface SaveData {
   bounty: Bounty | null;
   /** これまでに報告した討伐依頼の数 */
   bounties: number;
+  /** 見終わった物語の場面（story.ts の SceneId）。いまの幕と目的はここから決まる */
+  seen: string[];
+  /** 索引に写した本（一度でも正体が分かって手に入れた本）。売っても消えない */
+  codex: string[];
+  /** かなえた町の人の頼みごと（requests.ts の id） */
+  requests: string[];
   /** 古いセーブから移行したときの知らせ（一度表示したら消す） */
   notice?: string;
 }
@@ -96,9 +103,9 @@ export function newSave(): SaveData {
     exp: 0,
     sp: 3,
     spBought: 0,
-    books: [START_BOOK],
-    carried: [START_BOOK],
-    bookLv: { [START_BOOK]: 0 },
+    books: [],
+    carried: [],
+    bookLv: {},
     cursed: [],
     curseSeq: 0,
     spares: {},
@@ -121,6 +128,9 @@ export function newSave(): SaveData {
     minutes: START_MINUTES,
     bounty: null,
     bounties: 0,
+    seen: [],
+    codex: [],
+    requests: [],
   };
 }
 
@@ -175,10 +185,15 @@ export function loadGame(): SaveData | null {
     d.bounties = Math.max(0, Math.floor(Number(d.bounties) || 0));
     d.books = d.books.filter(isBook);
     d.carried = d.carried.filter((b) => d.books.includes(b)).slice(0, MAX_CARRY);
-    if (d.books.length === 0) {
+    // 物語ができる前のセーブは、序章を終えたことにする
+    d.seen = Array.isArray(raw.seen) ? raw.seen.filter((x) => typeof x === 'string') : [...LEGACY_SEEN];
+    // 序章で最初の本を手に入れるまでは、本が1冊もない
+    if (d.books.length === 0 && canRead(d)) {
       d.books = [START_BOOK];
       d.carried = [START_BOOK];
     }
+    d.requests = Array.isArray(raw.requests) ? raw.requests.filter((x) => typeof x === 'string') : [];
+    d.codex = [...new Set([...(Array.isArray(raw.codex) ? raw.codex.filter(isBook) : []), ...d.books])];
     d.spares = Object.fromEntries(Object.entries(d.spares ?? {}).filter(([id, n]) => d.books.includes(id) && n > 0));
     // 本のレベルで覚えるスキルをそろえる
     for (const id of d.books) {

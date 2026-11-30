@@ -1456,6 +1456,11 @@ export function drawEnemy(ctx: C, e: Enemy, time: number) {
     case 'golem':
       drawGolem(ctx, e, time, moving);
       break;
+    case 'cultist':
+    case 'cultmage':
+      ctx.scale(e.facing, 1);
+      drawCultist(ctx, e, time, moving, 'side');
+      break;
   }
   ctx.restore();
 }
@@ -2296,6 +2301,9 @@ function drawEnemyFrontBack(ctx: C, e: Enemy, t: number, moving: boolean, back: 
       return ghostFB(ctx, e, t, back);
     case 'golem':
       return golemFB(ctx, e, t, moving, back);
+    case 'cultist':
+    case 'cultmage':
+      return drawCultist(ctx, e, t, moving, back ? 'back' : 'front');
   }
 }
 
@@ -2953,6 +2961,245 @@ function ghostFB(ctx: C, e: Enemy, t: number, back: boolean) {
   ghostWisps(ctx, e, t);
 }
 
+/** 蒐集教団の者の色：外套の暗・明、ふち飾り、仮面、目の光 */
+const CULT_COLORS: Record<'base' | 'mage' | 'officer' | 'grief' | 'pope', [string, string, string, string, string]> = {
+  base: ['#241a34', '#4a3868', '#7a68a0', '#e8e0d0', '#ff5a6a'],
+  mage: ['#1a2440', '#385080', '#6a8ac0', '#d8e4f0', '#60d8ff'],
+  officer: ['#3a0e1a', '#8a2438', '#e0b050', '#d0d8e0', '#ff4050'],
+  grief: ['#2a2410', '#6e5c20', '#f0d060', '#f0d890', '#ffe060'],
+  pope: ['#8a7aa8', '#f4eefc', '#c8a0ff', '#fff8e8', '#d060ff'],
+};
+
+/** 蒐集教団の者。頭巾と外套に身を包み、仮面をつけている（足もとが原点。横向きは右を向く） */
+function drawCultist(ctx: C, e: Enemy, t: number, moving: boolean, view: 'side' | 'front' | 'back') {
+  const mage = e.def.id === 'cultmage';
+  const [dark, light, trim, mask, eye] = CULT_COLORS[e.def.look ?? (mage ? 'mage' : 'base')];
+  const boss = !!e.def.look;
+  const w = e.anim * 10;
+  const u = (moving ? -Math.abs(Math.cos(w)) * 1.1 : Math.sin(t * 2 + e.seed) * 0.3) + (e.atk === 'wind' ? 1 : 0);
+  const sway = moving ? Math.sin(w) * 1.4 : 0;
+  const side = view === 'side' ? 1 : 0;
+  groundShadow(ctx, 0, 0, 11, 4);
+  const pope = e.def.look === 'pope';
+  /** 教主のまわりを回る、吸いあげられた本（back: 体の向こうにある分だけ） */
+  const orbitBooks = (back: boolean) => {
+    for (let i = 0; i < 6; i++) {
+      const a = t * 1.1 + (i / 6) * TAU;
+      if (Math.sin(a) < 0 !== back) continue;
+      ctx.save();
+      ctx.translate(Math.cos(a) * 19, -19 + u + Math.sin(a) * 6 + Math.sin(t * 2 + i) * 1.5);
+      ctx.rotate(Math.sin(t * 1.5 + i) * 0.3);
+      ctx.fillStyle = '#f2e8d0';
+      ctx.fillRect(-2.2, -2.6, 5, 6);
+      ctx.fillStyle = ['#c0402a', '#3a6ac8', '#c8a040', '#58a848', '#8a50e0', '#3ab0d0'][i];
+      ctx.fillRect(-2.8, -3.2, 5, 6);
+      ctx.restore();
+    }
+  };
+  if (pope) {
+    glow(ctx, 0, -20 + u, 30, '#c080ff', 0.35 + Math.sin(t * 3) * 0.1);
+    // 光輪
+    ctx.strokeStyle = 'rgba(255,230,160,0.85)';
+    ctx.lineWidth = 1.2;
+    ellipsePath(ctx, 0, -33 + u, 11, 11);
+    ctx.stroke();
+    orbitBooks(true);
+  }
+  // 靴
+  ctx.fillStyle = '#18101c';
+  for (const s of [-1, 1]) {
+    ellipsePath(ctx, s * (side ? 2.5 : 3.6) + (moving && side ? Math.sin(w) * 4 * s : 0), -1 - (moving ? Math.max(0, Math.sin(w) * s) * 1.6 : 0), 3, 1.6);
+    ctx.fill();
+  }
+  /** 手に持つもの：教団員は短剣、術者は杖 */
+  const weapon = () => {
+    const ph = swingPhase(e, t);
+    if (mage) {
+      const raise = e.atk === 'wind' ? atkK(e) * 4 : 0;
+      const hx = side ? 8 : 9;
+      ctx.strokeStyle = '#5a4028';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(hx, -2 + u - raise);
+      ctx.lineTo(hx, -31 + u - raise);
+      ctx.stroke();
+      glow(ctx, hx, -33 + u - raise, 6, eye, 0.55);
+      ctx.fillStyle = eye;
+      circlePath(ctx, hx, -33 + u - raise, 2.1);
+      ctx.fill();
+      ctx.fillStyle = light;
+      ellipsePath(ctx, hx - 1, -17 + u - raise, 3, 2.4);
+      ctx.fill();
+      ghostCharge(ctx, e, t, hx, -33 + u - raise);
+      return;
+    }
+    const hand = arm(ctx, side ? 1.5 : 7, -21 + u, 0.8 + ph * (ph < 0 ? 3 : 0.8), 8.5, 3.6, light, '#2a2030');
+    ctx.save();
+    ctx.translate(hand.hx, hand.hy);
+    ctx.rotate(-0.9 + ph * (ph < 0 ? 1.5 : 1.5));
+    ctx.fillStyle = trim;
+    ctx.fillRect(-0.6, -2.2, 1.6, 4.4);
+    ctx.fillStyle = lin(ctx, 0, -1.6, 0, 1.6, [
+      [0, '#f4f8ff'],
+      [1, '#8a94a8'],
+    ]);
+    ctx.beginPath();
+    ctx.moveTo(1, -1.5);
+    ctx.lineTo(boss ? 15 : 11, 0);
+    ctx.lineTo(1, 1.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+  if (view === 'back') weapon();
+  // 外套
+  ctx.fillStyle = lin(ctx, -9, 0, 9, 0, side ? [[0, dark], [1, light]] : [[0, dark], [0.5, light], [1, dark]]);
+  ctx.beginPath();
+  ctx.moveTo(-5.5, -25 + u);
+  ctx.quadraticCurveTo(-8.5, -14 + u, -8.8 - sway, -2.5);
+  const hem = (x: number, k: number) => ctx.lineTo(x - sway * 0.6, -2.2 + Math.sin(t * 4 + k + e.seed) * 0.5 + (k % 2 ? 1 : -0.4));
+  for (let i = 1; i < 6; i++) hem(-8.8 + i * 2.95, i);
+  ctx.lineTo(8.8 - sway, -2.5);
+  ctx.quadraticCurveTo(8.5, -14 + u, 5.5, -25 + u);
+  ctx.closePath();
+  ctx.fill();
+  // すそと前合わせのふち飾り
+  ctx.strokeStyle = trim;
+  ctx.lineWidth = boss ? 1.1 : 0.7;
+  ctx.beginPath();
+  ctx.moveTo(-8.4 - sway, -5);
+  ctx.quadraticCurveTo(-sway * 0.6, -3.4, 8.4 - sway, -5);
+  if (view !== 'back') {
+    ctx.moveTo(side * 3.5, -24 + u);
+    ctx.lineTo(side * 3.5 - sway * 0.6, -4);
+  }
+  ctx.stroke();
+  // 帯と、腰につるした本
+  ctx.fillStyle = '#1c1420';
+  ctx.fillRect(-7, -14 + u, 14, 1.8);
+  if (view !== 'back') {
+    ctx.fillStyle = trim;
+    ctx.beginPath();
+    ctx.roundRect(-6.5, -12.5 + u, 5, 6.4, 0.6);
+    ctx.fill();
+    ctx.fillStyle = '#f2e8d0';
+    ctx.fillRect(-2, -12 + u, 0.8, 5.4);
+  }
+  // 幹部の肩かけ
+  if (boss) {
+    ctx.fillStyle = trim;
+    ctx.beginPath();
+    ctx.moveTo(-6.4, -25 + u);
+    ctx.quadraticCurveTo(0, -20 + u, 6.4, -25 + u);
+    ctx.lineTo(8, -19.5 + u);
+    ctx.quadraticCurveTo(0, -15.5 + u, -8, -19.5 + u);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = dark;
+    circlePath(ctx, 0, -19.6 + u, 1.3);
+    ctx.fill();
+  }
+  // 頭巾
+  const hy = -30 + u;
+  ctx.fillStyle = rad(ctx, side * 2, hy - 3, 1, 0, hy, 9.5, [
+    [0, light],
+    [1, dark],
+  ]);
+  ctx.beginPath();
+  ctx.moveTo(-7, hy + 5.5);
+  ctx.bezierCurveTo(-9, hy - 5, -4 - side * 2, hy - 9.5, 0.5 + side, hy - 10.5);
+  ctx.bezierCurveTo(5, hy - 8.5, 8.5, hy - 4, 7, hy + 5.5);
+  ctx.quadraticCurveTo(0, hy + 8, -7, hy + 5.5);
+  ctx.closePath();
+  ctx.fill();
+  if (view !== 'back') {
+    // 頭巾の奥の暗がりと仮面
+    const mx = side * 2.6;
+    ctx.fillStyle = '#0c0810';
+    ellipsePath(ctx, mx, hy, 5.2, 6);
+    ctx.fill();
+    ctx.fillStyle = mask;
+    ctx.beginPath();
+    ctx.ellipse(mx + side * 0.5, hy + 0.4, 4 - side * 0.5, 5, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(60,40,60,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(mx + side * 0.8, hy - 2);
+    ctx.lineTo(mx + side * 0.8 + 0.7, hy + 2);
+    ctx.lineTo(mx + side * 0.8 - 0.7, hy + 2);
+    ctx.closePath();
+    ctx.fill();
+    // 仮面の紋（開いた本）
+    ctx.strokeStyle = boss ? trim : '#7a5a8a';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(mx - 1.6, hy - 3.4);
+    ctx.quadraticCurveTo(mx - 0.6, hy - 4, mx, hy - 3.2);
+    ctx.quadraticCurveTo(mx + 0.6, hy - 4, mx + 1.6, hy - 3.4);
+    ctx.stroke();
+    for (const s of [-1, 1]) {
+      const ex = mx + side * 1.1 + s * 1.7;
+      if (e.aggro) glow(ctx, ex, hy - 0.6, 3.4, eye, 0.8);
+      ctx.fillStyle = e.aggro ? eye : '#201018';
+      ellipsePath(ctx, ex, hy - 0.6, 1.1, 0.7, s * 0.25);
+      ctx.fill();
+    }
+    // グリーフの白いひげ
+    if (e.def.look === 'grief') {
+      ctx.fillStyle = '#f0ece0';
+      ctx.beginPath();
+      ctx.moveTo(mx - 3.2, hy + 2.6);
+      ctx.quadraticCurveTo(mx, hy + 4.4, mx + 3.2, hy + 2.6);
+      ctx.quadraticCurveTo(mx + 2.4, hy + 9, mx + Math.sin(t * 2) * 0.5, hy + 13);
+      ctx.quadraticCurveTo(mx - 2.4, hy + 9, mx - 3.2, hy + 2.6);
+      ctx.fill();
+    }
+  }
+  if (view !== 'back') weapon();
+  if (pope) orbitBooks(false);
+}
+
+/** ダンジョンの壁ぎわの本棚（x, y は足もとの中心）。k は本の並びを決める値 */
+export function drawBookshelf(ctx: C, x: number, y: number, k: number) {
+  groundShadow(ctx, x, y + 1, 17, 4, 0.35);
+  ctx.fillStyle = lin(ctx, x - 16, 0, x + 16, 0, [
+    [0, '#4a3220'],
+    [0.5, '#6a4a2c'],
+    [1, '#3e2a1a'],
+  ]);
+  ctx.fillRect(x - 16, y - 46, 32, 46);
+  ctx.fillStyle = '#7e5a36';
+  ctx.fillRect(x - 17, y - 48, 34, 4);
+  const cols = ['#a83a32', '#5a4ab0', '#8a7a5a', '#3a6ac8', '#58a848', '#c8a040', '#7a8a9a', '#8a20e0'];
+  let h = (k * 2654435761) >>> 0;
+  const next = () => {
+    h = (Math.imul(h ^ (h >>> 15), 2246822519) + 0x9e3779b9) >>> 0;
+    return (h >>> 8) % 1000;
+  };
+  for (let r = 0; r < 3; r++) {
+    const top = y - 42 + r * 14;
+    ctx.fillStyle = '#1c120c';
+    ctx.fillRect(x - 14, top, 28, 12);
+    let bx = x - 13;
+    while (bx < x + 11) {
+      const n = next();
+      const bw = 2.2 + (n % 3);
+      // ところどころ抜けている
+      if (n % 5 !== 0) {
+        const bh = 7.5 + (n % 4);
+        ctx.fillStyle = cols[n % cols.length];
+        ctx.fillRect(bx, top + 12 - bh, bw, bh);
+        ctx.fillStyle = 'rgba(255,240,200,0.35)';
+        ctx.fillRect(bx, top + 12 - bh + 1.5, bw, 0.8);
+      }
+      bx += bw + 0.5;
+    }
+    ctx.fillStyle = '#7e5a36';
+    ctx.fillRect(x - 15, top + 12, 30, 2);
+  }
+}
+
 function golemFB(ctx: C, e: Enemy, t: number, moving: boolean, back: boolean) {
   const mv = moving ? 1 : 0;
   const w = e.anim * 5;
@@ -3425,6 +3672,88 @@ export function drawOreVein(ctx: C, x: number, y: number, col: [string, string],
     ctx.closePath();
     ctx.fill();
   }
+  ctx.restore();
+}
+
+/** しおりの精霊シオリ。紙の羽でふわふわ浮く、リボンのついた小さなしおり（x, y は体の中心）。silent: 声を失っている */
+export function drawShiori(ctx: C, x: number, y: number, time: number, facing: 1 | -1 = 1, silent = false) {
+  const bob = Math.sin(time * (silent ? 1.2 : 2.6)) * 2;
+  const flap = silent ? 0.7 : Math.sin(time * 9) * 0.35;
+  ctx.save();
+  if (silent) ctx.globalAlpha = 0.5;
+  ctx.translate(x, y + bob);
+  glow(ctx, 0, 0, 17, '#8fd8ff', 0.4 + Math.sin(time * 3) * 0.08);
+  ctx.scale(facing, 1);
+  ctx.rotate(Math.sin(time * 1.7) * 0.08);
+  // 紙の羽
+  for (const s of [-1, 1]) {
+    ctx.save();
+    ctx.translate(s * 3.4, -1);
+    ctx.scale(s, 1);
+    ctx.rotate(-0.35 + flap);
+    ctx.fillStyle = '#fffaf0';
+    ctx.strokeStyle = 'rgba(120,150,190,0.7)';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(5, -5, 8.5, -3.5);
+    ctx.quadraticCurveTo(8, 1.5, 0, 2.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  // てっぺんのリボン
+  ctx.strokeStyle = '#e86a8a';
+  ctx.lineWidth = 1.3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, -8.5);
+  ctx.quadraticCurveTo(-3, -13, -5.5 + Math.sin(time * 2.2), -11.5);
+  ctx.moveTo(0, -8.5);
+  ctx.quadraticCurveTo(-1, -13.5, -2.5 + Math.sin(time * 2.2 + 0.6), -14.5);
+  ctx.stroke();
+  // しおりの体（下のふちが V 字に切れている）
+  ctx.fillStyle = lin(ctx, 0, -9, 0, 10, [
+    [0, '#e8f8ff'],
+    [0.5, '#a8dcf8'],
+    [1, '#5aa4dc'],
+  ]);
+  ctx.strokeStyle = '#2f5f8a';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(-4.6, -7.5);
+  ctx.quadraticCurveTo(-4.6, -9, -3, -9);
+  ctx.lineTo(3, -9);
+  ctx.quadraticCurveTo(4.6, -9, 4.6, -7.5);
+  ctx.lineTo(4.6, 10);
+  ctx.lineTo(0, 6.6);
+  ctx.lineTo(-4.6, 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // 金の飾り線とリボンを通す穴
+  ctx.strokeStyle = '#f0d060';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(-3.2, 4);
+  ctx.lineTo(3.2, 4);
+  ctx.stroke();
+  ctx.fillStyle = '#e86a8a';
+  circlePath(ctx, 0, -8, 0.9);
+  ctx.fill();
+  // 顔
+  const closed = silent || time % 3.4 < 0.13;
+  cuteEye(ctx, -1.5, -2.6, 0.95, 1.5, closed, '#1f3350');
+  cuteEye(ctx, 2.1, -2.6, 0.95, 1.5, closed, '#1f3350');
+  blush(ctx, -2.8, -0.2, 0.9, 0.6);
+  blush(ctx, 3.3, -0.2, 0.9, 0.6);
+  ctx.strokeStyle = '#1f3350';
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(-0.5, -0.4);
+  ctx.quadraticCurveTo(0.3, 0.5, 1.1, -0.4);
+  ctx.stroke();
   ctx.restore();
 }
 

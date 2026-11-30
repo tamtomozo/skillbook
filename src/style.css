@@ -386,7 +386,14 @@ button.x {
   margin-right: 8px;
 }
 
+.title-panel .logo {
+  font-size: 32px;
+  word-break: keep-all;
+}
+
 .title-panel .sub {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   color: #e8dcc0;
   line-height: 1.6;
 }
@@ -1899,6 +1906,382 @@ button.danger {
     color: #ffd0a0;
   }
 }
+/* 物語：次の目的 */
+.hud .goal {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #8fd8ff;
+  margin: -2px 0 6px;
+}
+.hud .goal:empty {
+  display: none;
+}
+
+/* シオリに聞くボタン（仲間になるまで出さない） */
+.slot.shiori {
+  display: none;
+  border-color: #5aa4dc;
+}
+.slot.shiori.on {
+  display: flex;
+}
+.slot.shiori canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.slot.shiori.silent {
+  opacity: 0.55;
+}
+/* 共鳴：技の組の切り替えと、まだ使っていない技 */
+.slot.page {
+  display: none;
+  border-color: #8fd8ff;
+}
+.slot.page.on {
+  display: flex;
+}
+.slot.page .icon {
+  font-size: 16px;
+  color: #8fd8ff;
+}
+.slot.skill.fresh {
+  border-color: #8fd8ff;
+  box-shadow: 0 0 10px rgba(143, 216, 255, 0.8);
+}
+.spare.sealed {
+  color: #ff9090;
+}
+
+/* 終章 */
+.ending {
+  width: 640px;
+}
+.ending .end-title {
+  color: #8fd8ff;
+  font-size: 18px;
+}
+.end-books {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+.end-books span {
+  padding: 2px 8px;
+  border-left: 4px solid var(--c);
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 2px;
+}
+.end-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+  font-size: 14px;
+}
+.end-stats b {
+  color: #ffd84a;
+}
+
+/* 狭い画面でもボタンの列が収まるように */
+@media (max-width: 560px) {
+  .hotbar {
+    gap: 3px;
+  }
+  .slot {
+    width: 42px;
+    height: 42px;
+  }
+  .slot.sep {
+    margin-left: 6px;
+  }
+}
+
+/* 物語：会話の窓 */
+.talk {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 12px 24px;
+  cursor: pointer;
+  user-select: none;
+}
+.talk.dark {
+  background: #07050b;
+}
+.talk .tskip {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+.talk .tbox {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  width: min(820px, 100%);
+  min-height: 150px;
+  padding: 16px 20px;
+  background: linear-gradient(rgba(44, 32, 50, 0.97), rgba(28, 20, 34, 0.97));
+  border: 3px solid #b08a4a;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 2px #000,
+    0 10px 40px rgba(0, 0, 0, 0.6);
+}
+.talk .tface {
+  position: relative;
+  flex: 0 0 auto;
+  width: 96px;
+  height: 96px;
+  align-self: center;
+  background: rgba(0, 0, 0, 0.35);
+  border: 2px solid var(--tc);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.talk .tface.hide {
+  display: none;
+}
+.talk .tface canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.talk .ticon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+}
+.talk .tmain {
+  flex: 1;
+  min-width: 0;
+}
+.talk .tname {
+  min-height: 22px;
+  margin-bottom: 6px;
+  font-size: 15px;
+  color: var(--tc);
+}
+.talk .ttext {
+  font-size: 18px;
+  line-height: 1.7;
+  color: #f3ead8;
+}
+.talk .narr .tname {
+  display: none;
+}
+.talk .narr .ttext {
+  color: var(--tc);
+}
+.talk .tmore {
+  position: absolute;
+  right: 16px;
+  bottom: 8px;
+  color: #ffd84a;
+  animation: pulse 1s infinite;
+}
+.talk.typing .tmore {
+  visibility: hidden;
+}
+
+/* 物語：索引 */
+.codex {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cx-story {
+  padding: 8px 12px;
+  background: rgba(143, 216, 255, 0.08);
+  border-left: 3px solid #8fd8ff;
+  border-radius: 4px;
+}
+.cx-ch {
+  color: #ffd88a;
+}
+.cx-goal {
+  font-size: 13px;
+  color: #8fd8ff;
+  margin-top: 2px;
+}
+.cx-count {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.cx-count b {
+  color: #ffd84a;
+}
+.cx-bar {
+  flex: 1;
+  height: 8px;
+  background: #2a2030;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.cx-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #5aa4dc, #8fd8ff);
+}
+.cx-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px 14px;
+}
+.cx-body.stat {
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+}
+.cx-body h4 {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0;
+}
+.cx-body h4 small {
+  color: #c8b89a;
+}
+.cx-body ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cx {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  font-size: 13px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.2);
+  margin-bottom: 3px;
+  color: #8a7e90;
+}
+.cx.on {
+  color: #f3ead8;
+  background: rgba(255, 216, 138, 0.08);
+}
+.cx .bk {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--c, #3a3040);
+}
+.cx .cn {
+  flex: 1;
+  min-width: 0;
+}
+.cx .cn em {
+  font-style: normal;
+  font-size: 11px;
+  margin-left: 6px;
+}
+.cx small {
+  font-size: 11px;
+  text-align: right;
+}
+
+/* 狭い画面では、ウィンドウのタブを折り返す（縦書きのようにつぶれないように） */
+.mtabs .tab {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .book-panel .phead {
+    flex-wrap: wrap;
+  }
+  .mtabs {
+    flex-wrap: wrap;
+    order: 1;
+    width: 100%;
+  }
+}
+
+/* 索引：古の断章 */
+.cx-frag {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 4px 14px;
+  font-size: 13px;
+}
+.cx-frag li {
+  padding: 4px 8px;
+  color: #8a7e90;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+}
+.cx-frag li.on {
+  color: #bfe8ff;
+  background: rgba(143, 216, 255, 0.1);
+}
+.cx-frag small {
+  margin-left: 8px;
+  font-size: 11px;
+}
+@media (max-width: 640px) {
+  .cx-frag {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 町の人のひとことと頼みごと */
+.npc.story {
+  color: #bfe8ff;
+  font-size: 14px;
+}
+.reqbox {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  margin: 4px 0 8px;
+  border: 1px solid #8fd8ff;
+  border-radius: 6px;
+  background: rgba(143, 216, 255, 0.08);
+}
+.rqinfo {
+  flex: 1;
+  min-width: 0;
+}
+.rqname {
+  color: #8fd8ff;
+}
+.rqask {
+  font-size: 13px;
+  margin: 2px 0;
+}
+.rqneed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: #c8b89a;
+}
+.rqneed b {
+  font-weight: normal;
+}
+.rqneed b.ok {
+  color: #9fe870;
+}
+
+/* ギルド：物語の行き先 */
+.srow.dg.story {
+  border-color: #8fd8ff;
+  background: rgba(143, 216, 255, 0.1);
+}
+
 /* 取引画面の上に出す、セールの別ウィンドウ */
 .modal-stack {
   display: flex;
