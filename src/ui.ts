@@ -1,12 +1,14 @@
-import type { Game } from './game';
+import type { BountyResult, Game } from './game';
 import type { Input } from './input';
 import { MAX_HP, MAX_MP } from './constants';
-import { FIELD_DUNGEONS, RANKS, RANK_B, RUINS, bountyReward, dungeonById, rankDef, ruinBossById, trialFor, type DungeonDef } from './dungeons';
+import { FIELD_DUNGEONS, RANKS, RANK_B, RUINS, bossEnemyDef, bountyReward, dungeonById, rankDef, ruinBossById, trialFor, type DungeonDef } from './dungeons';
 import { BOOKS, BOOK_KIND_NAME, APPRAISE_HINT, SCHOOL_NAME, SCHOOL_WEAPON, SKILLS, STANCES, STATS, stanceText, STAT_ICON, STAT_NAME, TREASURE_NAME, bookById, bookMaxLv, bookSummary, bookTag, luckText, lvUpCost, appraisePrice, sellPrice, UNIDENTIFIED_COLOR, UNIDENTIFIED_NAME, spSpent, type BookKind, type School, type Stat } from './skills';
 import { BANK_INTEREST_CAP, BANK_RATE, HOTBAR_SIZE, MAX_CARRY, bankInterest, hasSave, spCost } from './state';
 import { PHASE_ICON, PHASE_NAME, clockText, offText, phaseOf, type SaleTarget } from './daytime';
 import type { BookDef } from './skills';
-import { enemyDef } from './entities';
+import { Enemy, enemyDef } from './entities';
+import { drawEnemy } from './art';
+import { playBountyFanfare } from './sound';
 import { ARMORS, ARMOR_EFFECT_TEXT, MATS, MAX_PLUS, ORES, WEAPONS, WEAPON_EFFECT_TEXT, WEAPON_TYPE_ICON, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matOfEnemy, oreById, weaponById, weaponStat, weaponStatText, type ArmorDef, type Recipe, type WeaponDef, type WeaponType } from './equipment';
 
 type SmithyTab = 'shop' | 'forge' | 'craft' | 'sell';
@@ -34,19 +36,24 @@ const MENU_KEY: Record<MenuTab, { code: string; label: string }> = {
 export function menuTabKey(inp: Input): MenuTab | null {
   return MENU_TABS.find((t) => inp.pressed(MENU_KEY[t].code)) ?? null;
 }
-type ModalKind = 'title' | 'menu' | 'shop' | 'entrance' | 'help' | 'death' | 'clear' | 'shelf' | 'box' | 'smithy' | 'temple' | 'bank' | 'guild' | 'promo';
+type ModalKind = 'title' | 'menu' | 'shop' | 'entrance' | 'help' | 'death' | 'clear' | 'shelf' | 'box' | 'smithy' | 'temple' | 'bank' | 'guild' | 'promo' | 'bounty';
+/** 外側のクリックでは閉じない画面（選ばないと進めない画面と、うっかり閉じたくない知らせ） */
+const KEEP_ON_OUTSIDE: ModalKind[] = ['title', 'death', 'promo', 'clear', 'bounty'];
+/** 討伐完了の演出の時間（ミリ秒）：印が押される・報酬のゴールドを数え始める・数え終わる・終わり（style.css の .bounty-done と合わせる） */
+const BOUNTY_FX = { stamp: 750, gold: 1350, goldEnd: 2150, end: 2700 };
 
 const CONTROLS = `
 <table class="ctrl">
   <tr><td>WASD / 矢印</td><td>移動</td></tr>
   <tr><td>Shift ＋ 移動</td><td>向きを変えずに平行移動</td></tr>
   <tr><td>Space / J</td><td>攻撃（長押しで連続攻撃）</td></tr>
-  <tr><td>1 〜 5</td><td>ホットバーのスキルを使う</td></tr>
+  <tr><td>1 〜 5 / アイコンをクリック</td><td>ホットバーのスキルを使う</td></tr>
   <tr><td>E / Enter</td><td>調べる・宝箱・階段・お店</td></tr>
   <tr><td>K / C / I</td><td>スキルブック / 装備 / アイテムを開く</td></tr>
   <tr><td>Tab</td><td>ウィンドウを開く・タブを切り替える</td></tr>
-  <tr><td>Q / R</td><td>回復薬 / エーテルを使う</td></tr>
+  <tr><td>Q / R / アイコンをクリック</td><td>回復薬 / エーテルを使う</td></tr>
   <tr><td>Esc</td><td>ヘルプ・画面を閉じる</td></tr>
+  <tr><td>ウィンドウの外をクリック</td><td>画面を閉じる</td></tr>
 </table>`;
 
 export class UI {
@@ -94,7 +101,7 @@ export class UI {
   constructor(private game: Game, root: HTMLElement) {
     const slotHtml = Array.from(
       { length: HOTBAR_SIZE },
-      (_, i) => `<div class="slot skill"><span class="key">${i + 1}</span><span class="icon"></span><span class="cost"></span><div class="cd"></div></div>`,
+      (_, i) => `<div class="slot skill" data-code="Digit${i + 1}"><span class="key">${i + 1}</span><span class="icon"></span><span class="cost"></span><div class="cd"></div></div>`,
     ).join('');
     root.innerHTML = `
       <div class="hud">
@@ -109,8 +116,8 @@ export class UI {
       </div>
       <div class="hotbar">
         ${slotHtml}
-        <div class="slot item sep"><span class="key">Q</span><span class="icon">🧪</span><span class="cnt potions"></span></div>
-        <div class="slot item"><span class="key">R</span><span class="icon">💧</span><span class="cnt ethers"></span></div>
+        <div class="slot item sep" data-code="KeyQ" title="回復薬"><span class="key">Q</span><span class="icon">🧪</span><span class="cnt potions"></span></div>
+        <div class="slot item" data-code="KeyR" title="エーテル"><span class="key">R</span><span class="icon">💧</span><span class="cnt ethers"></span></div>
       </div>
       <div class="log"></div>
       <div class="help">[K] スキルブック　[C] 装備　[I] アイテム　[Esc] ヘルプ</div>
@@ -136,10 +143,26 @@ export class UI {
     root.querySelectorAll<HTMLElement>('.slot.skill').forEach((el) => {
       this.slots.push({ root: el, icon: el.querySelector('.icon')!, cost: el.querySelector('.cost')!, cd: el.querySelector('.cd')! });
     });
+    // スキル・回復薬・エーテルのアイコンを押しても、割り当てたキーを押したのと同じように使う（戦闘中に遅れないよう、離すのを待たない）
+    root.querySelectorAll<HTMLElement>('.slot[data-code]').forEach((el) => {
+      el.addEventListener('pointerdown', (e) => {
+        if (e.button === 0) this.game.input.press(el.dataset.code!);
+      });
+    });
     this.modal.addEventListener('click', (e) => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (!el || (el instanceof HTMLButtonElement && el.disabled)) return;
       this.onAct?.(el.dataset.act ?? '', el.dataset.arg ?? '');
+    });
+    // ウィンドウの外側のクリックで、✕ と同じように閉じる（.modal-stack はセールの知らせの左右の余白）。
+    // 中で押して外で離したとき（文字の選択など）に閉じないよう、押した場所も見る
+    const isOutside = (e: Event) => e.target === this.modal || (e.target as HTMLElement).classList.contains('modal-stack');
+    let downOutside = false;
+    this.modal.addEventListener('pointerdown', (e) => {
+      downOutside = isOutside(e);
+    });
+    this.modal.addEventListener('click', (e) => {
+      if (downOutside && isOutside(e) && this.kind && !KEEP_ON_OUTSIDE.includes(this.kind)) this.onAct?.('close', '');
     });
   }
 
@@ -252,7 +275,10 @@ export class UI {
   handleKeys(inp: Input) {
     if (!this.kind) return;
     if (this.closable && inp.pressed('Escape')) this.close();
-    else if (this.kind === 'menu') {
+    else if (this.kind === 'bounty') {
+      // 演出の途中なら飛ばし、終わっていればギルドの画面に戻る
+      if (inp.pressed('Escape', 'Enter', 'KeyE', 'Space')) this.onAct?.('ok', '');
+    } else if (this.kind === 'menu') {
       // 開いているタブのキーなら閉じ、ほかのタブのキーならそのタブへ。Tab は次のタブへ順に切り替える
       const tab = menuTabKey(inp);
       if (tab) tab === this.menuTab ? this.close() : this.showMenu(tab);
@@ -307,7 +333,7 @@ export class UI {
           <li>宝箱からは持っている本と<b>同じ本</b>が出ることもある。同じ本は<b>予備</b>になり、<b>道具屋の「本を売る」</b>で売れる。使っている本も売れる（上げるのに使ったSPは全部戻り、その本の技は忘れる）。</li>
           <li>持ち歩けるスキルブックは<b>3冊まで</b>。残りは<b>わが家の本棚</b>にしまい、家で入れ替える。本棚にある本のスキルは、覚えていても使えず、レベルも上げられない。</li>
           <li>体力・MPの上限は<b>100で固定</b>。スキルブックと装備で強くなろう。</li>
-          <li><b>武器防具屋</b>では武器（剣・杖・盾）と鎧を売っている。剣は攻撃力、杖は魔力、盾と鎧は防御力を上げる。通常攻撃は、剣なら斬る、杖なら魔力の弾、盾なら盾で殴る。危険度の高い階に到達すると品ぞろえが増える。店の<b>鍛冶場</b>では、代金と<b>鉱石</b>で持っている装備を最大+5まで鍛えられる。<b>装備を売る</b>タブでは、使わない装備を買い取ってもらえる（値段と鍛えた代金の合計の半額。装備中の品は売れない）。買った装備はその場で身につけ、外した装備は<b>わが家のボックス</b>にしまわれる。装備の持ち替えはボックスででき、持っている鉱石と魔物の素材もここで見られる。鉱石はダンジョンの壁ぎわの鉱脈を [E] で3回たたいて掘るほか、敵（特にゴーレム）や宝箱からも手に入る。</li>
+          <li><b>武器防具屋</b>では武器（剣・杖・盾）と鎧を売っている。剣は攻撃力、杖は魔力、盾と鎧は防御力を上げる。通常攻撃は、剣なら斬る、杖なら魔力の弾、盾なら盾で殴る。危険度の高い階に到達すると品ぞろえが増える。店の<b>鍛冶場</b>では、代金と<b>鉱石</b>で持っている装備を最大+${MAX_PLUS}まで鍛えられる。<b>装備を売る</b>タブでは、使わない装備を買い取ってもらえる（値段と鍛えた代金の合計の半額。装備中の品は売れない）。買った装備はその場で身につけ、外した装備は<b>わが家のボックス</b>にしまわれる。装備の持ち替えはボックスででき、持っている鉱石と魔物の素材もここで見られる。鉱石はダンジョンの壁ぎわの鉱脈を [E] で3回たたいて掘るほか、敵（特にゴーレム）や宝箱からも手に入る。</li>
           <li>魔物は倒すと、ときどき<b>素材</b>（スライムゼリー・コウモリの翼・ゴブリンの牙など）を落とす。武器防具屋の<b>装備作成</b>タブで、素材と鉱石から<b>店では買えない特別な武器と防具</b>を作れる。作った装備には追加効果がある。</li>
           <li>わが家のベッドで休むと全回復＆セーブ。休むと3時間たつ。ダンジョンで倒れるとゲームオーバーになり、前回のセーブからやりなおす。</li>
           <li>町には<b>1日</b>の流れがある（現実の12分で1日。メニューを開いているあいだは時間が止まる）。朝焼け・夕焼けに染まり、夜は街灯や窓に灯りがともる。日付は夜明け（5時）に変わる。</li>
@@ -1468,13 +1494,103 @@ export class UI {
         }
         if (act === 'claim') {
           const r = g.claimBounty();
-          if (r) this.bountyMsg = `受付嬢「${r.boss}の討伐、確かに確認しました！ こちらが報酬の ${r.gold} G と竜炎石・素材です。…あっ、ちょうど次の依頼が届いていますよ。受けるかどうかはお任せします。」`;
-          return this.showGuild();
+          if (!r) return this.showGuild();
+          this.bountyMsg = `受付嬢「${r.boss.name}の討伐、本当におつかれさまでした！ …あっ、ちょうど次の依頼が届いていますよ。受けるかどうかはお任せします。」`;
+          return this.showBountyDone(r);
         }
         this.close();
         if (act === 'go') g.enterDungeon(arg);
       },
     );
+  }
+
+  /**
+   * 討伐依頼を報告したときの演出：依頼書に「討伐完了」の印が押され、報酬がひとつずつ並ぶ。
+   * 報酬はもう受け取っている（演出の途中でやめても失われない）。閉じるとギルドの画面に戻る
+   */
+  private showBountyDone(r: BountyResult) {
+    const flame = oreById('flame');
+    const rewards = [
+      { icon: '💰', name: 'ゴールド', num: '<b class="bgold">0</b> G' },
+      { icon: flame.icon, name: flame.name, num: `×<b>${r.flame}</b>` },
+      ...(r.mat ? [{ icon: r.mat.icon, name: r.mat.name, num: `×<b>${r.mats}</b>` }] : []),
+      { icon: '🧪', name: '回復薬', num: '×<b>2</b>' },
+      { icon: '💧', name: 'エーテル', num: '×<b>1</b>' },
+    ];
+    const rows = rewards
+      .map((x, i) => `<li style="--i:${i}"><span class="bi">${x.icon}</span><span class="bn">${x.name}</span><span class="bv">${x.num}</span></li>`)
+      .join('');
+    const colors = ['#ffd84a', '#ff9070', '#9fe870', '#7ab8ff', '#e0a0ff', '#fff4c0'];
+    const confetti = Array.from({ length: 48 }, (_, i) => {
+      const a = Math.random() * Math.PI * 2;
+      const len = 160 + Math.random() * 300;
+      const x = Math.round(Math.cos(a) * len);
+      const y = Math.round(Math.sin(a) * len * 0.6 - 120);
+      return `<i style="--x:${x}px;--y:${y}px;--r:${Math.round(Math.random() * 900 - 450)}deg;--d:${(Math.random() * 0.15).toFixed(2)}s;background:${colors[i % colors.length]}"></i>`;
+    }).join('');
+    let done = false;
+    this.open(
+      'bounty',
+      `<div class="bounty-fx"><div class="rays"></div></div>
+      <div class="panel small-panel bounty-done" data-act="skip">
+        <h2>📜 討伐完了！</h2>
+        <div class="poster">
+          <div class="plbl">討 伐 依 頼</div>
+          <canvas width="400" height="240"></canvas>
+          <div class="pname">${r.boss.name}</div>
+          <div class="pfloor">${RUINS.name}　地下 ${r.floor} 階</div>
+          <div class="stamp">討伐完了</div>
+        </div>
+        <ul class="brewards">${rows}</ul>
+        <p class="note">これまでの達成 <b>${this.game.data.bounties}</b> 件</p>
+        <div class="btns"><button data-act="ok">報酬を受け取る</button></div>
+      </div>
+      <div class="bounty-fx"><div class="flash"></div>${confetti}</div>`,
+      (act) => {
+        if (!done) finish(true);
+        else if (act === 'ok') this.showGuild();
+      },
+      false,
+    );
+    const panel = this.modal.querySelector<HTMLElement>('.bounty-done')!;
+    const goldEl = panel.querySelector<HTMLElement>('.bgold')!;
+    this.drawBountyBoss(panel.querySelector('canvas')!, r);
+    const stopSound = playBountyFanfare(BOUNTY_FX.stamp / 1000);
+    const finish = (skip: boolean) => {
+      done = true;
+      goldEl.textContent = String(r.gold);
+      // もう飛ばすものがないので、パネルは押しても何も起きない（音も鳴らさない）
+      panel.removeAttribute('data-act');
+      if (skip) {
+        panel.classList.add('skip');
+        this.modal.querySelectorAll('.bounty-fx').forEach((el) => el.remove());
+        stopSound();
+      }
+    };
+    const start = performance.now();
+    const tick = (now: number) => {
+      if (done || !panel.isConnected) return;
+      const t = now - start;
+      if (t >= BOUNTY_FX.end) return finish(false);
+      const k = Math.max(0, Math.min(1, (t - BOUNTY_FX.gold) / (BOUNTY_FX.goldEnd - BOUNTY_FX.gold)));
+      goldEl.textContent = String(Math.round(r.gold * (1 - (1 - k) ** 2)));
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /** 依頼書に、倒したボスの姿を描く */
+  private drawBountyBoss(cv: HTMLCanvasElement, r: BountyResult) {
+    const ctx = cv.getContext('2d')!;
+    const e = new Enemy(bossEnemyDef(r.boss), 0, 0, 1);
+    e.dir = 'down';
+    e.seed = 0;
+    const k = Math.min(195 / e.def.height, 250 / (e.def.w * 1.4));
+    ctx.translate(cv.width / 2, cv.height - 24);
+    ctx.scale(k, k);
+    // 足もとを原点に合わせる
+    ctx.translate(0, -e.h / 2);
+    drawEnemy(ctx, e, 0.6);
   }
 
   /** 昇格試験に合格した */

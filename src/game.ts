@@ -1,7 +1,7 @@
 import { FONT, LIGHT_R, MAX_HP, MAX_MP, TILE } from './constants';
 import { Input } from './input';
 import { T, TileMap, buildHome, buildTown, generateArena, generateDungeon, type FloorGoal, type Furniture, type Label } from './map';
-import { BOUNTY_FLOORS, RANK_B, RANK_S, RUINS, RUIN_BOSSES, bountyReward, dungeonById, rankDef, ruinBossById, type DungeonDef } from './dungeons';
+import { BOUNTY_FLOORS, RANK_B, RANK_S, RUINS, RUIN_BOSSES, bountyReward, dungeonById, rankDef, ruinBossById, type DungeonDef, type RuinBossDef } from './dungeons';
 import {
   EMOTE_DUR,
   Enemy,
@@ -14,7 +14,7 @@ import {
   type Projectile,
   type Vein,
 } from './entities';
-import { ARMORS, MAX_PLUS, WEAPONS, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matDropRate, matOfEnemy, oreById, rollOre, weaponById, weaponStat, type ArmorEffect, type Recipe, type WeaponEffect, type WeaponType } from './equipment';
+import { ARMORS, MAX_PLUS, WEAPONS, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matDropRate, matOfEnemy, oreById, rollOre, weaponById, weaponStat, type ArmorEffect, type MatDef, type Recipe, type WeaponEffect, type WeaponType } from './equipment';
 import { BOOKS, UNIDENTIFIED_COLOR, SCHOOL_WEAPON, skillCast, STANCES, STANCE_BOOST, sellPrice, spSpent, SKILLS, TREASURE_NAME, bookById, bookMaxLv, bookOfSkill, critRate, dropMult, goldMult, isMagic, lvUpCost, appraisePrice, type Stat } from './skills';
 import { HOTBAR_SIZE, MAX_CARRY, bankInterest, loadGame, newSave, saveGame, spCost, type SaveData } from './state';
 import { drawArrow, drawBook, drawOrb, drawChest, drawWhite, drawEmote, drawEnemy, drawFireball, drawHunter, drawOreVein, drawOrbitSword, drawPickup, drawSlashWave, ellipsePath, glow, groundShadow, hoverOf } from './art';
@@ -109,8 +109,8 @@ export class Game {
   private bulwarkT = 0;
   private bannerText = '';
   private bannerT = 0;
-  /** 暗転（ベッドで休むときなど）。t は経過秒。暗くなりきったところで mid を一度だけ呼ぶ */
-  private blackout: { t: number; mid: (() => void) | null } | null = null;
+  /** 暗転（ベッドで休むとき・階段の移動）。t は経過秒。暗くなりきったところで mid を一度だけ呼ぶ */
+  private blackout: { t: number; len: BlackoutLen; mid: (() => void) | null } | null = null;
   private interact: Interact | null = null;
   private lastTime = 0;
   /** いまの時間帯（変わったときに知らせる） */
@@ -652,7 +652,7 @@ export class Game {
   }
 
   /** 討伐依頼の達成を報告して報酬を受け取る。受け取った報酬を返す */
-  claimBounty(): { gold: number; flame: number; mats: number; mat: string; boss: string } | null {
+  claimBounty(): BountyResult | null {
     const d = this.data;
     const b = d.bounty;
     const boss = b && ruinBossById(b.boss);
@@ -669,7 +669,7 @@ export class Game {
     this.lastBountyBoss = boss.id;
     this.ui.log(`討伐依頼の報酬 ${r.gold} G・竜炎石 ${r.flame} 個${mat ? `・${mat.name} ${r.mats} 個` : ''}・回復薬 2 個・エーテル 1 個を受け取った！`, '#ffd84a');
     saveGame(d);
-    return { ...r, mat: mat?.name ?? '', boss: boss.name };
+    return { ...r, boss, floor: b.floor, mat };
   }
 
   /** 昇格試験のボスを倒した：ランクが上がる */
@@ -985,12 +985,17 @@ export class Game {
     this.ui.log(`🏷️ 今日は${shop}で${s.name}が${offText(s.off)}のセールをやっている！`, '#ff8a8a');
   }
 
-  /** ベッドで休む。暗転して、暗いあいだに眠る */
-  private sleep() {
+  /** 暗転を始める。暗くなりきったところで mid を呼ぶ（そのあいだ時間も操作も止まる） */
+  private startBlackout(len: BlackoutLen, mid: () => void) {
     if (this.blackout) return;
     this.player.moving = false;
     this.interact = null;
-    this.blackout = { t: 0, mid: () => this.doSleep() };
+    this.blackout = { t: 0, len, mid };
+  }
+
+  /** ベッドで休む。暗転して、暗いあいだに眠る */
+  private sleep() {
+    this.startBlackout(BLACKOUT_SLEEP, () => this.doSleep());
   }
 
   /** 3時間眠る */
@@ -1030,12 +1035,12 @@ export class Game {
     if (this.blackout) {
       const b = this.blackout;
       b.t += dt;
-      if (b.mid && b.t >= BLACKOUT_OUT) {
+      if (b.mid && b.t >= b.len.out) {
         const mid = b.mid;
         b.mid = null;
         mid();
       }
-      if (b.t >= BLACKOUT_OUT + BLACKOUT_HOLD + BLACKOUT_IN) this.blackout = null;
+      if (b.t >= b.len.out + b.len.hold + b.len.in) this.blackout = null;
       return;
     }
     this.advanceClock(dt);
@@ -2220,9 +2225,9 @@ export class Game {
           case T.ENTRANCE:
             return { label: '遺跡に入る', act: () => this.ui.showEntrance() };
           case T.STAIRS_DOWN:
-            return { label: '階段を降りる', act: () => this.descend() };
+            return { label: '階段を降りる', act: () => this.startBlackout(BLACKOUT_STAIRS, () => this.descend()) };
           case T.STAIRS_UP:
-            return { label: '町へ戻る', act: () => this.goTown(true) };
+            return { label: '町へ戻る', act: () => this.startBlackout(BLACKOUT_STAIRS, () => this.goTown(true)) };
         }
       }
     }
@@ -2412,11 +2417,11 @@ export class Game {
   private drawBlackout() {
     const b = this.blackout;
     if (!b) return;
-    const t = b.t;
+    const { t, len } = b;
     const a =
-      t < BLACKOUT_OUT ? t / BLACKOUT_OUT
-      : t < BLACKOUT_OUT + BLACKOUT_HOLD ? 1
-      : 1 - (t - BLACKOUT_OUT - BLACKOUT_HOLD) / BLACKOUT_IN;
+      t < len.out ? t / len.out
+      : t < len.out + len.hold ? 1
+      : 1 - (t - len.out - len.hold) / len.in;
     const ctx = this.ctx;
     ctx.globalAlpha = Math.max(0, Math.min(1, a));
     ctx.fillStyle = '#000000';
@@ -2996,10 +3001,26 @@ export class Game {
   }
 }
 
+/** 討伐依頼を報告して受け取った報酬 */
+export interface BountyResult {
+  boss: RuinBossDef;
+  floor: number;
+  gold: number;
+  flame: number;
+  mats: number;
+  /** ボスのもとになった魔物の素材 */
+  mat: MatDef | undefined;
+}
+
 /** 暗転の長さ（秒）：暗くなる・真っ暗・明るくなる */
-const BLACKOUT_OUT = 0.6;
-const BLACKOUT_HOLD = 0.7;
-const BLACKOUT_IN = 0.8;
+interface BlackoutLen {
+  out: number;
+  hold: number;
+  in: number;
+}
+const BLACKOUT_SLEEP: BlackoutLen = { out: 0.6, hold: 0.7, in: 0.8 };
+/** 階段は何度も使うので短め */
+const BLACKOUT_STAIRS: BlackoutLen = { out: 0.35, hold: 0.25, in: 0.45 };
 
 function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.beginPath();

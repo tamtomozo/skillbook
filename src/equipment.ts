@@ -126,7 +126,7 @@ export function armorById(id: string): ArmorDef {
 }
 
 /** 鍛冶で鍛えられる上限 */
-export const MAX_PLUS = 5;
+export const MAX_PLUS = 10;
 
 /** +n の武器がパラメタ s に足す値。鍛えた分は主なパラメタにだけ乗る */
 export function weaponStat(w: WeaponDef, s: Stat, plus: number): number {
@@ -201,7 +201,7 @@ export function oreById(id: string): OreDef {
 export function forgeOre(plus: number): { ore: OreDef; n: number } {
   if (plus < 2) return { ore: ORES[0], n: plus + 2 }; // +1: 鉄×2, +2: 鉄×3
   if (plus < 4) return { ore: ORES[1], n: plus }; // +3: 魔法銀×2, +4: 魔法銀×3
-  return { ore: ORES[2], n: 2 }; // +5: 竜炎石×2
+  return { ore: ORES[2], n: plus - 2 }; // +5: 竜炎石×2, +6: ×3 … +10: ×7
 }
 
 // ---------------------------------------------------------------- 魔物の素材（武器作成に使う）

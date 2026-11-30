@@ -175,6 +175,25 @@ body {
   opacity: 0.55;
 }
 
+/* スキル・回復薬・エーテルのアイコンはクリックでも使える */
+.slot {
+  pointer-events: auto;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.slot:not(.empty) {
+  cursor: pointer;
+}
+
+.slot:not(.empty):hover {
+  border-color: #ffd88a;
+}
+
+.slot:not(.empty):active {
+  transform: translateY(1px);
+}
+
 .slot.nomp .icon {
   opacity: 0.3;
 }
@@ -1575,6 +1594,201 @@ button.danger {
 .promo b {
   color: var(--rc);
   font-weight: normal;
+}
+
+/* 討伐依頼を報告したときの演出。印は 0.75 秒で押される（ui.ts の BOUNTY_FX と合わせる） */
+.bounty-done {
+  position: relative;
+  overflow: hidden auto;
+  align-items: center;
+}
+.bounty-done h2 {
+  font-size: 26px;
+  color: #ffd84a;
+  text-shadow: 0 0 14px rgba(255, 200, 80, 0.6);
+  animation: bountyPop 0.4s 0.95s both;
+}
+.poster {
+  position: relative;
+  flex-shrink: 0;
+  width: 220px;
+  padding: 8px 10px 10px;
+  color: #3a2410;
+  background: linear-gradient(#f0deb0, #d8bc80);
+  border: 2px solid #6a4a1a;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+  animation:
+    posterIn 0.4s ease-out both,
+    posterHit 0.3s 0.75s;
+}
+.poster canvas {
+  display: block;
+  width: 196px;
+  height: 118px;
+  margin: 2px auto;
+}
+.poster .plbl {
+  font-size: 14px;
+  border-bottom: 1px solid #8a6a3a;
+}
+.poster .pname {
+  font-size: 18px;
+}
+.poster .pfloor {
+  font-size: 12px;
+  color: #6a4a1a;
+}
+.stamp {
+  position: absolute;
+  left: 88%;
+  top: 54%;
+  padding: 3px 10px;
+  font-size: 24px;
+  white-space: nowrap;
+  color: #d01818;
+  background: rgba(255, 236, 200, 0.75);
+  border: 4px solid #d01818;
+  border-radius: 8px;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  animation: stampIn 0.22s 0.55s ease-in both;
+}
+.brewards {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  width: 300px;
+  max-width: 100%;
+}
+.brewards li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 10px;
+  border-bottom: 1px dashed rgba(176, 138, 74, 0.35);
+  animation: bountyPop 0.3s calc(1.3s + var(--i) * 0.2s) both;
+}
+.brewards .bi {
+  width: 24px;
+}
+.brewards .bv {
+  margin-left: auto;
+}
+.brewards b,
+.bounty-done .note b {
+  color: #ffd84a;
+  font-weight: normal;
+}
+.bounty-done .note {
+  animation: bountyPop 0.3s 2.35s both;
+}
+.bounty-done .btns {
+  margin-top: 6px;
+  animation: bountyPop 0.3s 2.4s both;
+}
+/* 飛ばしたとき：すべて出そろった形にする */
+.bounty-done.skip,
+.bounty-done.skip * {
+  animation: none;
+}
+.bounty-fx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bounty-fx .flash {
+  position: absolute;
+  inset: 0;
+  background: #fff4d0;
+  animation: bountyFlash 0.45s 0.75s both;
+}
+.bounty-fx .rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1400px;
+  height: 1400px;
+  margin: -700px 0 0 -700px;
+  background: repeating-conic-gradient(rgba(255, 216, 74, 0.2) 0 9deg, transparent 9deg 24deg);
+  mask-image: radial-gradient(circle, #000 20%, transparent 65%);
+  animation:
+    bountyRays 0.6s 0.75s both,
+    raysTurn 40s linear infinite;
+}
+.bounty-fx i {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 9px;
+  height: 14px;
+  animation: confetti 1.7s calc(0.77s + var(--d)) cubic-bezier(0.1, 0.8, 0.4, 1) both;
+}
+@keyframes posterIn {
+  from {
+    opacity: 0;
+    transform: translateY(-40px) rotate(5deg);
+  }
+}
+@keyframes posterHit {
+  20% {
+    transform: translate(-5px, 5px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translate(4px, -2px) rotate(1deg);
+  }
+}
+@keyframes stampIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-12deg) scale(3.2);
+  }
+}
+@keyframes bountyPop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@keyframes bountyFlash {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes bountyRays {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes raysTurn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes confetti {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  5% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 160px)) rotate(var(--r));
+  }
 }
 
 /* スキルブック・装備ウィンドウの見出しのタブ */

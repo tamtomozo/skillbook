@@ -98,6 +98,66 @@ export function playTick() {
   o.stop(t + 0.05);
 }
 
+/**
+ * 討伐完了の演出の音：delay 秒後に印を押す「ドン」、続けて短いファンファーレ。
+ * 返した関数を呼ぶと、途中で静かに止める（演出を飛ばしたとき）
+ */
+export function playBountyFanfare(delay: number): () => void {
+  const c = ensure();
+  if (!c) return () => {};
+  const out = c.createGain();
+  out.connect(master);
+  const t0 = c.currentTime + delay;
+
+  // 印の「ドン」：低く落ちる正弦波と、紙を叩くノイズ
+  const o = c.createOscillator();
+  o.frequency.setValueAtTime(170, t0);
+  o.frequency.exponentialRampToValueAtTime(45, t0 + 0.18);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.4, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
+  o.connect(g).connect(out);
+  o.start(t0);
+  o.stop(t0 + 0.27);
+  const n = c.createBufferSource();
+  n.buffer = noiseBuffer;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 1400;
+  const ng = c.createGain();
+  ng.gain.setValueAtTime(0.22, t0);
+  ng.gain.exponentialRampToValueAtTime(0.001, t0 + 0.09);
+  n.connect(lp).connect(ng).connect(out);
+  n.start(t0, Math.random());
+  n.stop(t0 + 0.1);
+
+  // ファンファーレ：[始まり, 長さ, 高さ（Hz）]
+  const notes: [number, number, number][] = [
+    [0.25, 0.14, 392],
+    [0.39, 0.14, 494],
+    [0.53, 0.14, 587],
+    [0.67, 0.3, 784],
+    [0.97, 0.14, 659],
+    [1.11, 0.8, 784],
+    [1.11, 0.8, 494],
+    [1.11, 0.8, 587],
+  ];
+  for (const [at, len, hz] of notes) {
+    const t = t0 + at;
+    const v = c.createOscillator();
+    v.type = 'triangle';
+    v.frequency.value = hz;
+    const vg = c.createGain();
+    vg.gain.setValueAtTime(0, t);
+    vg.gain.linearRampToValueAtTime(0.09, t + 0.015);
+    vg.gain.exponentialRampToValueAtTime(0.001, t + len + 0.12);
+    v.connect(vg).connect(out);
+    v.start(t);
+    v.stop(t + len + 0.14);
+  }
+  return () => out.gain.setTargetAtTime(0, c.currentTime, 0.03);
+}
+
 /** ボタン・タブ・一覧の行を押したときに鳴らす。キャプチャで拾うので、途中で stopPropagation されても鳴る。押せないボタンは click が来ない */
 export function installClickSound() {
   for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => ensure());

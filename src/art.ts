@@ -972,6 +972,11 @@ const STAFFS: Record<string, { shaft: [string, string]; gem: string; prong: stri
   soulstaff: { shaft: ['#5a5a7a', '#1e1e34'], gem: '#a8f4ff', prong: '#d8e8ff', glow: '#80e0ff' },
 };
 
+/** 鍛えた武器の光の強さ（+3 から強まる。+5 より先はゆるやかに） */
+function plusGlow(plus: number): number {
+  return Math.max(0, Math.min(plus, 5) - 2) * 2 + Math.max(0, plus - 5);
+}
+
 /**
  * 杖。(x, y) が握り。tilt は傾き（0 で真上、正で前へ倒れる）。charge は先端の光の強さ 0〜1
  */
@@ -1036,7 +1041,7 @@ function drawShield(ctx: C, x: number, y: number, view: 'side' | 'front' | 'back
   ctx.save();
   if (view !== 'back' && (sh.glow || plus >= 3)) {
     ctx.shadowColor = sh.glow ?? '#fff0b0';
-    ctx.shadowBlur = 5 + Math.max(0, plus - 2) * 2;
+    ctx.shadowBlur = 5 + plusGlow(plus);
   }
   if (view === 'back') {
     // 裏側：木の板と持ち手のベルト
@@ -1143,7 +1148,7 @@ function drawShortSword(ctx: C, x: number, y: number, a: number, weapon = 'dagge
   // 鍛えた刃は +3 から光をまとう
   if (bl.glow || plus >= 3) {
     ctx.shadowColor = bl.glow ?? '#fff0b0';
-    ctx.shadowBlur = 6 + Math.max(0, plus - 2) * 2;
+    ctx.shadowBlur = 6 + plusGlow(plus);
   }
   ctx.fillStyle = lin(ctx, 0, -bl.w, 0, bl.w, [
     [0, bl.c[0]],
@@ -1169,7 +1174,7 @@ function drawShortSword(ctx: C, x: number, y: number, a: number, weapon = 'dagge
     ctx.stroke();
   }
   if (plus >= 5) {
-    // 最大まで鍛えた刃のきらめき
+    // よく鍛えた刃のきらめき
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.moveTo(bl.len - 4, -2.2);

@@ -22,6 +22,11 @@ export class Input {
     return codes.some((c) => this.pressedSet.has(c));
   }
 
+  /** 画面のボタンなどから、キーを1回押したことにする（次のフレームで拾われる） */
+  press(code: string): void {
+    this.pressedSet.add(code);
+  }
+
   endFrame(): void {
     this.pressedSet.clear();
   }
