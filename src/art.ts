@@ -108,6 +108,31 @@ export function drawWhite(ctx: C, x0: number, y0: number, w: number, h: number, 
   ctx.restore();
 }
 
+/**
+ * ワールド座標の範囲 (x0, y0, w, h) に draw で描いたものを、影なしで1枚の画像に写し取る（k: 1ワールド単位あたりの画素数）。
+ * color を渡すと、その色で塗りつぶした姿になる
+ */
+export function snapshot(x0: number, y0: number, w: number, h: number, k: number, draw: (c: C) => void, color?: string): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.ceil(w * k));
+  cv.height = Math.max(1, Math.ceil(h * k));
+  const g = cv.getContext('2d')!;
+  g.setTransform(cv.width / w, 0, 0, cv.height / h, (-x0 * cv.width) / w, (-y0 * cv.height) / h);
+  noShadow = true;
+  try {
+    draw(g);
+  } finally {
+    noShadow = false;
+  }
+  if (color) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = color;
+    g.fillRect(0, 0, cv.width, cv.height);
+  }
+  return cv;
+}
+
 /** 2本の骨で膝を前に曲げる脚（腰 → 足先） */
 function limb(ctx: C, hx: number, hy: number, fx: number, fy: number, len: number, width: number, color: string) {
   let dx = fx - hx;
@@ -1334,9 +1359,9 @@ function golemRaise(e: Enemy): number {
   return 0;
 }
 
-/** まばたき中か（数秒に一度、一瞬だけ目を閉じる） */
+/** まばたき中か（数秒に一度、一瞬だけ目を閉じる。倒れたら閉じたまま） */
 function blinking(e: Enemy, t: number): boolean {
-  return (t + e.seed * 1.7) % 3.6 < 0.13;
+  return !e.alive || (t + e.seed * 1.7) % 3.6 < 0.13;
 }
 
 /** 黒目がちの丸い目（光が大小2つ）。closed ならまばたき中の線。smug なら上が平らな、たくらみ顔の目 */

@@ -20,6 +20,7 @@ import {
 import { ARMORS, DRAIN_RATE, MAX_PLUS, SOUL_RATE, VIGOR_RATE, WEAPONS, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matDropRate, matOfEnemy, oreById, rollOre, weaponById, weaponStat, type ArmorEffect, type MatDef, type Recipe, type WeaponEffect, type WeaponType } from './equipment';
 import { BOOKS, START_BOOK, UNIDENTIFIED_COLOR, SCHOOL_WEAPON, skillCast, STANCES, STANCE_BOOST, sellPrice, spSpent, SKILLS, TREASURE_NAME, bookById, bookMaxLv, bookOfSkill, critRate, dropMult, goldMult, isMagic, lvUpCost, appraisePrice, type Stat } from './skills';
 import { HOTBAR_SIZE, MAX_CARRY, bankInterest, loadGame, newSave, saveGame, spCost, type SaveData } from './state';
+import { corpseDur, corpsePre, corpseReady, drawCorpse, makeCorpse, type Corpse } from './death';
 import { drawBook, drawOrb, drawBookshelf, drawChest, drawWhite, drawEmote, drawEnemy, drawFireball, drawHunter, drawOreVein, drawOrbitSword, drawPickup, drawShiori, drawSlashWave, ellipsePath, glow, groundShadow, hoverOf } from './art';
 import { Terrain, type Light, type Sortable, type View } from './terrain';
 import { menuTabKey } from './ui';
@@ -131,6 +132,10 @@ export class Game {
   private shelves: { tx: number; ty: number }[] = [];
   /** 教主オルドの、予告のあとに炸裂する床の光 */
   private hazards: Hazard[] = [];
+  /** 倒れて、死亡モーションの途中の敵 */
+  private corpses: Corpse[] = [];
+  /** ボスの死亡モーションを見せているところ。終わる（until）まで時間も操作も止め、then を呼ぶ */
+  private finale: { c: Corpse; until: number; then?: () => void } | null = null;
   /** 教主オルドとの戦いの段階。0: はじめ / 1: 共鳴 / 2: 町の人の声が届いた */
   private popePhase = 0;
   /** 教主オルドの次の弾幕・床の光までの時間 */
@@ -316,7 +321,7 @@ export class Game {
   private pendingScene(): SceneId | null {
     if (!this.seen('opening')) return 'opening';
     // 襲ってきた魔物を倒しきるか、書庫から逃げ帰ったらシオリと話す
-    if (this.seen('awaken') && !this.seen('meet') && (this.scene !== 'dungeon' || this.ambush.every((e) => !e.alive))) return 'meet';
+    if (this.seen('awaken') && !this.seen('meet') && (this.scene !== 'dungeon' || this.ambushDone)) return 'meet';
     if (inPrologue(this.data)) return null;
     if (this.data.seen.includes('old') && !this.seen('legacy')) return 'legacy';
     if (this.queuedScene) {
@@ -325,7 +330,7 @@ export class Game {
       return q;
     }
     if (this.seen('popeFall') && !this.seen('ending')) return 'ending';
-    if (this.seen('cult1') && !this.seen('cult1win') && (this.scene !== 'dungeon' || !this.ambushed)) return 'cult1win';
+    if (this.seen('cult1') && !this.seen('cult1win') && (this.scene !== 'dungeon' || this.ambushDone)) return 'cult1win';
     if (this.scene !== 'dungeon') return townScene(this.data);
     // 物語のボスと向かいあった
     const boss = this.enemies.find((e) => e.alive && e.def.intro && !this.seen(e.def.intro));
@@ -336,6 +341,11 @@ export class Game {
   /** 襲ってきた敵がまだ残っている */
   private get ambushed(): boolean {
     return this.ambush.some((e) => e.alive);
+  }
+
+  /** 襲ってきた敵を倒しきり、死亡モーションも終わった */
+  private get ambushDone(): boolean {
+    return !this.ambushed && this.corpses.length === 0;
   }
 
   /** 蒐集教団に囲まれていて、その場を離れられない */
@@ -713,6 +723,7 @@ export class Game {
     for (const e of this.enemies) {
       if (!e.alive || (!this.dungeon?.arena && !e.def.id.startsWith('cult'))) continue;
       e.alive = false;
+      this.fell(e);
       this.burst(e.x, e.y - 8, e.def.color, 10, 70);
     }
     this.projectiles = [];
@@ -1027,6 +1038,8 @@ export class Game {
 
   private clearWorld() {
     this.enemies = [];
+    this.corpses = [];
+    this.finale = null;
     this.projectiles = [];
     this.effects = [];
     this.floats = [];
@@ -1277,7 +1290,7 @@ export class Game {
   }
 
   /** 昇格試験のボスを倒した：ランクが上がる */
-  private passTrial() {
+  private passTrial(c: Corpse) {
     const d = this.data;
     const dg = this.dungeon;
     if (!dg?.trial || d.rank !== dg.rank) return;
@@ -1287,12 +1300,16 @@ export class Game {
     for (const e of this.enemies) {
       if (!e.alive) continue;
       e.alive = false;
+      this.fell(e);
       this.burst(e.x, e.y - 8, e.def.color, 10, 70);
     }
-    this.banner(`ランク ${r.name} に昇格！`);
-    this.ui.log(`昇格試験に合格した！ ランク ${r.name}（${r.title}）になった。`, r.color);
     saveGame(d);
-    this.ui.showPromotion(d.rank);
+    // 昇格の画面は、ボスが倒れきってから
+    this.showFinale(c, () => {
+      this.banner(`ランク ${r.name} に昇格！`);
+      this.ui.log(`昇格試験に合格した！ ランク ${r.name}（${r.title}）になった。`, r.color);
+      this.ui.showPromotion(d.rank);
+    });
   }
 
   /** 昇格してはじめてギルドへ来たか。来ていれば、祝ってもらったことにして true を返す */
@@ -1660,6 +1677,18 @@ export class Game {
       if (b.t >= b.len.out + b.len.hold + b.len.in) this.blackout = null;
       return;
     }
+    if (this.finale) {
+      const f = this.finale;
+      this.player.moving = false;
+      this.updateCorpses(dt);
+      this.updateEffects(dt);
+      this.updateCamera(dt);
+      if (f.c.t >= f.until) {
+        this.finale = null;
+        f.then?.();
+      }
+      return;
+    }
     const scene = this.pendingScene();
     if (scene) {
       this.playScene(scene);
@@ -1700,6 +1729,7 @@ export class Game {
     this.updateProjectiles(dt);
     if (this.player.hp <= 0) return;
     this.updatePickups(dt);
+    this.updateCorpses(dt);
     this.updateEffects(dt);
     if (this.scene === 'dungeon') {
       this.updateExplore();
@@ -2423,8 +2453,45 @@ export class Game {
     }
   }
 
+  /** 倒れた敵の死亡モーションを始める */
+  private fell(e: Enemy): Corpse {
+    const c = makeCorpse(e, this.player.x, this.time);
+    this.corpses.push(c);
+    return c;
+  }
+
+  /** 物語と昇格試験のボスが倒れきるのを見せてから、then を呼ぶ */
+  private showFinale(c: Corpse, then?: () => void) {
+    this.finale = { c, until: corpseReady(c), then };
+  }
+
+  private updateCorpses(dt: number) {
+    for (const c of this.corpses) {
+      const { e } = c;
+      const before = c.t;
+      c.t += dt;
+      moveBox(this.map, e, c.vx * dt, c.vy * dt);
+      const decay = Math.min(1, dt * 10);
+      c.vx -= c.vx * decay;
+      c.vy -= c.vy * decay;
+      const pre = corpsePre(c);
+      if (e.def.boss && c.t < pre && Math.random() < dt * 14) {
+        this.burst(e.x + rand(-0.5, 0.5) * e.w, e.y - rand(0, e.def.height), Math.random() < 0.5 ? '#ffffff' : e.def.color, 6, 90);
+      }
+      if (before < pre && c.t >= pre) {
+        if (e.def.boss) {
+          this.ring(e.x, e.y - 10, 10, 120, '#fff4d0', 0.6);
+          this.burst(e.x, e.y - e.def.height * 0.4, e.def.color, 36, 170);
+        }
+        if (e.def.boss || e.def.id === 'golem') this.shake = Math.max(this.shake, e.def.boss ? 0.4 : 0.15);
+      }
+    }
+    this.corpses = this.corpses.filter((c) => c.t < corpseDur(c));
+  }
+
   private killEnemy(e: Enemy) {
     e.alive = false;
+    const c = this.fell(e);
     this.playSeAt(e.def.boss ? 'bossKill' : 'kill', e.x, e.y);
     this.data.exp += e.exp;
     this.float(e.x, e.y + e.h / 2 - e.def.height - hoverOf(e, this.time) - 16, `+${e.exp} EXP`, '#9fe870');
@@ -2445,8 +2512,10 @@ export class Game {
       this.pickups.push({ x: e.x + rand(-10, 10), y: e.y + rand(-6, 6), kind: 'mat', mat: mat.id, amount: 1, t: 0 });
     }
     if (e.def.boss) {
-      if (e.def.outro) this.storyBossDown(e.def.outro);
-      else if (this.dungeon?.trial) this.passTrial();
+      if (e.def.outro) {
+        this.storyBossDown(e.def.outro);
+        this.showFinale(c);
+      } else if (this.dungeon?.trial) this.passTrial(c);
       else this.defeatBounty();
     }
     const cost = spCost(this.data.spBought);
@@ -3328,8 +3397,13 @@ export class Game {
       list.push({ y: b.y + p.h / 2, draw: () => drawOrbitSword(ctx, b.x, b.y - 16, tip, this.time) });
     }
 
+    for (const c of this.corpses) {
+      if (!inView(c.e.x, c.e.y, 100)) continue;
+      list.push({ y: c.e.y + c.e.h / 2, draw: () => drawCorpse(ctx, c, this.time) });
+    }
+
     for (const e of this.enemies) {
-      if (!inView(e.x, e.y, 60)) continue;
+      if (!e.alive || !inView(e.x, e.y, 60)) continue;
       list.push({
         y: e.y + e.h / 2,
         draw: () => {
