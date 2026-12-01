@@ -5,6 +5,10 @@ TypeScript + Vite 製。画像ファイルは使わず、キャラクターや�
 
 ## 起動
 
+Windows では `start.bat` をダブルクリックすると、必要なものを入れてから起動し、ブラウザでゲームが開く（[Node.js](https://nodejs.org/) が必要）。黒い窓を閉じると終わる。セーブはブラウザにアドレスごとに残るので、ポートは 5173 に固定している。
+
+手で起動するときは次のとおり。
+
 ```sh
 npm install
 npm run dev      # 開発サーバー (http://localhost:5173)
