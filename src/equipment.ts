@@ -102,7 +102,7 @@ export const WEAPONS: WeaponDef[] = [
   // ---- 作成専用（鍛冶場で鉱石と魔物の素材から作る。minFloor はレシピを教えてもらえる危険度）
   { id: 'vampblade', name: '吸血の剣', type: 'sword', atk: 11, up: 2, price: 900, minFloor: 3, icon: '🩸', desc: 'コウモリの翼を鍔に巻いた紅い剣。斬るたびに命を吸う。', effect: 'drain', craft: { gold: 300, ores: { iron: 4 }, mats: { wing: 6, bone: 3 } } },
   { id: 'soulstaff', name: '霊魂の杖', type: 'staff', atk: 0, mag: 14, up: 2, price: 950, minFloor: 4, icon: '👻', desc: '霊気の結晶を閉じこめた杖。倒した敵の魂を魔力に変える。', effect: 'soul', craft: { gold: 350, ores: { silver: 2 }, mats: { ecto: 5, jelly: 6 } } },
-  { id: 'golemshield', name: '巨像の盾', type: 'shield', atk: 8, def: 16, up: 3, price: 1200, minFloor: 6, icon: '🗿', desc: 'ゴーレムの核を埋めこんだ石の大盾。表面の牙が、ぶつかってきた敵を傷つける。', effect: 'thorns', craft: { gold: 500, ores: { silver: 3 }, mats: { core: 3, fang: 5 } } },
+  { id: 'golemshield', name: '巨像の盾', type: 'shield', atk: 8, def: 16, up: 3, price: 1200, minFloor: 6, icon: '🗿', desc: 'ゴーレムの核を埋めこんだ、石の大盾。', effect: 'thorns', craft: { gold: 500, ores: { silver: 3 }, mats: { core: 3, fang: 5 } } },
 ];
 
 export const ARMORS: ArmorDef[] = [

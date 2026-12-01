@@ -122,7 +122,7 @@ const SKILL_LIST: SkillDef[] = [
   { id: 'focus', name: '魔力解放', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '✴️', desc: '魔術の消費MPが25%少なくなる。' },
   { id: 'storm', name: '雷嵐', kind: 'active', lv: 5, mp: 50, cd: 15, icon: '⛈️', desc: '周囲にいるすべての敵に強力な雷を降らせる。' },
   // ---- 盾（防御力と攻撃力で威力が決まる。盾を装備しているときだけ使える）
-  { id: 'shieldbash', name: '盾撃', kind: 'active', lv: 1, mp: 8, cd: 1.2, icon: '🛡️', desc: '盾を力いっぱい叩きつけ、前方の敵を大きく吹き飛ばして1.5秒ひるませる。防御力が高いほど強い。' },
+  { id: 'shieldbash', name: '盾撃', kind: 'active', lv: 1, mp: 8, cd: 1.2, icon: '🛡️', desc: '盾を叩きつけ、前方の敵を吹き飛ばして1.5秒ひるませる。防御力が高いほど強い。' },
   { id: 'ironwall', name: '鉄壁', kind: 'active', lv: 2, mp: 18, cd: 12, icon: '🧱', desc: '5秒間、防御力が2倍になる。' },
   { id: 'counter', name: '反撃', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '💢', desc: '攻撃を受けると、盾で押し返して周囲の敵にダメージを与える。' },
   { id: 'charge', name: '盾突進', kind: 'active', lv: 1, mp: 14, cd: 3, icon: '🐗', desc: '盾を構えて突進し、通り道の敵をはね飛ばしてひるませる。突進中は無敵。' },
@@ -130,14 +130,14 @@ const SKILL_LIST: SkillDef[] = [
   { id: 'reflect', name: '反射の盾', kind: 'active', lv: 4, mp: 20, cd: 10, icon: '🪞', desc: '4秒間、敵の飛び道具を2倍の威力で跳ね返す。' },
   { id: 'sanctuary', name: '聖域', kind: 'active', lv: 1, mp: 30, cd: 14, icon: '✨', desc: '6秒間、足元に聖域を張る。体力が少しずつ回復し、近づく敵を押し返す。' },
   { id: 'fortress', name: '要塞', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '🏰', desc: '防御力の30%が攻撃力に加わる。' },
-  { id: 'bulwark', name: '奥義・不落', kind: 'active', lv: 5, mp: 40, cd: 16, icon: '🌟', desc: '2.5秒間あらゆる攻撃を受け止め、最後に周囲へ強烈な衝撃波を放つ。防御力が高いほど強い。' },
+  { id: 'bulwark', name: '奥義・不落', kind: 'active', lv: 5, mp: 40, cd: 16, icon: '🌟', desc: '2.5秒間すべての攻撃を受け止め、最後に衝撃波を放つ。防御力が高いほど強い。' },
   // ---- 2段階の書（1段目で「状態」に入り、そのフロアのあいだ2段目が使える）
-  { id: 'kenkiup', name: '剣気解放', kind: 'active', lv: 1, mp: 20, cd: 1, icon: '⚜️', stance: 'kenki', desc: '【1段目】剣気をまとい、このフロアにいる間ずっと攻撃力が15%上がる。剣気のあいだは2段目「旋舞剣」が使える。' },
-  { id: 'zantetsu', name: '旋舞剣', kind: 'active', lv: 3, mp: 22, cd: 2.5, icon: '🗡️', needs: 'kenki', desc: '【2段目】剣気のときだけ使える。自分のまわりを回る3本の剣を呼び出す。剣は敵に当たるとダメージを与えて消える。重ねて使うと最大6本まで増える。' },
-  { id: 'manaup', name: '魔力覚醒', kind: 'active', lv: 1, mp: 20, cd: 1, icon: '💠', stance: 'manaflow', desc: '【1段目】眠れる魔力を呼び覚まし、このフロアにいる間ずっと魔力が15%上がる。覚醒のあいだは2段目「メテオ」が使える。' },
+  { id: 'kenkiup', name: '剣気解放', kind: 'active', lv: 1, mp: 20, cd: 1, icon: '⚜️', stance: 'kenki', desc: '【1段目】このフロアにいる間、攻撃力が15%上がり、2段目の旋舞剣が使える。' },
+  { id: 'zantetsu', name: '旋舞剣', kind: 'active', lv: 3, mp: 22, cd: 2.5, icon: '🗡️', needs: 'kenki', desc: '【2段目】剣気のときだけ使える。まわりを回る剣を3本呼び出す（最大6本）。剣は敵に当たると、ダメージを与えて消える。' },
+  { id: 'manaup', name: '魔力覚醒', kind: 'active', lv: 1, mp: 20, cd: 1, icon: '💠', stance: 'manaflow', desc: '【1段目】このフロアにいる間、魔力が15%上がり、2段目のメテオが使える。' },
   { id: 'meteor', name: 'メテオ', kind: 'active', lv: 3, mp: 32, cd: 4, icon: '🌋', needs: 'manaflow', desc: '【2段目】魔力覚醒のときだけ使える。近くの敵3体に隕石を落とし、まわりごと吹き飛ばす。' },
-  { id: 'oathup', name: '守護の誓い', kind: 'active', lv: 1, mp: 20, cd: 1, icon: '🔰', stance: 'oath', desc: '【1段目】守りを誓い、このフロアにいる間ずっと防御力が15%上がる。誓いのあいだは2段目「審判の盾」が使える。' },
-  { id: 'judgment', name: '審判の盾', kind: 'active', lv: 3, mp: 26, cd: 4, icon: '🔆', needs: 'oath', desc: '【2段目】守護の誓いのときだけ使える。盾を大地に打ちつけ、周囲の敵に光の衝撃波を放って2秒間ひるませる。防御力が高いほど強い。' },
+  { id: 'oathup', name: '守護の誓い', kind: 'active', lv: 1, mp: 20, cd: 1, icon: '🔰', stance: 'oath', desc: '【1段目】このフロアにいる間、防御力が15%上がり、2段目の審判の盾が使える。' },
+  { id: 'judgment', name: '審判の盾', kind: 'active', lv: 3, mp: 26, cd: 4, icon: '🔆', needs: 'oath', desc: '【2段目】守護の誓いのときだけ使える。光の衝撃波で、周囲の敵を2秒間ひるませる。防御力が高いほど強い。' },
 ];
 
 export const SKILLS: Record<string, SkillDef> = Object.fromEntries(SKILL_LIST.map((s) => [s.id, s]));

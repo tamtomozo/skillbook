@@ -255,7 +255,7 @@ function migrateGuild(d: SaveData) {
   if (d.rank >= RANK_B) d.reached[RUINS.id] = Math.min(RUINS.depths.length, m);
   if (m > 0) {
     const r = rankDef(d.rank);
-    d.notice = (d.notice ? d.notice + ' ' : '') + `町にハンターギルドができた！ これまでの冒険が認められ、ランク ${r.name}（${r.title}）に認定された。ギルドでは各地のダンジョンへ出発したり、昇格試験を受けたりできる。`;
+    d.notice = (d.notice ? d.notice + ' ' : '') + `町にハンターギルドができた！ ランク ${r.name}（${r.title}）に認定された。ギルドから各地のダンジョンへ出発し、昇格試験を受けられる。`;
   }
 }
 
@@ -347,7 +347,7 @@ function migrateV1(d: SaveData, raw: Partial<SaveData>) {
   d.hotbar = ['smash', ...Array(HOTBAR_SIZE - 1).fill(null)];
   d.sp += sp;
   d.gold += gold;
-  d.notice = `スキルブックが「パラメタ・技」の2系統に生まれ変わった！ 古い本の代わりに『剣技の書・初級』を受け取り、本のレベル上げに使った SP ${sp} と、本の代金 ${gold} G が戻ってきた。`;
+  d.notice = `スキルブックが「パラメタ・技」の2系統になった！ 『剣技の書・初級』を受け取り、SP ${sp} と ${gold} G が戻ってきた。`;
 }
 
 export function hasSave(): boolean {

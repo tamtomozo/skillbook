@@ -12,6 +12,7 @@ import { FRAGMENTS, GAME_TITLE, HEARTS, SPEAKERS, canRead, codexCount, inPrologu
 import { REQUESTS, REQUEST_NPC_NAME, openRequest, requestNeeds, requestReady, type RequestNpc } from './requests';
 import { playBountyFanfare } from './sound';
 import { playSe } from './se';
+import { brLines, breakLines, glue } from './lines';
 import { ARMORS, ARMOR_EFFECT_TEXT, MATS, MAX_PLUS, ORES, WEAPONS, WEAPON_EFFECT_TEXT, WEAPON_TYPE_ICON, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matOfEnemy, oreById, weaponById, weaponStat, weaponStatText, type ArmorDef, type Recipe, type WeaponDef, type WeaponType } from './equipment';
 
 type SmithyTab = 'shop' | 'forge' | 'craft' | 'sell';
@@ -22,9 +23,9 @@ type BoxTab = 'equip' | 'mats';
 type ShopTab = 'buy' | 'sell' | 'appraise';
 /** 道具屋の店主のせりふ（タブごと） */
 const SHOP_TALK: Record<ShopTab, string> = {
-  buy: '店主「いらっしゃい！ ダンジョンに潜るなら準備は万全にな。技の書もパラメタの書も揃ってるぜ。」',
+  buy: '店主「いらっしゃい！ 技の書もパラメタの書も揃ってるぜ。」',
   sell: '店主「本の買い取りかい？ ダブった本なら、いい値で引き取るぜ。」',
-  appraise: '店主「宝箱から出てきた本かい？ 見せてみな。目利きには自信があるんだ。力の強い本ほど鑑定料は高くなるぜ。」',
+  appraise: '店主「宝箱から出てきた本かい？ 見せてみな。力の強い本ほど、鑑定料は高くなるぜ。」',
 };
 /** スキルブックと装備をまとめたウィンドウのタブ */
 export type MenuTab = 'book' | 'codex' | 'equip' | 'items';
@@ -269,7 +270,7 @@ export class UI {
     const div = document.createElement('div');
     div.className = 'msg';
     div.style.color = color;
-    div.textContent = msg;
+    div.textContent = glue(msg);
     this.logEl.appendChild(div);
     while (this.logEl.children.length > 6) this.logEl.firstElementChild?.remove();
     setTimeout(() => div.classList.add('fade'), 7000);
@@ -291,6 +292,11 @@ export class UI {
     this.closable = closable;
     this.onAct = onAct;
     this.modal.innerHTML = html;
+    // 文章は句読点のところだけで折り返す（style.css の word-break: keep-all と合わせる）
+    for (const el of this.modal.querySelectorAll('p, .sdesc, .tips li, .rqask, .rnext, .cx-frag li')) {
+      const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = texts.nextNode(); n; n = texts.nextNode()) if (!n.nodeValue!.includes('\n')) n.nodeValue = glue(n.nodeValue!);
+    }
     this.modal.classList.remove('hidden');
   }
 
@@ -353,30 +359,35 @@ export class UI {
         <div class="phead"><h2>❔ 遊び方</h2><button class="x" data-act="close">✕</button></div>
         ${CONTROLS}
         <ul class="tips">
-          <li>画面左上の <b>📖</b> に、<b>次の目的</b>が出る。シオリが仲間になったら、[T] で次に何をすればよいかを聞ける。手に入れたスキルブックは『白紙のグリモア』の<b>索引</b>に写され、売っても記録は消えない（未鑑定の本は、鑑定すると写される）。会話は [E]・[Space]・クリックで進み、[Esc] で飛ばせる。</li>
-          <li><b>ハンターギルド</b>でランク（E→D→C→B）が決まり、挑めるダンジョンが増えていく。ダンジョンの最後の階にある<b>踏破の宝箱</b>を開けると、ギルドで<b>昇格試験</b>を受けられる。試験の最後に待つボスを倒せば昇格。<b>古代遺跡</b>にはランクB から入れる。</li>
-          <li>ダンジョンの各階には<b>危険度</b>があり、高いほど敵が強く、宝箱や鉱石が豪華になる。高い危険度の階に到達すると、お店の品ぞろえが増える。</li>
-          <li><b>スキルブック</b>は2系統。<b>SP</b>を使って本の<b>レベル</b>を上げると効果が強くなる。
-            <br>・<b>パラメタの書</b>（剛力・叡智・堅守・幸運）：レベルごとに攻撃力・魔力・防御力・運が上がる。
-            <br>・<b>技の書</b>（剣技・魔術・盾術）：決まったレベルで技を覚える。<b>剣の技は剣、魔術は杖、盾の技は盾</b>を装備しているときだけ使える。アクティブな技はホットバー(1〜5)にセットして使う。
-            <br>・<b>2段階の書</b>（危険度5以上の階の宝箱で見つかる）：1段目の技で「剣気」などの<b>状態</b>に入ると、<b>そのフロアにいる間</b>パラメタが少し上がり、2段目の大技が何度でも使えるようになる。階段を降りたり町へ戻ったりすると状態は解ける。</li>
-          <li><b>攻撃力</b>は通常攻撃と剣・盾の技、<b>魔力</b>は杖の攻撃と魔術の威力を上げる。<b>防御力</b>が高いほど受けるダメージが減り（防御力50で半分）、盾の技の威力も上がる。<b>運</b>が高いと会心の一撃（ダメージ1.5倍）が出やすくなり、敵がアイテムやゴールドを多く落とす。</li>
-          <li><b>SP</b>は敵を倒して得た<b>経験値(EXP)</b>を、町の<b>神殿</b>で変換してもらって獲得する。変換するたびに必要EXPは増えていく。</li>
-          <li>初級・中級の書は<b>道具屋</b>で買える（中級は危険度3の階に到達すると入荷）。初級の書は浅い階の宝箱からも、上級の書と二段の書は深い階の<b>宝箱</b>から見つかる。まだ写していない本ほど出やすい。</li>
-          <li>町の人の<b>頼みごと</b>をかなえると、その人が大切にしてきたスキルブックをゆずってもらえる。頼みごとは、お店・神殿・銀行・ギルドの画面に出る。</li>
-          <li>最後の戦いでは、写したすべての本が<b>共鳴</b>し、持ち歩く本や武器に関係なく技が使える。[G] で技の組を切り替え、ちがう技を使うほどダメージが増える。</li>
-          <li>写した本が増えると、索引に<b>古の断章</b>が浮かび、物語が進む。</li>
-          <li>本は手に入れた時点では<b>レベル0（効果なし）</b>。SPでレベルを上げると効果が出る。</li>
-          <li>宝箱で拾った本は<b>未鑑定</b>で、正体が分からず使えない。<b>道具屋の「鑑定」</b>でゴールドを払って鑑定してもらうと、正体が分かり使えるようになる。未鑑定の本はかばんの枠を使わない。</li>
-          <li>宝箱からは持っている本と<b>同じ本</b>が出ることもある。同じ本は<b>予備</b>になり、<b>道具屋の「本を売る」</b>で売れる。使っている本も売れる（上げるのに使ったSPは全部戻り、その本の技は忘れる）。</li>
-          <li>持ち歩けるスキルブックは<b>3冊まで</b>。残りは<b>わが家の本棚</b>にしまい、家で入れ替える。本棚にある本のスキルは、覚えていても使えず、レベルも上げられない。</li>
+          <li>画面左上の <b>📖</b> に、<b>次の目的</b>が出る。シオリが仲間になったら、[T] で次にすることを聞ける。</li>
+          <li>会話は [E]・[Space]・クリックで進み、[Esc] で飛ばせる。</li>
+          <li>手に入れたスキルブックは<b>索引</b>に写され、売っても記録は消えない。写した本が増えると、<b>古の断章</b>が浮かび、物語が進む。</li>
+          <li><b>ハンターギルド</b>のランク（E→D→C→B）が上がると、挑めるダンジョンが増える。<b>古代遺跡</b>にはランクB から入れる。</li>
+          <li>最後の階にある<b>踏破の宝箱</b>を開けると、<b>昇格試験</b>を受けられる。試験のボスを倒せば昇格。</li>
+          <li>ダンジョンの階は、<b>危険度</b>が高いほど敵が強く、宝箱や鉱石が豪華になる。到達すると、お店の品ぞろえも増える。</li>
+          <li><b>スキルブック</b>は、<b>SP</b>で<b>レベル</b>を上げると強くなる。手に入れた時点では、<b>レベル0（効果なし）</b>。</li>
+          <li><b>パラメタの書</b>（剛力・叡智・堅守・幸運）は、レベルごとに攻撃力・魔力・防御力・運が上がる。</li>
+          <li><b>技の書</b>（剣技・魔術・盾術）は、決まったレベルで技を覚える。<b>剣の技は剣、魔術は杖、盾の技は盾</b>を装備しているときだけ使える。</li>
+          <li><b>2段階の書</b>は、1段目の技で「剣気」などの<b>状態</b>に入ると、2段目の大技が使える。状態は、フロアを移ると解ける。</li>
+          <li><b>攻撃力</b>は通常攻撃と剣・盾の技、<b>魔力</b>は杖の攻撃と魔術を強くする。</li>
+          <li><b>防御力</b>が高いほど、受けるダメージが減り（50で半分）、盾の技も強くなる。</li>
+          <li><b>運</b>が高いと、会心の一撃（ダメージ1.5倍）が出やすくなり、敵が落とすものも増える。</li>
+          <li><b>SP</b>は、敵を倒して得た<b>経験値(EXP)</b>を、町の<b>神殿</b>で変えてもらう。変えるたびに、必要なEXPは増えていく。</li>
+          <li>初級・中級の書は<b>道具屋</b>で買える（中級は危険度3に到達すると入荷）。上級と二段の書は、深い階の<b>宝箱</b>から見つかる。</li>
+          <li>町の人の<b>頼みごと</b>をかなえると、スキルブックをゆずってもらえる。</li>
+          <li>宝箱の本は<b>未鑑定</b>で、<b>道具屋の「鑑定」</b>に出すと使えるようになる。未鑑定の本は、かばんの枠を使わない。</li>
+          <li><b>同じ本</b>は<b>予備</b>になり、道具屋で売れる。使っている本を売ると、上げるのに使ったSPが戻り、その本の技は忘れる。</li>
+          <li>持ち歩ける本は<b>3冊まで</b>。残りは<b>わが家の本棚</b>で入れ替える。本棚にある本のスキルは使えず、レベルも上げられない。</li>
           <li>体力・MPの上限は<b>100で固定</b>。スキルブックと装備で強くなろう。</li>
-          <li><b>武器防具屋</b>では武器（剣・杖・盾）と鎧を売っている。剣は攻撃力、杖は魔力、盾と鎧は防御力を上げる。通常攻撃は、剣なら斬る、杖なら魔力の弾、盾なら盾で殴る。危険度の高い階に到達すると品ぞろえが増える。店の<b>鍛冶場</b>では、代金と<b>鉱石</b>で持っている装備を最大+${MAX_PLUS}まで鍛えられる。<b>装備を売る</b>タブでは、使わない装備を買い取ってもらえる（値段と鍛えた代金の合計の半額。装備中の品は売れない）。買った装備はその場で身につけ、外した装備は<b>わが家のボックス</b>にしまわれる。装備の持ち替えはボックスででき、持っている鉱石と魔物の素材もここで見られる。鉱石はダンジョンの壁ぎわの鉱脈を [E] で3回たたいて掘るほか、敵（特にゴーレム）や宝箱からも手に入る。</li>
-          <li>魔物は倒すと、ときどき<b>素材</b>（スライムゼリー・コウモリの翼・ゴブリンの牙など）を落とす。武器防具屋の<b>装備作成</b>タブで、素材と鉱石から<b>店では買えない特別な武器と防具</b>を作れる。作った装備には追加効果がある。</li>
-          <li>わが家のベッドで休むと全回復＆セーブ。休むと3時間たつ。ダンジョンで倒れるとゲームオーバーになり、前回のセーブからやりなおす。</li>
-          <li>町には<b>1日</b>の流れがある（現実の12分で1日。メニューを開いているあいだは時間が止まる）。朝焼け・夕焼けに染まり、夜は街灯や窓に灯りがともる。日付は夜明け（5時）に変わる。</li>
-          <li>ときどき<b>道具屋</b>や<b>武器防具屋</b>で<b>割引セール</b>がある。セールはその日限りで、夜が明けると入れ替わる。今日のセールは画面左上に出る。</li>
-          <li><b>銀行</b>に預けたゴールドは、倒れても減らない。ダンジョンで階段を降りるたびに少し利息もつく。買い物をするときは引き出そう。</li>
+          <li><b>武器防具屋</b>の剣は攻撃力、杖は魔力、盾と鎧は防御力を上げる。外した装備は、<b>わが家のボックス</b>で持ち替えられる。</li>
+          <li><b>鍛冶場</b>では、代金と<b>鉱石</b>で装備を+${MAX_PLUS}まで鍛えられる。鉱石は、鉱脈を [E] で3回たたいて掘るか、敵や宝箱から手に入る。</li>
+          <li><b>装備作成</b>では、魔物の<b>素材</b>と鉱石から、<b>特別な武器と防具</b>を作れる。</li>
+          <li><b>装備を売る</b>と、値段と鍛えた代金の半額になる（装備中の品は売れない）。</li>
+          <li>わが家のベッドで休むと、全回復＆セーブ（3時間たつ）。ダンジョンで倒れると、前回のセーブからやりなおす。</li>
+          <li>町の<b>1日</b>は現実の12分。メニューを開くと時間が止まり、夜明け（5時）に日付が変わる。</li>
+          <li><b>道具屋</b>や<b>武器防具屋</b>では、その日限りの<b>割引セール</b>がある。今日のセールは、画面左上に出る。</li>
+          <li><b>銀行</b>に預けたゴールドは、ダンジョンで階段を降りるたびに、少し利息がつく。買い物をするときは、引き出そう。</li>
+          <li>最後の戦いでは、写したすべての本が<b>共鳴</b>する。[G] で技の組を切り替え、ちがう技を使うほどダメージが増える。</li>
         </ul>
         <div class="btns"><button data-act="close">閉じる</button></div>
       </div>`,
@@ -569,7 +580,12 @@ export class UI {
     const root = this.modal.querySelector<HTMLElement>('.talk')!;
     const q = (s: string) => root.querySelector<HTMLElement>(s)!;
     const textEl = q('.ttext');
-    const chars = () => [...scene.lines[i][1]];
+    // 1行に入る文字数を窓の幅から求めて、句読点で改行する
+    let body = '';
+    const layout = () => {
+      const em = textEl.clientWidth / parseFloat(getComputedStyle(textEl).fontSize);
+      body = breakLines(scene.lines[i][1], Math.max(8, em - 0.5)).join('\n');
+    };
     const say = () => {
       const sp: SpeakerDef = SPEAKERS[scene.lines[i][0]];
       root.style.setProperty('--tc', sp.color);
@@ -578,13 +594,14 @@ export class UI {
       q('.ticon').textContent = sp.art ? '' : sp.icon ?? '';
       q('.tface').classList.toggle('hide', !sp.art && !sp.icon);
       textEl.textContent = '';
+      layout();
       shown = 0;
       typing = true;
     };
     const next = () => {
       if (typing) {
         typing = false;
-        textEl.textContent = scene.lines[i][1];
+        textEl.textContent = body;
       } else if (i + 1 < scene.lines.length) {
         i++;
         say();
@@ -599,7 +616,7 @@ export class UI {
       if (!root.isConnected) return;
       if (typing) {
         shown += Math.min(100, now - last) * 0.045;
-        const c = chars();
+        const c = [...body];
         textEl.textContent = c.slice(0, Math.floor(shown)).join('');
         if (shown >= c.length) {
           typing = false;
@@ -844,7 +861,7 @@ export class UI {
       'shelf',
       `<div class="panel shelf-panel">
         <div class="phead"><h2>📚 本棚</h2><button class="x" data-act="close">✕</button></div>
-        <p class="note">持ち歩けるスキルブックは${MAX_CARRY}冊まで。本棚にある本のスキルは、習得していても使えない。どの本を持っていくか選ぼう。${d.cursed.length ? `<br>未鑑定の本は、町の道具屋で鑑定するまで使えない。` : ''}</p>
+        <p class="note">持ち歩けるスキルブックは${MAX_CARRY}冊まで。本棚にある本のスキルは使えない。${d.cursed.length ? `<br>未鑑定の本は、町の道具屋で鑑定するまで使えない。` : ''}</p>
         <div class="shelf-body">
           <section><h4>🎒 かばん（持ち歩く本）</h4>${bagHtml}</section>
           <section><h4>📚 本棚</h4>${shelfHtml}</section>
@@ -949,7 +966,7 @@ export class UI {
       `<li class="group">🦴 魔物の素材</li>${mats.map((x) => item(`mat:${x.id}`, x.icon, x.name, g.matOf(x.id))).join('') || '<li class="none">持っている素材はない</li>'}`;
     const detail = this.boxMatSel
       ? this.boxMatDetail(this.boxMatSel)
-      : '<p class="note">鉱石も魔物の素材も、まだ持っていない。鉱石はダンジョンの鉱脈や宝箱から、素材は魔物を倒すと手に入る。</p>';
+      : '<p class="note">鉱石も素材も、まだ持っていない。鉱石は鉱脈や宝箱から、素材は魔物から手に入る。</p>';
     return { list, detail };
   }
 
@@ -1097,7 +1114,7 @@ export class UI {
           <h4>道具</h4>${itemRows}
           <h4>技の書</h4>${bookRows('tech')}
           <h4>パラメタの書</h4>${bookRows('stat')}
-          <p class="note">上級の書と、二段構えの技を収めた「二段」の書は、ダンジョンの宝箱で見つかるらしい。ただし宝箱の本は未鑑定で、うちで鑑定するまで使えないぜ。</p>`;
+          <p class="note">上級と二段の書は、ダンジョンの宝箱で見つかるらしい。宝箱の本は、うちで鑑定するまで使えないぜ。</p>`;
     const sellRow = (b: BookDef) => {
       const price = sellPrice(b);
       const lv = g.bookLv(b.id);
@@ -1127,14 +1144,14 @@ export class UI {
     };
     const owned = BOOKS.filter((b) => d.books.includes(b.id));
     const sellList = `
-          <p class="note">いらなくなった本や、同じ本の予備を買い取ってもらえる。店の本は売値の半額、ダンジョンの本はパラメタ 300 G・技 500 G。売った本は、また道具屋で買ったり宝箱で見つけたりできる。</p>
+          <p class="note">店の本は売値の半額、ダンジョンの本はパラメタ 300 G・技 500 G。売った本は、また店や宝箱で手に入る。</p>
           ${[...owned.filter((b) => g.sparesOf(b.id) > 0), ...owned.filter((b) => g.sparesOf(b.id) === 0)].map(sellRow).join('')}
           ${d.cursed.length ? `<p class="note">未鑑定の本（${d.cursed.length}冊）は買い取れない。「鑑定」タブで鑑定してから売ろう。</p>` : ''}`;
     this.open(
       'shop',
       this.withSale('shop', `<div class="panel shop-panel">
         <div class="phead"><h2>🏪 道具屋</h2><div class="pstats"><span>所持金 <b>${d.gold}</b> G</span></div><button class="x" data-act="close">✕</button></div>
-        <p class="npc">${SHOP_TALK[this.shopTab]}</p>
+        <p class="npc">${brLines(SHOP_TALK[this.shopTab])}</p>
         ${this.townFolk('shop')}
         ${tabs}
         <div class="shop-list">${this.shopTab === 'buy' ? buyList : this.shopTab === 'sell' ? sellList : this.appraiseList()}
@@ -1200,7 +1217,7 @@ export class UI {
     let npc: string;
     let section: (kind: 'weapon' | 'armor') => string;
     if (this.smithyTab === 'shop') {
-      npc = '親方「体力ばかりは鍛えても増えんからな。そのぶん、いい武器といい鎧で補うんだ。技の書を使うなら、剣の技は剣、魔術は杖、盾の技は盾を持っていけよ。買った品はその場で着けていきな。外した品は家のボックスに届けておく。」';
+      npc = '親方「剣の技は剣、魔術は杖、盾の技は盾を持っていけよ。買った品は、その場で着けていきな。外した品は、家のボックスに届けておく。」';
       section = (kind) =>
         items
           .filter((it) => it.kind === kind && !it.craft)
@@ -1224,7 +1241,7 @@ export class UI {
           })
           .join('');
     } else if (this.smithyTab === 'craft') {
-      npc = '親方「魔物の素材と鉱石を持ってきな。店には並べられない、とっておきの武器と防具をこしらえてやる。素材は魔物を倒すと、ときどき落とすぞ。」';
+      npc = '親方「魔物の素材と鉱石を持ってきな。店には並べられない、とっておきの装備をこしらえてやる。」';
       const chip = (icon: string, name: string, have: number, n: number) => `<span class="oreneed ${have >= n ? 'ok' : 'short'}">${icon} ${name} ${have}/${n}</span>`;
       section = (kind) =>
         items
@@ -1286,7 +1303,7 @@ export class UI {
           })
           .join('');
     } else {
-      npc = `親方「ダンジョンで掘った鉱石を持ってきな。鉄なら +2 まで、魔法銀なら +4、竜炎石があれば +${MAX_PLUS} まで鍛えてやる。」`;
+      npc = `親方「ダンジョンで掘った鉱石を持ってきな。鉄なら +2、魔法銀なら +4、竜炎石なら +${MAX_PLUS} まで鍛えてやる。」`;
       section = (kind) =>
         items
           .filter((it) => it.kind === kind && owns(it))
@@ -1320,10 +1337,10 @@ export class UI {
       this.withSale('smithy', `<div class="panel shop-panel">
         <div class="phead"><h2>⚒️ 武器防具屋</h2><div class="pstats"><span>所持金 <b>${d.gold}</b> G</span></div><button class="x" data-act="close">✕</button></div>
         ${tabs}
-        <p class="npc">${npc}</p>
+        <p class="npc">${brLines(npc)}</p>
         ${this.townFolk('smith')}
         ${eqnow}
-        ${this.smithyTab === 'sell' ? '<p class="note">買い取り値は、売り場の値段と鍛えるのに払った代金を合わせた半額。装備中の品は売れない。</p>' : ''}
+        ${this.smithyTab === 'sell' ? '<p class="note">買い取り値は、売り場の値段と鍛えた代金の半額。装備中の品は売れない。</p>' : ''}
         ${this.smithyTab === 'forge' || this.smithyTab === 'craft' ? `<div class="orebag"><span>鉱石</span>${ORES.map((o) => `<b class="${g.oreOf(o.id) > 0 ? '' : 'none'}">${o.icon} ${o.name} ×${g.oreOf(o.id)}</b>`).join('')}</div>` : ''}
         ${this.smithyTab === 'craft' ? `<div class="orebag mats"><span>魔物の素材</span>${MATS.map((m) => `<b class="${g.matOf(m.id) > 0 ? '' : 'none'}">${m.icon} ${m.name} ×${g.matOf(m.id)}</b>`).join('')}</div>` : ''}
         <div class="shop-list">
@@ -1387,7 +1404,7 @@ export class UI {
     return `
           ${reveal}
           <h4>未鑑定の本</h4>
-          ${rows || '<p class="note">未鑑定の本は持っていない。ダンジョンの宝箱で見つけた本は未鑑定なので、ここへ持ってこよう。</p>'}`;
+          ${rows || '<p class="note">未鑑定の本は持っていない。ダンジョンの宝箱で見つけたら、ここへ持ってこよう。</p>'}`;
   }
 
   /** 未鑑定の本（通し番号 no）を鑑定し、正体を見せる */
@@ -1417,7 +1434,7 @@ export class UI {
       'temple',
       `<div class="panel shop-panel temple-panel">
         <div class="phead"><h2>⛪ 神殿</h2><div class="pstats"><span>SP <b class="spv">${d.sp}</b></span><span>EXP <b>${d.exp}</b></span></div><button class="x" data-act="close">✕</button></div>
-        <p class="npc">神官「よくぞ戻られました。戦いで積んだ経験を祈りとして捧げれば、神はあなたに新たな力、スキルポイントを授けてくださいます。祈りを重ねるほど、より多くの経験が要りますぞ。……お師匠さまは、奥の間で静かに眠っておられます。」</p>
+        <p class="npc">${brLines('神官「よくぞ戻られました。経験を祈りとして捧げれば、神はスキルポイントを授けてくださいます。……お師匠さまは、奥の間で静かに眠っておられます。」')}</p>
         ${this.townFolk('priest')}
         <div class="shop-list">
           ${got}
@@ -1467,7 +1484,7 @@ export class UI {
       'bank',
       `<div class="panel bank-panel">
         <div class="phead"><h2>🏦 銀行</h2><button class="x" data-act="close">✕</button></div>
-        <p class="npc">頭取「いらっしゃいませ。お預かりしたゴールドには、ダンジョンで階段を降りるたびに利息がつきます。冒険の前にぜひどうぞ。」</p>
+        <p class="npc">${brLines('頭取「いらっしゃいませ。お預かりしたゴールドには、ダンジョンで階段を降りるたびに、利息がつきます。」')}</p>
         ${this.townFolk('banker')}
         <div class="bank-sum">
           <div class="bcell safe"><div class="blbl">預金</div><div class="bval">${d.bank} G</div><div class="bsub">利息がつく</div></div>
@@ -1505,14 +1522,14 @@ export class UI {
     const d = this.game.data;
     const line = townLine(d, npc);
     const r = openRequest(d, npc);
-    const talk = line ? `<p class="npc story">${line}</p>` : '';
+    const talk = line ? `<p class="npc story">${brLines(line)}</p>` : '';
     if (!r) return talk;
     const needs = requestNeeds(d, r)
       .map((n) => `<b class="${n.have >= n.need ? 'ok' : ''}">${n.icon} ${n.name} ${Math.min(n.have, n.need)} / ${n.need}</b>`)
       .join('');
     return `${talk}
         <div class="reqbox">
-          <div class="rqinfo"><div class="rqname">🤝 頼みごと「${r.title}」</div><div class="rqask">${REQUEST_NPC_NAME[npc]}「${r.ask}」</div><div class="rqneed">${needs}<span>お礼：📖 スキルブック</span></div></div>
+          <div class="rqinfo"><div class="rqname">🤝 頼みごと「${r.title}」</div><div class="rqask">${brLines(`${REQUEST_NPC_NAME[npc]}「${r.ask}」`)}</div><div class="rqneed">${needs}<span>お礼：📖 スキルブック</span></div></div>
           <button data-act="request" data-arg="${r.id}" ${requestReady(d, r) ? '' : 'disabled'}>${r.bank && !r.mats ? '見せてもらう' : '渡す'}</button>
         </div>`;
   }
@@ -1534,7 +1551,7 @@ export class UI {
         'entrance',
         `<div class="panel small-panel">
           <h2>🏛️ 古代遺跡</h2>
-          <p class="npc">入口には鉄の柵が下ろされ、ハンターギルドの封印札が貼られている。<br>「ランク${rankDef(RUINS.rank).name}以上のハンター以外、立ち入りを禁ず」</p>
+          <p class="npc">入口には鉄の柵が下ろされ、<br>ギルドの封印札が貼られている。<br>「ランク${rankDef(RUINS.rank).name}以上のハンター以外、立ち入りを禁ず」</p>
           <p class="note">ハンターギルドでランクを上げよう。（いまはランク ${rankDef(d.rank).name}）</p>
           <div class="btns"><button data-act="close">戻る</button></div>
         </div>`,
@@ -1679,8 +1696,8 @@ export class UI {
               bounty.done
                 ? '討伐の報告を受け付けている。'
                 : bounty.accepted
-                  ? `古代遺跡の地下 ${bounty.floor} 階に居座っている。倒すまで、何度でもその階で待ちかまえている。`
-                  : `受注すると、古代遺跡の地下 ${bounty.floor} 階に現れる。倒すまで、何度でもその階で待ちかまえる。`
+                  ? `古代遺跡の地下 ${bounty.floor} 階で、倒すまで待ちかまえている。`
+                  : `受注すると、古代遺跡の地下 ${bounty.floor} 階に現れ、倒すまで待ちかまえる。`
             }</small></div>
           </div>
           <div class="sact">${
@@ -1698,26 +1715,26 @@ export class UI {
       ? claimed
       : prologue
       ? storyRow
-        ? '受付嬢「『忘れられた書庫』ですか？ 森の奥の、もうだれも近寄らない古い書庫です。お師匠さまも、昔よく通っていらしたとか……。道をお教えしますね。」'
-        : '受付嬢「お師匠さまのこと、うかがいました……。わたしたちにできることがあれば、何でも言ってくださいね。」'
+        ? '受付嬢「『忘れられた書庫』ですか？ 森の奥の、もうだれも近寄らない書庫です。道をお教えしますね。」'
+        : '受付嬢「お師匠さまのこと、うかがいました……。できることがあれば、何でも言ってくださいね。」'
       : bounty?.done
         ? '受付嬢「討伐、お見事でした！ さっそく報酬をお渡ししますね。」'
         : d.rank === 0 && !d.conquered.length
-        ? '受付嬢「ようこそ、ハンターギルドへ！ 新人さんはランクE から。まずは森の洞窟の一番奥にある踏破の宝箱を目指してみてください。踏破できたら昇格試験を受けられますよ。」'
+        ? '受付嬢「ようこそ、ハンターギルドへ！ まずは、森の洞窟の奥にある踏破の宝箱を目指してください。踏破できたら、昇格試験を受けられますよ。」'
         : ready
-          ? '受付嬢「踏破の報告、確かに受け取りました！ 昇格試験の準備はできています。腕に自信がついたらいつでもどうぞ。」'
+          ? '受付嬢「踏破の報告、確かに受け取りました！ 昇格試験は、いつでもどうぞ。」'
           : d.rank >= RANK_B && bBoss && bounty && !bounty.accepted
-            ? `受付嬢「古代遺跡の地下 ${bounty.floor} 階で、${bBoss.name}が目撃されています。討伐依頼を受けてくださるなら、受注の手続きをしますね。」`
+            ? `受付嬢「古代遺跡の地下 ${bounty.floor} 階で、${bBoss.name}が目撃されました。討伐依頼を受けてくださいますか？」`
             : d.rank >= RANK_B && bBoss && bounty
-            ? `受付嬢「${bBoss.name}は古代遺跡の地下 ${bounty.floor} 階に居座っています。倒してくだされば報酬をお出しします。どうかご無事で。」`
+            ? `受付嬢「${bBoss.name}は、古代遺跡の地下 ${bounty.floor} 階に居座っています。どうかご無事で。」`
             : d.rank >= RANK_B
               ? '受付嬢「あなたほどのハンターなら、古代遺跡の奥にも挑めるはず。どうかご無事で。」'
-              : '受付嬢「ダンジョンの最後の階には、踏破の証になる宝箱があります。開けたら昇格試験を受けられますよ。」';
+              : '受付嬢「ダンジョンの最後の階にある、踏破の宝箱を開けたら、昇格試験を受けられますよ。」';
     this.open(
       'guild',
       `<div class="panel shop-panel guild-panel">
         <div class="phead"><h2>🛡️ ハンターギルド</h2><button class="x" data-act="close">✕</button></div>
-        <p class="npc">${npc}</p>
+        <p class="npc">${brLines(npc)}</p>
         ${this.townFolk('clerk')}
         <div class="guild-card" style="--rc:${r.color}">
           <div class="rank-badge">${r.name}</div>
@@ -1741,13 +1758,13 @@ export class UI {
           g.acceptBounty();
           const b = g.data.bounty;
           const boss = b && ruinBossById(b.boss);
-          if (b && boss) this.bountyMsg = `受付嬢「受注を受け付けました！ ${boss.name}は古代遺跡の地下 ${b.floor} 階です。町の遺跡の入口からどうぞ。」`;
+          if (b && boss) this.bountyMsg = `受付嬢「受注を受け付けました！ ${boss.name}は、古代遺跡の地下 ${b.floor} 階です。町の遺跡の入口からどうぞ。」`;
           return this.showGuild();
         }
         if (act === 'claim') {
           const r = g.claimBounty();
           if (!r) return this.showGuild();
-          this.bountyMsg = `受付嬢「${r.boss.name}の討伐、本当におつかれさまでした！ …あっ、ちょうど次の依頼が届いていますよ。受けるかどうかはお任せします。」`;
+          this.bountyMsg = `受付嬢「${r.boss.name}の討伐、おつかれさまでした！ ちょうど、次の依頼が届いていますよ。」`;
           return this.showBountyDone(r);
         }
         this.close();
@@ -1881,7 +1898,7 @@ export class UI {
         <h2>🎉 昇格おめでとう！</h2>
         <div class="rank-badge big">${r.name}</div>
         <p class="crank">ランク <b>${r.name}</b>・${r.title}</p>
-        <p class="npc">受付嬢「${(r.praise ?? ['昇格、おめでとうございます！']).join('<br>')}」</p>
+        <p class="npc">${brLines(`受付嬢「${(r.praise ?? ['昇格、おめでとうございます！']).join('')}」`, 25)}</p>
         ${now.length ? `<ul class="cnew">${now.join('')}</ul>` : ''}
         <div class="btns"><button data-act="ok">ありがとう！</button></div>
       </div>

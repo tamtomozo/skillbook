@@ -10,6 +10,9 @@ body {
   overflow: hidden;
   font-family: 'DotGothic16', 'Yu Gothic', 'Meiryo', sans-serif;
   color: #f3ead8;
+  /* 文章は句読点（と空白）のところだけで改行する。それでも入らない長い句だけは途中で折る */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 #wrap {
@@ -2063,7 +2066,8 @@ button.danger {
   display: flex;
   gap: 16px;
   width: min(820px, 100%);
-  min-height: 150px;
+  /* 名前と本文 3 行ぶん */
+  min-height: 160px;
   padding: 16px 20px;
   background: linear-gradient(rgba(44, 32, 50, 0.97), rgba(28, 20, 34, 0.97));
   border: 3px solid #b08a4a;
@@ -2113,6 +2117,7 @@ button.danger {
 .talk .ttext {
   font-size: 18px;
   line-height: 1.7;
+  white-space: pre-line;
   color: #f3ead8;
 }
 .talk .narr .tname {
@@ -2208,6 +2213,9 @@ button.danger {
 .cx.on {
   color: #f3ead8;
   background: rgba(255, 216, 138, 0.08);
+}
+.cx .cn {
+  overflow-wrap: normal;
 }
 .cx .bk {
   flex: 0 0 auto;
