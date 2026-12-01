@@ -197,7 +197,20 @@ export interface HunterPose {
   armor?: string;
   /** 装備している武器の種類（剣・杖・盾で持ち方が変わる） */
   wtype?: 'sword' | 'staff' | 'shield';
+  /** 座る動きの進み具合 0（立っている）〜1（座りきった）。省略は 0 */
+  sit?: number;
 }
+
+/** 座ると腰が下がる量 */
+const SIT_DROP = 10;
+
+/** 座る動きの進み具合（なめらかに） */
+function sitOf(p: HunterPose): number {
+  const k = p.sit ?? 0;
+  return k * k * (3 - 2 * k);
+}
+
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /** 防具ごとのベストの色：暗い・明るい・中間 */
 const VESTS: Record<string, [string, string, string]> = {
@@ -320,7 +333,9 @@ export function drawHunter(ctx: C, x: number, y: number, p: HunterPose) {
   const w = p.walk;
   // 予備動作：腰を落として構える
   const wk = windOf(p);
-  const u = (mv ? Math.abs(Math.cos(w)) * -1.2 : Math.sin(p.time * 2.2) * 0.35) + Math.max(0, wk) * 1.3; // 上半身の上下動
+  // 座る：腰を地面まで下ろし、ひざを立てて足を前へ出す
+  const s = sitOf(p);
+  const u = (mv ? Math.abs(Math.cos(w)) * -1.2 : Math.sin(p.time * 2.2) * 0.35) + Math.max(0, wk) * 1.3 + s * SIT_DROP; // 上半身の上下動
   const skin = '#f0c29a';
   const skinD = '#d9a47c';
   const shirt = '#dcc189';
@@ -337,11 +352,12 @@ export function drawHunter(ctx: C, x: number, y: number, p: HunterPose) {
   const legPos = (ph: number) => ({ fx: Math.sin(ph) * 6.5 * mv, fy: -Math.max(0, Math.cos(ph)) * 3 * mv });
 
   // 奥の腕
-  const backA = mv ? Math.sin(w) * 0.6 : 0.1;
+  const backA = mix(mv ? Math.sin(w) * 0.6 : 0.1, 0.85, s);
   arm(ctx, -1, -25 + u, backA, 10, 3.4, shirtD, skinD);
 
   // 奥の脚
   const lb = legPos(w + Math.PI);
+  lb.fx += s * 12;
   limb(ctx, -1, hipY, lb.fx - 1, lb.fy - 1.2, 7, 4.2, pantsD);
   boot(ctx, lb.fx - 1, lb.fy, '#2a190f');
 
@@ -399,6 +415,7 @@ export function drawHunter(ctx: C, x: number, y: number, p: HunterPose) {
 
   // 手前の脚
   const lf = legPos(w);
+  lf.fx += s * 8;
   limb(ctx, 1, hipY, lf.fx + 1, lf.fy - 1.2, 7, 4.4, pants);
   boot(ctx, lf.fx + 1, lf.fy, bootC);
 
@@ -457,7 +474,8 @@ export function drawHunter(ctx: C, x: number, y: number, p: HunterPose) {
   ellipsePath(ctx, hx - 1.2, hy + 0.6, 1.5, 2.1);
   ctx.fill();
   // 目・眉・口
-  const blink = (p.time % 3.7) < 0.12;
+  // 座って休んでいるあいだは、目を閉じる
+  const blink = (p.time % 3.7) < 0.12 || s > 0.95;
   if (blink) {
     ctx.strokeStyle = '#2a1a10';
     ctx.lineWidth = 0.8;
@@ -534,7 +552,8 @@ export function drawHunter(ctx: C, x: number, y: number, p: HunterPose) {
       // 技の予備動作では杖を頭の上へ高く掲げる
       const ck = castOf(p);
       const a = p.attack >= 0 ? 0.3 + Math.sin(k * Math.PI) * 0.9 + k * 0.2 : ck >= 0 ? 0.25 - ck * 3.1 : wk >= 0 ? 0.25 - wk * 0.8 : mv ? 0.25 - Math.sin(w) * 0.25 : 0.25;
-      const hand = arm(ctx, 1.5, -25 + u, a, 10.5, 3.7, shirt, skin);
+      // 座っているときは、杖をひざの前に立てる
+      const hand = arm(ctx, 1.5, -25 + u, mix(a, 1.15, s), 10.5, 3.7, shirt, skin);
       const tilt = p.attack >= 0 ? 0.12 + Math.sin(k * Math.PI) * 1.1 : ck >= 0 ? 0.12 - ck * 0.12 : wk >= 0 ? 0.12 - wk * 0.5 : 0.12;
       drawStaff(ctx, hand.hx, hand.hy, tilt, p.weapon, p.weaponPlus, p.attack >= 0 ? 1 - p.attack : Math.max(0, wk), p.time);
     } else {
@@ -543,7 +562,7 @@ export function drawHunter(ctx: C, x: number, y: number, p: HunterPose) {
       // 技の予備動作では盾を顔の前まで掲げる
       const ck = castOf(p);
       const a = 0.7 + (p.attack >= 0 ? Math.sin(k * Math.PI) * 0.8 : ck >= 0 ? ck * 1.3 : wk >= 0 ? -wk * 0.9 : mv ? -Math.sin(w) * 0.15 : 0);
-      const hand = arm(ctx, 1.5, -25 + u, a, 10.5, 3.7, shirt, skin);
+      const hand = arm(ctx, 1.5, -25 + u, mix(a, 1, s), 10.5, 3.7, shirt, skin);
       drawShield(ctx, hand.hx + 1.5, hand.hy - 1, 'side', p.weapon, p.weaponPlus);
     }
     ctx.restore();
@@ -558,8 +577,9 @@ export function drawHunter(ctx: C, x: number, y: number, p: HunterPose) {
     // 予備動作：剣を頭の後ろへ振りかぶる（振り下ろしの始まりの構えまで）
     if (wk >= 0) a += (-2.3 - a) * wk;
   }
-  const hand = arm(ctx, 1.5, -25 + u, a, 10.5, 3.7, shirt, skin);
-  drawShortSword(ctx, hand.hx, hand.hy, a + 1.35, p.weapon, p.weaponPlus);
+  // 座っているときは、剣をひざの上に寝かせる
+  const hand = arm(ctx, 1.5, -25 + u, mix(a, 0.75, s), 10.5, 3.7, shirt, skin);
+  drawShortSword(ctx, hand.hx, hand.hy, mix(a + 1.35, 1.75, s), p.weapon, p.weaponPlus);
   if (wk > 0.5) {
     const len = (BLADES[p.weapon ?? 'dagger'] ?? BLADES.dagger).len;
     glint(ctx, hand.hx + Math.sin(a + 1.35) * len, hand.hy + Math.cos(a + 1.35) * len, 4.5 * (wk - 0.5) * 2, p.time);
@@ -583,7 +603,9 @@ function drawHunterFrontBack(ctx: C, x: number, y: number, p: HunterPose, back: 
   const mv = p.moving ? 1 : 0;
   const w = p.walk;
   const wk = windOf(p);
-  const u = (mv ? -Math.abs(Math.cos(w)) * 1.2 : Math.sin(p.time * 2.2) * 0.35) + Math.max(0, wk) * 1.3;
+  // 座る：腰を地面まで下ろし、あぐらをかく
+  const s = sitOf(p);
+  const u = (mv ? -Math.abs(Math.cos(w)) * 1.2 : Math.sin(p.time * 2.2) * 0.35) + Math.max(0, wk) * 1.3 + s * SIT_DROP;
   const sway = mv ? Math.sin(w) * 0.5 : 0;
   const skin = '#f0c29a';
   const skinD = '#d9a47c';
@@ -638,6 +660,15 @@ function drawHunterFrontBack(ctx: C, x: number, y: number, p: HunterPose, back: 
       bladeA += (to.a - bladeA) * wk;
     }
   }
+  if (s > 0) {
+    // 座っているときは、杖は体の横に立て、剣はひざの上に寝かせる
+    if (p.wtype === 'staff') hand = { x: mix(hand.x, sd * 12, s), y: hand.y - s * 6 };
+    else if (p.wtype === 'shield') hand = { x: mix(hand.x, sd * 9, s), y: hand.y - s * 1.5 };
+    else {
+      hand = { x: mix(hand.x, sd * 8.5, s), y: hand.y - s * 1.5 };
+      bladeA = mix(bladeA, -sd * 1.6, s);
+    }
+  }
   const swordArm = () => {
     if (p.wtype === 'staff') {
       drawStaff(ctx, hand.x, hand.y, sd * 0.08, p.weapon, p.weaponPlus, p.attack >= 0 ? 1 - p.attack : Math.max(0, wk), p.time);
@@ -679,14 +710,19 @@ function drawHunterFrontBack(ctx: C, x: number, y: number, p: HunterPose, back: 
     [1, w + Math.PI],
   ] as const) {
     const lift = Math.max(0, Math.sin(ph)) * 2.6 * mv;
-    const fx = side * 3.4;
+    // あぐら：ひざを外へ開き、足先を反対側へ組む
+    const fx = side * mix(3.4, -2.8, s);
     ctx.strokeStyle = side === sd ? pants : '#3c4770';
     ctx.lineWidth = 4.6;
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(side * 3.1, -13 + u);
-    ctx.lineTo(fx, -3 - lift);
+    if (s > 0) ctx.lineTo(side * mix(3.2, 9.5, s), mix(-8, -3.6, s));
+    ctx.lineTo(fx, mix(-3 - lift, -2, s));
     ctx.stroke();
+    // 座った背中からは足先が見えない
+    if (back && s > 0.6) continue;
     ctx.fillStyle = bootC;
     ctx.beginPath();
     ctx.roundRect(fx - 3, -4.6 - lift, 6, 4.8, back ? [1.5, 1.5, 2, 2] : [2.6, 2.6, 1.2, 1.2]);
@@ -879,7 +915,7 @@ function drawHunterFrontBack(ctx: C, x: number, y: number, p: HunterPose, back: 
     ctx.fill();
     ctx.restore();
     // 目・眉・鼻・口
-    const blink = (p.time % 3.7) < 0.12;
+    const blink = (p.time % 3.7) < 0.12 || s > 0.95;
     for (const ex of [-2.6, 2.6]) {
       if (blink) {
         ctx.strokeStyle = '#2a1a10';

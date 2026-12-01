@@ -106,6 +106,10 @@ export class Player implements Box {
   castDur = 1;
   speedBuff = 0;
   barrier = 0;
+  /** 座って休んでいるか */
+  sitting = false;
+  /** 座る動きの進み具合（0 立っている 〜 1 座りきった） */
+  sitT = 0;
   kbx = 0;
   kby = 0;
 }

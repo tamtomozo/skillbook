@@ -10,16 +10,22 @@ export const WEAPON_MAIN: Record<WeaponType, Stat> = { sword: 'atk', staff: 'mag
 
 /** 作成した武器の追加効果 */
 export type WeaponEffect =
-  /** 敵に攻撃を当てるたびに体力が回復する */
+  /** 敵に与えたダメージに比例して体力が回復する */
   | 'drain'
-  /** 敵を倒すとMPが回復する */
+  /** 敵に与えたダメージに比例してMPが回復する */
   | 'soul'
   /** 殴りかかってきた敵にダメージを返す */
   | 'thorns';
 
+/** 与えたダメージのうち、体力・MPとして吸収する割合 */
+export const DRAIN_RATE = 0.05;
+export const SOUL_RATE = 0.05;
+export const VIGOR_RATE = 0.03;
+const pct = (r: number) => `${Math.round(r * 100)}%`;
+
 export const WEAPON_EFFECT_TEXT: Record<WeaponEffect, string> = {
-  drain: '敵に攻撃を当てるたびに体力 +2',
-  soul: '敵を倒すと MP +5',
+  drain: `与えたダメージの ${pct(DRAIN_RATE)} ぶん、体力を吸収`,
+  soul: `与えたダメージの ${pct(SOUL_RATE)} ぶん、MPを吸収`,
   thorns: '殴りかかってきた敵に、防御力ぶんのダメージを返す',
 };
 
@@ -27,7 +33,7 @@ export const WEAPON_EFFECT_TEXT: Record<WeaponEffect, string> = {
 export type ArmorEffect =
   /** 移動が速くなる */
   | 'swift'
-  /** 敵を倒すと体力が回復する */
+  /** 敵に与えたダメージに比例して体力が回復する（吸血の剣より少ない） */
   | 'vigor'
   /** 敵の飛び道具のダメージが半分になる */
   | 'ward'
@@ -36,7 +42,7 @@ export type ArmorEffect =
 
 export const ARMOR_EFFECT_TEXT: Record<ArmorEffect, string> = {
   swift: '移動速度 +15%',
-  vigor: '敵を倒すと体力 +3',
+  vigor: `与えたダメージの ${pct(VIGOR_RATE)} ぶん、体力を吸収`,
   ward: '敵の飛び道具のダメージが半分',
   heavy: '攻撃を受けても吹き飛ばされず、受けるダメージ -10%',
 };
@@ -101,7 +107,7 @@ export const WEAPONS: WeaponDef[] = [
   { id: 'dragonshield', name: '竜鱗の盾', type: 'shield', atk: 9, def: 18, up: 3, price: 1300, minFloor: 6, icon: '🐲', desc: '竜の鱗を張り合わせた、炎をも弾く盾。' },
   // ---- 作成専用（鍛冶場で鉱石と魔物の素材から作る。minFloor はレシピを教えてもらえる危険度）
   { id: 'vampblade', name: '吸血の剣', type: 'sword', atk: 11, up: 2, price: 900, minFloor: 3, icon: '🩸', desc: 'コウモリの翼を鍔に巻いた紅い剣。斬るたびに命を吸う。', effect: 'drain', craft: { gold: 300, ores: { iron: 4 }, mats: { wing: 6, bone: 3 } } },
-  { id: 'soulstaff', name: '霊魂の杖', type: 'staff', atk: 0, mag: 14, up: 2, price: 950, minFloor: 4, icon: '👻', desc: '霊気の結晶を閉じこめた杖。倒した敵の魂を魔力に変える。', effect: 'soul', craft: { gold: 350, ores: { silver: 2 }, mats: { ecto: 5, jelly: 6 } } },
+  { id: 'soulstaff', name: '霊魂の杖', type: 'staff', atk: 0, mag: 14, up: 2, price: 950, minFloor: 4, icon: '👻', desc: '霊気の結晶を閉じこめた杖。打った敵の魂を魔力に変える。', effect: 'soul', craft: { gold: 350, ores: { silver: 2 }, mats: { ecto: 5, jelly: 6 } } },
   { id: 'golemshield', name: '巨像の盾', type: 'shield', atk: 8, def: 16, up: 3, price: 1200, minFloor: 6, icon: '🗿', desc: 'ゴーレムの核を埋めこんだ、石の大盾。', effect: 'thorns', craft: { gold: 500, ores: { silver: 3 }, mats: { core: 3, fang: 5 } } },
 ];
 
@@ -112,7 +118,7 @@ export const ARMORS: ArmorDef[] = [
   { id: 'mithrilmail', name: 'ミスリルの鎧', def: 20, up: 3, price: 1300, minFloor: 6, icon: '🥋', desc: '魔法銀で編まれた、羽のように軽い鎧。' },
   // ---- 作成専用（鍛冶場で鉱石と魔物の素材から作る。minFloor は作り方を教えてもらえる危険度）
   { id: 'wingcloak', name: '夜翼の外套', def: 8, up: 1, price: 600, minFloor: 2, icon: '🦇', desc: 'コウモリの翼を縫い合わせた黒い外套。風のように身が軽くなる。', effect: 'swift', craft: { gold: 250, ores: { iron: 3 }, mats: { wing: 5, jelly: 4 } } },
-  { id: 'bonemail', name: '骸骨の鎧', def: 14, up: 2, price: 850, minFloor: 3, icon: '💀', desc: '古い骨を鉄の鋲で留めた鎧。倒した敵の生気を吸いとる。', effect: 'vigor', craft: { gold: 350, ores: { iron: 4 }, mats: { bone: 6, fang: 3 } } },
+  { id: 'bonemail', name: '骸骨の鎧', def: 14, up: 2, price: 850, minFloor: 3, icon: '💀', desc: '古い骨を鉄の鋲で留めた鎧。傷つけた敵の生気を吸いとる。', effect: 'vigor', craft: { gold: 350, ores: { iron: 4 }, mats: { bone: 6, fang: 3 } } },
   { id: 'spiritrobe', name: '霊布の衣', def: 12, up: 2, price: 900, minFloor: 4, icon: '🫧', desc: '霊気の結晶を織りこんだ淡く光る衣。飛んでくる魔弾をやわらげる。', effect: 'ward', craft: { gold: 400, ores: { silver: 2 }, mats: { ecto: 6, jelly: 5 } } },
   { id: 'golemmail', name: '巨像の鎧', def: 24, up: 3, price: 1400, minFloor: 6, icon: '🗿', desc: 'ゴーレムの核で動く石の鎧。どんな一撃にも揺るがない。', effect: 'heavy', craft: { gold: 600, ores: { silver: 3 }, mats: { core: 4, fang: 4 } } },
 ];

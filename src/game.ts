@@ -17,7 +17,7 @@ import {
   type Projectile,
   type Vein,
 } from './entities';
-import { ARMORS, MAX_PLUS, WEAPONS, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matDropRate, matOfEnemy, oreById, rollOre, weaponById, weaponStat, type ArmorEffect, type MatDef, type Recipe, type WeaponEffect, type WeaponType } from './equipment';
+import { ARMORS, DRAIN_RATE, MAX_PLUS, SOUL_RATE, VIGOR_RATE, WEAPONS, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matDropRate, matOfEnemy, oreById, rollOre, weaponById, weaponStat, type ArmorEffect, type MatDef, type Recipe, type WeaponEffect, type WeaponType } from './equipment';
 import { BOOKS, START_BOOK, UNIDENTIFIED_COLOR, SCHOOL_WEAPON, skillCast, STANCES, STANCE_BOOST, sellPrice, spSpent, SKILLS, TREASURE_NAME, bookById, bookMaxLv, bookOfSkill, critRate, dropMult, goldMult, isMagic, lvUpCost, appraisePrice, type Stat } from './skills';
 import { HOTBAR_SIZE, MAX_CARRY, bankInterest, loadGame, newSave, saveGame, spCost, type SaveData } from './state';
 import { drawBook, drawOrb, drawBookshelf, drawChest, drawWhite, drawEmote, drawEnemy, drawFireball, drawHunter, drawOreVein, drawOrbitSword, drawPickup, drawShiori, drawSlashWave, ellipsePath, glow, groundShadow, hoverOf } from './art';
@@ -367,6 +367,7 @@ export class Game {
 
   private playScene(id: SceneId, after?: () => void) {
     this.player.moving = false;
+    this.player.sitting = false;
     this.interact = null;
     this.ui.showTalk(SCENES[id], () => {
       this.endScene(id);
@@ -1603,6 +1604,7 @@ export class Game {
   private startBlackout(len: BlackoutLen, mid: () => void) {
     if (this.blackout) return;
     this.player.moving = false;
+    this.player.sitting = false;
     this.interact = null;
     this.blackout = { t: 0, len, mid };
   }
@@ -1705,7 +1707,10 @@ export class Game {
       if (this.player.hp <= 0) return;
     }
     this.interact = this.findInteract();
-    if (this.interact && inp.pressed('KeyE', 'Enter')) this.interact.act();
+    if (this.interact && inp.pressed('KeyE', 'Enter')) {
+      this.player.sitting = false;
+      this.interact.act();
+    }
     this.updateCamera(dt);
   }
 
@@ -1766,6 +1771,7 @@ export class Game {
     // 自然回復 (上限は常に100)
     p.mp = Math.min(MAX_MP, p.mp + (this.resonance ? 9 : this.has('mpregen') ? 3 : 1) * dt);
     if (this.has('regen')) p.hp = Math.min(MAX_HP, p.hp + 0.6 * dt);
+    this.updateSit(dt);
 
     if (p.speedBuff > 0 && p.moving && Math.random() < 0.4) {
       this.effects.push({ type: 'particle', x: p.x - mx * 8, y: p.y + 4, t: 0, dur: 0.3, vx: -mx * 40, vy: -20, color: '#e8f4ff', size: 2 });
@@ -1803,6 +1809,23 @@ export class Game {
     }
     this.updateOrbit(dt);
     this.updateShieldArts(dt);
+  }
+
+  /** [X] で座る・立つ。座りきると体力が少しずつ回復する。動く・攻撃する・技を使う・攻撃を受けると立ち上がる */
+  private updateSit(dt: number) {
+    const p = this.player;
+    const busy = p.moving || p.windup > 0 || p.attackAnim > 0 || p.castId !== null;
+    if (busy) p.sitting = false;
+    else if (this.input.pressed('KeyX')) {
+      p.sitting = !p.sitting;
+      this.footstep();
+    }
+    p.sitT = p.sitting ? Math.min(1, p.sitT + dt / SIT_DOWN) : Math.max(0, p.sitT - dt / SIT_UP);
+    if (!p.sitting || p.sitT < 1 || p.hp >= MAX_HP) return;
+    p.hp = Math.min(MAX_HP, p.hp + SIT_HEAL * dt);
+    if (Math.random() < dt * 6) {
+      this.effects.push({ type: 'particle', x: p.x + rand(-12, 12), y: p.y + rand(-6, 6), t: 0, dur: rand(0.6, 1), vx: 0, vy: -28, color: '#7af07a', size: 2 });
+    }
   }
 
   /** 足音。足もとの地面で音が変わる。速く走っているときは鳴りすぎないよう間引く */
@@ -2368,6 +2391,7 @@ export class Game {
     // 運が高いほど会心の一撃（1.5倍）が出やすい
     const crit = Math.random() < critRate(this.stat('luck'));
     const dmg = Math.max(1, Math.round(base * rand(0.9, 1.1) * (crit ? 1.5 : 1) * this.resMult));
+    const hpBefore = e.hp;
     e.hp -= dmg;
     // 教主オルドは、次の段階に入るまで体力がそこより減らない
     if (e.def.look === 'pope' && this.popePhase < 2) e.hp = Math.max(e.hp, Math.ceil(e.maxHp * (this.popePhase === 0 ? 0.6 : 0.25)));
@@ -2379,10 +2403,24 @@ export class Game {
     e.kbx += ((e.x - fx) / d) * k;
     e.kby += ((e.y - fy) / d) * k;
     this.float(e.x + rand(-6, 6), e.y + e.h / 2 - e.def.height - hoverOf(e, this.time) - 4, crit ? `会心 ${dmg}` : String(dmg), crit ? '#ffe040' : '#ffffff');
-    // 吸血の剣：当てるたびに体力が少し戻る
-    const p = this.player;
-    if (this.weaponEffect === 'drain' && p.hp > 0 && p.hp < MAX_HP) p.hp = Math.min(MAX_HP, p.hp + 2);
+    // 実際に減らした体力のぶんだけ吸収する（倒したときの余りは数えない）
+    this.absorb(e, hpBefore - Math.max(0, e.hp));
     if (e.hp <= 0) this.killEnemy(e);
+  }
+
+  /** HP/MP吸収：吸血の剣・骸骨の鎧は体力、霊魂の杖はMPが、与えたダメージに比例して戻る */
+  private absorb(e: Enemy, dealt: number) {
+    const p = this.player;
+    if (dealt <= 0 || p.hp <= 0) return;
+    const hpRate = (this.weaponEffect === 'drain' ? DRAIN_RATE : 0) + (this.armorEffect === 'vigor' ? VIGOR_RATE : 0);
+    if (hpRate > 0 && p.hp < MAX_HP) {
+      p.hp = Math.min(MAX_HP, p.hp + dealt * hpRate);
+      this.burst(e.x, e.y - 10, '#ff5070', 3, 50);
+    }
+    if (this.weaponEffect === 'soul' && p.mp < MAX_MP) {
+      p.mp = Math.min(MAX_MP, p.mp + dealt * SOUL_RATE);
+      this.burst(e.x, e.y - 10, '#a8f4ff', 3, 50);
+    }
   }
 
   private killEnemy(e: Enemy) {
@@ -2406,15 +2444,6 @@ export class Game {
     if (mat && Math.random() < matDropRate(e.def.id) * dropMult(luck)) {
       this.pickups.push({ x: e.x + rand(-10, 10), y: e.y + rand(-6, 6), kind: 'mat', mat: mat.id, amount: 1, t: 0 });
     }
-    // 骸骨の鎧：倒した敵の生気で体力が戻る
-    if (this.armorEffect === 'vigor' && this.player.hp > 0 && this.player.hp < MAX_HP) {
-      this.player.hp = Math.min(MAX_HP, this.player.hp + 3);
-    }
-    // 霊魂の杖：倒した敵の魂がMPになる
-    if (this.weaponEffect === 'soul' && this.player.mp < MAX_MP) {
-      this.player.mp = Math.min(MAX_MP, this.player.mp + 5);
-      this.burst(e.x, e.y - 10, '#a8f4ff', 6, 50);
-    }
     if (e.def.boss) {
       if (e.def.outro) this.storyBossDown(e.def.outro);
       else if (this.dungeon?.trial) this.passTrial();
@@ -2430,6 +2459,7 @@ export class Game {
   private damagePlayer(base: number, sx: number, sy: number, from?: Enemy) {
     const p = this.player;
     if (p.invuln > 0) return;
+    p.sitting = false;
     if (p.barrier > 0) {
       this.float(p.x, p.y - 34, '無効', '#c8a0ff');
       playSe('block');
@@ -3258,6 +3288,7 @@ export class Game {
           weaponPlus: this.plusOf(this.data.weapon),
           armor: this.data.armor,
           wtype: this.weaponType,
+          sit: p.sitT,
         });
         ctx.restore();
         if (castK >= 0) this.drawCastSparks(p.x, feet - 16, castK, castC);
@@ -3719,6 +3750,11 @@ export class Game {
 
 /** 歩きの動きの速さ（anim 1秒あたりの脚の振りの角度） */
 const WALK_RATE = 17;
+/** 座るとき・立つときの動きの長さ（秒） */
+const SIT_DOWN = 0.35;
+const SIT_UP = 0.15;
+/** 座っているあいだに1秒で回復する体力 */
+const SIT_HEAL = 3;
 /** 効果音が聞こえる距離 */
 const SE_RANGE = 420;
 /** 敵の攻撃の種類ごとの音 */

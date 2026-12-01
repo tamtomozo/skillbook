@@ -59,6 +59,7 @@ const CONTROLS = `
   <tr><td>K / B / C / I</td><td>スキルブック / 索引 / 装備 / アイテムを開く</td></tr>
   <tr><td>T / アイコンをクリック</td><td>シオリに次にすることを聞く</td></tr>
   <tr><td>Tab</td><td>ウィンドウを開く・タブを切り替える</td></tr>
+  <tr><td>X</td><td>座る・立つ（座っていると体力が回復）</td></tr>
   <tr><td>Q / R / アイコンをクリック</td><td>回復薬 / エーテルを使う</td></tr>
   <tr><td>Esc</td><td>ヘルプ・画面を閉じる</td></tr>
   <tr><td>ウィンドウの外をクリック</td><td>画面を閉じる</td></tr>
@@ -136,7 +137,7 @@ export class UI {
         <div class="slot shiori sep" data-code="KeyT" title="シオリに次にすることを聞く"><span class="key">T</span><canvas width="96" height="96"></canvas></div>
       </div>
       <div class="log"></div>
-      <div class="help">[K] スキルブック　[B] 索引　[C] 装備　[I] アイテム　[Esc] ヘルプ</div>
+      <div class="help">[K] スキルブック　[B] 索引　[C] 装備　[I] アイテム　[X] 座る　[Esc] ヘルプ</div>
       <div class="modal hidden"></div>`;
     const q = (s: string) => root.querySelector(s) as HTMLElement;
     this.hpFill = q('.bar.hp .fill');
@@ -383,6 +384,7 @@ export class UI {
           <li><b>鍛冶場</b>では、代金と<b>鉱石</b>で装備を+${MAX_PLUS}まで鍛えられる。鉱石は、鉱脈を [E] で3回たたいて掘るか、敵や宝箱から手に入る。</li>
           <li><b>装備作成</b>では、魔物の<b>素材</b>と鉱石から、<b>特別な武器と防具</b>を作れる。</li>
           <li><b>装備を売る</b>と、値段と鍛えた代金の半額になる（装備中の品は売れない）。</li>
+          <li>[X] で<b>座る</b>と、体力が少しずつ回復する。動いたり攻撃を受けたりすると、立ち上がる。</li>
           <li>わが家のベッドで休むと、全回復＆セーブ（3時間たつ）。ダンジョンで倒れると、前回のセーブからやりなおす。</li>
           <li>町の<b>1日</b>は現実の12分。メニューを開くと時間が止まり、夜明け（5時）に日付が変わる。</li>
           <li><b>道具屋</b>や<b>武器防具屋</b>では、その日限りの<b>割引セール</b>がある。今日のセールは、画面左上に出る。</li>
