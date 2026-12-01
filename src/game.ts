@@ -1255,6 +1255,15 @@ export class Game {
     this.ui.showPromotion(d.rank);
   }
 
+  /** 昇格してはじめてギルドへ来たか。来ていれば、祝ってもらったことにして true を返す */
+  takePromotionGreeting(): boolean {
+    const d = this.data;
+    if (d.rank <= d.greeted) return false;
+    d.greeted = d.rank;
+    saveGame(d);
+    return true;
+  }
+
   /** 銀行にお金を預ける。預けた額を返す */
   deposit(amount: number): number {
     const d = this.data;

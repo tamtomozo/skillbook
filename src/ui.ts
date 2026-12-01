@@ -41,11 +41,13 @@ const MENU_KEY: Record<MenuTab, { code: string; label: string }> = {
 export function menuTabKey(inp: Input): MenuTab | null {
   return MENU_TABS.find((t) => inp.pressed(MENU_KEY[t].code)) ?? null;
 }
-type ModalKind = 'title' | 'menu' | 'shop' | 'entrance' | 'help' | 'death' | 'clear' | 'shelf' | 'box' | 'smithy' | 'temple' | 'bank' | 'guild' | 'promo' | 'bounty' | 'talk';
+type ModalKind = 'title' | 'menu' | 'shop' | 'entrance' | 'help' | 'death' | 'clear' | 'shelf' | 'box' | 'smithy' | 'temple' | 'bank' | 'guild' | 'promo' | 'bounty' | 'congrats' | 'talk';
 /** 外側のクリックでは閉じない画面（選ばないと進めない画面と、うっかり閉じたくない知らせ） */
-const KEEP_ON_OUTSIDE: ModalKind[] = ['title', 'death', 'promo', 'clear', 'bounty', 'talk'];
+const KEEP_ON_OUTSIDE: ModalKind[] = ['title', 'death', 'promo', 'clear', 'bounty', 'congrats', 'talk'];
 /** 討伐完了の演出の時間（ミリ秒）：印が押される・報酬のゴールドを数え始める・数え終わる・終わり（style.css の .bounty-done と合わせる） */
 const BOUNTY_FX = { stamp: 750, gold: 1350, goldEnd: 2150, end: 2700 };
+/** 昇格のお祝いの時間（ミリ秒）：紋章が現れる・終わり（style.css の .congrats と合わせる） */
+const CONGRATS_FX = { badge: 750, end: 2000 };
 
 const CONTROLS = `
 <table class="ctrl">
@@ -306,7 +308,7 @@ export class UI {
       if (inp.pressed('Escape')) this.onAct?.('skip', '');
       else if (inp.pressed('Enter', 'KeyE', 'Space', 'KeyJ')) this.talkNext?.();
     } else if (this.closable && inp.pressed('Escape')) this.onAct?.('close', '');
-    else if (this.kind === 'bounty') {
+    else if (this.kind === 'bounty' || this.kind === 'congrats') {
       // 演出の途中なら飛ばし、終わっていればギルドの画面に戻る
       if (inp.pressed('Escape', 'Enter', 'KeyE', 'Space')) this.onAct?.('ok', '');
     } else if (this.kind === 'menu') {
@@ -1577,6 +1579,8 @@ export class UI {
 
   showGuild() {
     if (this.game.meetHeart('clerk', () => this.showGuild())) return;
+    // 昇格してはじめて来たときは、まずお祝い
+    if (this.game.takePromotionGreeting()) return this.showCongrats();
     const g = this.game;
     const d = g.data;
     // 依頼板に新しい討伐依頼が出る（受注するまでボスは遺跡に現れない）
@@ -1767,14 +1771,6 @@ export class UI {
     const rows = rewards
       .map((x, i) => `<li style="--i:${i}"><span class="bi">${x.icon}</span><span class="bn">${x.name}</span><span class="bv">${x.num}</span></li>`)
       .join('');
-    const colors = ['#ffd84a', '#ff9070', '#9fe870', '#7ab8ff', '#e0a0ff', '#fff4c0'];
-    const confetti = Array.from({ length: 48 }, (_, i) => {
-      const a = Math.random() * Math.PI * 2;
-      const len = 160 + Math.random() * 300;
-      const x = Math.round(Math.cos(a) * len);
-      const y = Math.round(Math.sin(a) * len * 0.6 - 120);
-      return `<i style="--x:${x}px;--y:${y}px;--r:${Math.round(Math.random() * 900 - 450)}deg;--d:${(Math.random() * 0.15).toFixed(2)}s;background:${colors[i % colors.length]}"></i>`;
-    }).join('');
     let done = false;
     this.open(
       'bounty',
@@ -1792,7 +1788,7 @@ export class UI {
         <p class="note">これまでの達成 <b>${this.game.data.bounties}</b> 件</p>
         <div class="btns"><button data-act="ok">報酬を受け取る</button></div>
       </div>
-      <div class="bounty-fx"><div class="flash"></div>${confetti}</div>`,
+      <div class="bounty-fx"><div class="flash"></div>${this.confetti()}</div>`,
       (act) => {
         if (!done) finish(true);
         else if (act === 'ok') this.showGuild();
@@ -1826,6 +1822,18 @@ export class UI {
     requestAnimationFrame(tick);
   }
 
+  /** お祝いの紙吹雪 */
+  private confetti(): string {
+    const colors = ['#ffd84a', '#ff9070', '#9fe870', '#7ab8ff', '#e0a0ff', '#fff4c0'];
+    return Array.from({ length: 48 }, (_, i) => {
+      const a = Math.random() * Math.PI * 2;
+      const len = 160 + Math.random() * 300;
+      const x = Math.round(Math.cos(a) * len);
+      const y = Math.round(Math.sin(a) * len * 0.6 - 120);
+      return `<i style="--x:${x}px;--y:${y}px;--r:${Math.round(Math.random() * 900 - 450)}deg;--d:${(Math.random() * 0.15).toFixed(2)}s;background:${colors[i % colors.length]}"></i>`;
+    }).join('');
+  }
+
   /** 依頼書に、倒したボスの姿を描く */
   private drawBountyBoss(cv: HTMLCanvasElement, r: BountyResult) {
     const ctx = cv.getContext('2d')!;
@@ -1857,6 +1865,48 @@ export class UI {
       </div>`,
       () => this.close(),
     );
+  }
+
+  /** 昇格してはじめてギルドへ行ったときの、受付嬢のお祝い。閉じるとギルドの画面になる */
+  private showCongrats() {
+    const rank = this.game.data.rank;
+    const r = rankDef(rank);
+    const now = FIELD_DUNGEONS.filter((x) => x.rank === rank).map((x) => `<li>${x.icon} <b>${x.name}</b>に挑める</li>`);
+    if (rank === RANK_B) now.push('<li>📜 <b>討伐依頼</b>を受けられる</li>');
+    this.open(
+      'congrats',
+      `<div class="bounty-fx"><div class="rays"></div></div>
+      <div class="panel small-panel promo congrats" style="--rc:${r.color}" data-act="skip">
+        <h2>🎉 昇格おめでとう！</h2>
+        <div class="rank-badge big">${r.name}</div>
+        <p class="crank">ランク <b>${r.name}</b>・${r.title}</p>
+        <p class="npc">受付嬢「${(r.praise ?? ['昇格、おめでとうございます！']).join('<br>')}」</p>
+        ${now.length ? `<ul class="cnew">${now.join('')}</ul>` : ''}
+        <div class="btns"><button data-act="ok">ありがとう！</button></div>
+      </div>
+      <div class="bounty-fx"><div class="flash"></div>${this.confetti()}</div>`,
+      () => {
+        // 演出の途中なら、まず最後まで出す（お祝いの言葉を読み飛ばさないように）
+        if (!done) return finish(true);
+        this.showGuild();
+      },
+      false,
+    );
+    const panel = this.modal.querySelector<HTMLElement>('.congrats')!;
+    const stopSound = playBountyFanfare(CONGRATS_FX.badge / 1000);
+    let done = false;
+    const finish = (skip: boolean) => {
+      done = true;
+      panel.removeAttribute('data-act');
+      if (skip) {
+        panel.classList.add('skip');
+        this.modal.querySelectorAll('.bounty-fx').forEach((el) => el.remove());
+        stopSound();
+      }
+    };
+    setTimeout(() => {
+      if (!done && panel.isConnected) finish(false);
+    }, CONGRATS_FX.end);
   }
 
   /** ゲームオーバー。閉じると retry（前回のセーブからやりなおし）を呼ぶ */

@@ -1603,6 +1603,46 @@ button.danger {
   font-weight: normal;
 }
 
+/* 昇格してはじめてギルドへ行ったときのお祝い。紋章は 0.75 秒で現れる（ui.ts の CONGRATS_FX と合わせる） */
+.congrats {
+  position: relative;
+  overflow: hidden auto;
+}
+.congrats h2 {
+  font-size: 26px;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--rc) 60%, transparent);
+}
+.congrats .rank-badge.big {
+  animation: badgeIn 0.25s 0.5s ease-in both;
+}
+.congrats .crank {
+  font-size: 18px;
+  animation: bountyPop 0.3s 0.95s both;
+}
+.congrats .npc {
+  text-align: left;
+  animation: bountyPop 0.3s 1.25s both;
+}
+.congrats .cnew {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  animation: bountyPop 0.3s 1.5s both;
+}
+.congrats .btns {
+  animation: bountyPop 0.3s 1.65s both;
+}
+@keyframes badgeIn {
+  from {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+.congrats.skip,
+.congrats.skip * {
+  animation: none !important;
+}
+
 /* 討伐依頼を報告したときの演出。印は 0.75 秒で押される（ui.ts の BOUNTY_FX と合わせる） */
 .bounty-done {
   position: relative;

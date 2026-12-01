@@ -75,6 +75,8 @@ export interface SaveData {
   cleared: boolean;
   /** ハンターギルドのランク（0 = E … 3 = B, 4 = S） */
   rank: number;
+  /** ギルドの受付嬢に昇格を祝ってもらったランク（rank より低ければ、次にギルドへ行ったときに祝われる） */
+  greeted: number;
   /** 最後の階まで踏破したダンジョン */
   conquered: string[];
   /** ダンジョンごとに到達した最も深い階 */
@@ -123,6 +125,7 @@ export function newSave(): SaveData {
     maxFloor: 0,
     cleared: false,
     rank: 0,
+    greeted: 0,
     conquered: [],
     reached: {},
     minutes: START_MINUTES,
@@ -178,6 +181,8 @@ export function loadGame(): SaveData | null {
     migrateCursed(d, raw);
     if (raw.rank === undefined) migrateGuild(d);
     d.rank = Math.max(0, Math.min(RANK_S, Math.floor(Number(d.rank) || 0)));
+    // お祝いができる前のセーブは、いまのランクまで祝ってもらったことにする
+    d.greeted = Math.min(d.rank, Math.max(0, Math.floor(Number(raw.greeted ?? d.rank) || 0)));
     d.conquered = (d.conquered ?? []).filter((id) => DUNGEONS.some((x) => x.id === id));
     d.reached = { ...(d.reached ?? {}) };
     const b = d.bounty;
