@@ -1,115 +1,563 @@
-// スキルブック・装備・アイテムのウィンドウを開いているあいだの、シンプルなドラムのBGM。
+// 全シーン（町昼・町夜・わが家・ダンジョン・ボス・第4幕の喪失）の哀しみホラーBGM。
 // 音のファイルは使わず、WebAudio でその場で作る。
+// シーン遷移時はクロスフェードし、メニュー・お店を開いているあいだはこもった音（ローパス）に絞る。
 
 import { audio } from './sound';
 
-/** BGMの音量 */
-const BGM_VOLUME = 0.3;
-/** 速さ（1分あたりの拍数） */
-const BPM = 92;
-/** 裏の16分音符を遅らせる割合（0 で均等。少し跳ねさせる） */
-const SWING = 0.16;
-/** 先に予約しておく時間と、予約を足す間隔（秒） */
-const AHEAD = 0.3;
-const TICK = 0.1;
+export type BgmMood = 'none' | 'home' | 'townDay' | 'townNight' | 'despair' | 'dungeon' | 'boss';
 
-// 2小節（16分音符 32個）のくり返し。数字は強さ（1〜9）、. は休み
-const KICK = /* */ '9......5..8.....9..6......8.....';
-const SNARE = /**/ '....8.......8.......8.......8..3';
-const HAT = /*  */ '6.3.5.3.6.3.5.336.3.5.3.6.3.5...';
-const OPEN = /* */ '..............................5.';
+interface WindSpec {
+  freq: number;
+  q: number;
+  freqRate: number;
+  freqDepth: number;
+  vol: number;
+  ampRate: number;
+  ampDepth: number;
+  wet: number;
+}
+
+interface TrackSpec {
+  bpm: number;
+  /** 1ループの16分音符数 */
+  steps: number;
+  /** 1小節の16分音符数（12 = 3拍子, 16 = 4拍子） */
+  barSteps: number;
+  vol: number;
+  /** メロディをドライ側に送る割合（小さくすると遠くの残響に溶ける） */
+  melDry: number;
+  melVol: number;
+  melLen: number;
+  /** 不安定な揺らぎ（セント幅） */
+  drift: number;
+  /** 低音ドローン（0 でなし） */
+  droneHz: number;
+  droneVol: number;
+  winds: WindSpec[];
+  melody: Record<number, number>;
+  bass: Record<number, number>;
+  pad: Record<number, number[]>;
+  /** 拍子内の心音（step % barSteps -> vol） */
+  pulse: Record<number, number>;
+  /** かすかな時計・水滴音（step % barSteps -> [freq, vol]） */
+  tick: Record<number, [number, number]>;
+  /** ボス用の暗い弦（のこぎり波＋ローパス） */
+  darkStrings?: Record<number, number>;
+}
+
+const SCENES: Record<Exclude<BgmMood, 'none'>, TrackSpec> = {
+  // わが家：静かで孤独な室内。かすかなすきま風と、間を置いた儚いオルゴール
+  home: {
+    bpm: 58,
+    steps: 48,
+    barSteps: 12,
+    vol: 0.24,
+    melDry: 0.45,
+    melVol: 0.055,
+    melLen: 1.7,
+    drift: 10,
+    droneHz: 55,
+    droneVol: 0.04,
+    winds: [{ freq: 200, q: 1.5, freqRate: 0.09, freqDepth: 75, vol: 0.12, ampRate: 0.06, ampDepth: 0.05, wet: 0.9 }],
+    melody: { 0: 440, 8: 523.25, 12: 349.23, 20: 329.63, 24: 293.66, 32: 440, 36: 329.63, 44: 415.3 },
+    bass: { 0: 110, 12: 87.31, 24: 73.42, 36: 82.41 },
+    pad: { 4: [220, 261.63], 28: [146.83, 174.61], 40: [164.81, 207.65] },
+    pulse: { 0: 0.13 },
+    tick: { 4: [1550, 0.022], 8: [1550, 0.018] },
+  },
+
+  // 町（昼・朝・夕）：冷たい風音を中心に、遠くの壊れたオルゴールが切なく響く
+  townDay: {
+    bpm: 66,
+    steps: 48,
+    barSteps: 12,
+    vol: 0.27,
+    melDry: 0.42,
+    melVol: 0.06,
+    melLen: 1.5,
+    drift: 14,
+    droneHz: 55,
+    droneVol: 0.05,
+    winds: [
+      { freq: 210, q: 1.35, freqRate: 0.11, freqDepth: 95, vol: 0.18, ampRate: 0.075, ampDepth: 0.07, wet: 1.0 },
+      { freq: 580, q: 3.0, freqRate: 0.18, freqDepth: 210, vol: 0.055, ampRate: 0.09, ampDepth: 0.032, wet: 1.15 },
+    ],
+    melody: {
+      0: 440, 4: 659.25, 8: 523.25, 10: 493.88,
+      12: 349.23, 16: 523.25, 20: 440, 22: 329.63,
+      24: 293.66, 28: 440, 32: 349.23, 34: 329.63,
+      36: 329.63, 40: 493.88, 44: 415.3, 46: 349.23,
+    },
+    bass: { 0: 110, 12: 87.31, 24: 73.42, 36: 82.41 },
+    pad: { 4: [220, 261.63], 16: [174.61, 220], 28: [146.83, 174.61], 40: [164.81, 207.65, 246.94] },
+    pulse: { 0: 0.18, 3: 0.09 },
+    tick: { 4: [1750, 0.028], 8: [1750, 0.028] },
+  },
+
+  // 町（夜）：より冷たく強い夜風と、低い音域に沈んだ不穏な鐘・オルゴール
+  townNight: {
+    bpm: 56,
+    steps: 48,
+    barSteps: 12,
+    vol: 0.27,
+    melDry: 0.35,
+    melVol: 0.05,
+    melLen: 1.9,
+    drift: 18,
+    droneHz: 48.99, // G1
+    droneVol: 0.065,
+    winds: [
+      { freq: 185, q: 1.3, freqRate: 0.1, freqDepth: 85, vol: 0.21, ampRate: 0.07, ampDepth: 0.08, wet: 1.1 },
+      { freq: 640, q: 3.4, freqRate: 0.21, freqDepth: 240, vol: 0.065, ampRate: 0.085, ampDepth: 0.038, wet: 1.25 },
+    ],
+    melody: { 0: 329.63, 8: 293.66, 12: 261.63, 20: 246.94, 24: 220, 32: 261.63, 36: 207.65, 44: 220 },
+    bass: { 0: 98, 12: 87.31, 24: 73.42, 36: 82.41 },
+    pad: { 4: [196, 233.08], 28: [146.83, 174.61] },
+    pulse: { 0: 0.2, 3: 0.11 },
+    tick: { 6: [1350, 0.024] },
+  },
+
+  // 第4幕・喪失（シオリ無言のあいだ）：ほとんど風音と虚無のドローンだけの静まりかえった町
+  despair: {
+    bpm: 50,
+    steps: 48,
+    barSteps: 12,
+    vol: 0.26,
+    melDry: 0.25,
+    melVol: 0.04,
+    melLen: 2.2,
+    drift: 22,
+    droneHz: 55,
+    droneVol: 0.075,
+    winds: [
+      { freq: 170, q: 1.2, freqRate: 0.08, freqDepth: 70, vol: 0.23, ampRate: 0.06, ampDepth: 0.09, wet: 1.2 },
+      { freq: 520, q: 3.6, freqRate: 0.15, freqDepth: 190, vol: 0.07, ampRate: 0.07, ampDepth: 0.04, wet: 1.3 },
+    ],
+    melody: { 0: 440, 24: 349.23, 36: 329.63 },
+    bass: { 0: 110, 24: 82.41 },
+    pad: {},
+    pulse: { 0: 0.15 },
+    tick: {},
+  },
+
+  // ダンジョン探索：湿った石室の風、Dフリジアンの不穏な低音と水滴・かすかな鐘
+  dungeon: {
+    bpm: 64,
+    steps: 64,
+    barSteps: 16,
+    vol: 0.29,
+    melDry: 0.34,
+    melVol: 0.058,
+    melLen: 1.75,
+    drift: 16,
+    droneHz: 73.42, // D2
+    droneVol: 0.065,
+    winds: [
+      { freq: 165, q: 1.5, freqRate: 0.09, freqDepth: 65, vol: 0.19, ampRate: 0.065, ampDepth: 0.07, wet: 1.2 },
+      { freq: 470, q: 3.2, freqRate: 0.17, freqDepth: 160, vol: 0.05, ampRate: 0.08, ampDepth: 0.03, wet: 1.3 },
+    ],
+    // Dm → Eb(短二度) → Gm → A7b9
+    melody: {
+      0: 587.33, 6: 466.16, 12: 440,
+      16: 466.16, 22: 392, 28: 311.13,
+      32: 392, 38: 349.23, 44: 311.13,
+      48: 440, 54: 349.23, 60: 277.18,
+    },
+    bass: { 0: 73.42, 8: 110, 16: 77.78, 24: 116.54, 32: 98, 40: 116.54, 48: 110, 56: 82.41 },
+    pad: { 4: [220, 261.63], 20: [233.08, 311.13], 36: [196, 233.08], 52: [220, 277.18] },
+    pulse: { 0: 0.22, 4: 0.12, 8: 0.18 },
+    tick: { 6: [2200, 0.028], 14: [1650, 0.022] },
+  },
+
+  // ボス戦・昇格試験・教主戦：悲劇的で切迫した短調ホラー（荘厳なオルガン＋重い弦＋速い鼓動）
+  boss: {
+    bpm: 108,
+    steps: 64,
+    barSteps: 16,
+    vol: 0.36,
+    melDry: 0.85,
+    melVol: 0.115,
+    melLen: 0.85,
+    drift: 10,
+    droneHz: 73.42,
+    droneVol: 0.08,
+    winds: [{ freq: 260, q: 1.2, freqRate: 0.18, freqDepth: 115, vol: 0.11, ampRate: 0.12, ampDepth: 0.04, wet: 0.85 }],
+    melody: {
+      0: 587.33, 4: 698.46, 8: 659.25, 12: 523.25,
+      16: 466.16, 20: 587.33, 24: 523.25, 28: 440,
+      32: 392, 36: 466.16, 40: 440, 44: 349.23,
+      48: 440, 52: 554.37, 56: 587.33, 60: 659.25,
+    },
+    bass: {
+      0: 73.42, 4: 73.42, 8: 110, 12: 73.42,
+      16: 58.27, 20: 58.27, 24: 87.31, 28: 58.27,
+      32: 49, 36: 49, 40: 73.42, 44: 49,
+      48: 55, 52: 55, 56: 82.41, 60: 69.3,
+    },
+    darkStrings: {
+      0: 146.83, 6: 146.83, 10: 174.61,
+      16: 116.54, 22: 116.54, 26: 146.83,
+      32: 98, 38: 98, 42: 116.54,
+      48: 110, 54: 138.59, 58: 164.81,
+    },
+    pad: { 0: [293.66, 349.23], 16: [233.08, 293.66], 32: [196, 233.08], 48: [220, 277.18] },
+    pulse: { 0: 0.4, 3: 0.18, 8: 0.34, 11: 0.16 },
+    tick: { 4: [1450, 0.055], 12: [1450, 0.055], 2: [2600, 0.028], 10: [2600, 0.028] },
+  },
+};
+
+const AHEAD = 0.35;
+const TICK_MS = 100;
 
 interface Track {
+  mood: Exclude<BgmMood, 'none'>;
+  spec: TrackSpec;
   gain: GainNode;
+  melDry: GainNode;
+  wet: GainNode;
+  muffleLp: BiquadFilterNode;
+  muffleGain: GainNode;
+  muffled: boolean;
   timer: number;
-  /** 次に予約する16分音符の番号と、その時刻 */
   step: number;
   next: number;
+  stopAmbient: () => void;
 }
 
 let track: Track | null = null;
+let wantMood: BgmMood = 'none';
+let wantMuffled = false;
 
 type Audio = NonNullable<ReturnType<typeof audio>>;
 
-function noiseHit(a: Audio, out: AudioNode, t: number, type: BiquadFilterType, freq: number, len: number, vol: number) {
+/** 古びたオルゴール風の単音 */
+function playMusicBox(a: Audio, melDry: AudioNode, wet: AudioNode, spec: TrackSpec, t: number, hz: number) {
+  const { c } = a;
+  const drift = (Math.random() - 0.5) * spec.drift;
+  const layers: [OscillatorType, number, number, number][] = [
+    ['sine', 1, drift, spec.melVol],
+    ['triangle', 2, drift - 6, spec.melVol * 0.1],
+  ];
+  for (const [type, mult, detune, v] of layers) {
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(hz * mult, t);
+    o.detune.setValueAtTime(detune, t);
+    o.detune.linearRampToValueAtTime(detune - 9, t + spec.melLen);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(v, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + spec.melLen);
+    o.connect(g);
+    g.connect(melDry);
+    g.connect(wet);
+    o.start(t);
+    o.stop(t + spec.melLen + 0.03);
+  }
+}
+
+/** 柔らかく沈む低音・和音パッド */
+function playSoftTone(a: Audio, out: AudioNode, wet: AudioNode, t: number, hz: number, len: number, vol: number) {
+  const { c } = a;
+  const o = c.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(hz, t);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.09);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+  o.connect(g);
+  g.connect(out);
+  g.connect(wet);
+  o.start(t);
+  o.stop(t + len + 0.03);
+}
+
+/** ボス戦用：悲劇的なオルガン・泣きのリード旋律 */
+function playBossLead(a: Audio, melDry: AudioNode, wet: AudioNode, spec: TrackSpec, t: number, hz: number) {
+  const { c } = a;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(1600, t);
+  lp.frequency.exponentialRampToValueAtTime(680, t + spec.melLen);
+  lp.connect(melDry);
+  lp.connect(wet);
+
+  for (const [type, mult, detune, v] of [
+    ['sawtooth', 1, -6, spec.melVol * 0.55],
+    ['triangle', 1, 6, spec.melVol * 0.75],
+    ['sine', 0.5, 0, spec.melVol * 0.45],
+  ] as const) {
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(hz * mult, t);
+    o.detune.setValueAtTime(detune, t);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(v, t + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + spec.melLen);
+    o.connect(g).connect(lp);
+    o.start(t);
+    o.stop(t + spec.melLen + 0.03);
+  }
+}
+
+/** ボス戦用：ローパスを通した重い弦のような音 */
+function playDarkString(a: Audio, out: AudioNode, wet: AudioNode, t: number, hz: number) {
+  const { c } = a;
+  const o = c.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(hz, t);
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(920, t);
+  lp.frequency.exponentialRampToValueAtTime(320, t + 0.48);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.115, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + 0.58);
+  o.connect(lp).connect(g);
+  g.connect(out);
+  g.connect(wet);
+  o.start(t);
+  o.stop(t + 0.6);
+}
+
+/** くぐもった心音・重い鼓動 */
+function playPulse(a: Audio, out: AudioNode, t: number, vol: number) {
+  const { c } = a;
+  const o = c.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(64, t);
+  o.frequency.exponentialRampToValueAtTime(30, t + 0.22);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + 0.26);
+  o.connect(g).connect(out);
+  o.start(t);
+  o.stop(t + 0.28);
+}
+
+/** 遠くの時計・水滴・金属のきしみ音 */
+function playGhostTick(a: Audio, out: AudioNode, wet: AudioNode, t: number, freq: number, vol: number) {
   const { c } = a;
   const n = c.createBufferSource();
   n.buffer = a.noise;
   const f = c.createBiquadFilter();
-  f.type = type;
+  f.type = 'bandpass';
   f.frequency.value = freq;
+  f.Q.value = 3.2;
   const g = c.createGain();
   g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(0.0005, t + len);
-  n.connect(f).connect(g).connect(out);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + 0.045);
+  n.connect(f).connect(g);
+  g.connect(out);
+  g.connect(wet);
   n.start(t, Math.random());
-  n.stop(t + len + 0.01);
-}
-
-function toneHit(a: Audio, out: AudioNode, t: number, f0: number, f1: number, len: number, vol: number, type: OscillatorType = 'sine') {
-  const { c } = a;
-  const o = c.createOscillator();
-  o.type = type;
-  o.frequency.setValueAtTime(f0, t);
-  o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.5);
-  const g = c.createGain();
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(vol, t + 0.002);
-  g.gain.exponentialRampToValueAtTime(0.0005, t + len);
-  o.connect(g).connect(out);
-  o.start(t);
-  o.stop(t + len + 0.01);
+  n.stop(t + 0.06);
 }
 
 /** 16分音符1つぶんを鳴らす */
-function playStep(a: Audio, out: AudioNode, step: number, t: number) {
-  const vel = (pat: string) => (Number(pat[step]) || 0) / 9;
-  const k = vel(KICK);
-  if (k) toneHit(a, out, t, 130, 45, 0.26, 0.5 * k);
-  const s = vel(SNARE);
-  if (s) {
-    noiseHit(a, out, t, 'bandpass', 1900, 0.15, 0.42 * s);
-    toneHit(a, out, t, 210, 150, 0.1, 0.16 * s, 'triangle');
+function playStep(a: Audio, tr: Track, step: number, t: number) {
+  const { mood, spec, gain: out, melDry, wet } = tr;
+  const mel = spec.melody[step];
+  if (mel) {
+    if (mood === 'boss') playBossLead(a, melDry, wet, spec, t, mel);
+    else playMusicBox(a, melDry, wet, spec, t, mel);
   }
-  const h = vel(HAT);
-  if (h) noiseHit(a, out, t, 'highpass', 7500, 0.04, 0.16 * h);
-  const o = vel(OPEN);
-  if (o) noiseHit(a, out, t, 'highpass', 7000, 0.22, 0.14 * o);
+
+  const bass = spec.bass[step];
+  if (bass) playSoftTone(a, out, wet, t, bass, spec.bpm > 85 ? 0.65 : 2.3, spec.bpm > 85 ? 0.16 : 0.13);
+
+  const str = spec.darkStrings?.[step];
+  if (str) playDarkString(a, out, wet, t, str);
+
+  const pad = spec.pad[step];
+  if (pad) {
+    for (const hz of pad) playSoftTone(a, out, wet, t, hz, 1.5, 0.032);
+  }
+
+  const barStep = step % spec.barSteps;
+  const pulseVol = spec.pulse[barStep];
+  if (pulseVol) playPulse(a, out, t, pulseVol);
+
+  const tick = spec.tick[barStep];
+  if (tick) playGhostTick(a, out, wet, t, tick[0], tick[1]);
 }
 
-function schedule() {
+/** 風鳴りと低い持続ドローンを始める */
+function startAmbient(a: Audio, out: AudioNode, wet: AudioNode, spec: TrackSpec): () => void {
+  const { c } = a;
+  const now = c.currentTime;
+  const nodes: { stop?: () => void; disconnect: () => void }[] = [];
+
+  for (const w of spec.winds) {
+    const src = c.createBufferSource();
+    src.buffer = a.noise;
+    src.loop = true;
+
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = w.freq;
+    bp.Q.value = w.q;
+
+    const fLfo = c.createOscillator();
+    fLfo.frequency.value = w.freqRate;
+    const fDepth = c.createGain();
+    fDepth.gain.value = w.freqDepth;
+    fLfo.connect(fDepth).connect(bp.frequency);
+
+    const g = c.createGain();
+    g.gain.value = w.vol;
+    const aLfo = c.createOscillator();
+    aLfo.frequency.value = w.ampRate;
+    const aDepth = c.createGain();
+    aDepth.gain.value = w.ampDepth;
+    aLfo.connect(aDepth).connect(g.gain);
+
+    const gWet = c.createGain();
+    gWet.gain.value = w.wet;
+
+    src.connect(bp).connect(g);
+    g.connect(out);
+    g.connect(gWet).connect(wet);
+
+    src.start(now, Math.random());
+    fLfo.start(now);
+    aLfo.start(now);
+    nodes.push(src, fLfo, aLfo, bp, fDepth, g, aDepth, gWet);
+  }
+
+  if (spec.droneHz > 0) {
+    const drone = c.createOscillator();
+    drone.type = 'sine';
+    drone.frequency.value = spec.droneHz;
+    const droneGain = c.createGain();
+    droneGain.gain.value = spec.droneVol;
+    drone.connect(droneGain).connect(out);
+    drone.start(now);
+    nodes.push(drone, droneGain);
+  }
+
+  return () => {
+    for (const n of nodes) {
+      try {
+        n.stop?.();
+      } catch {
+        /* すでに停止済み */
+      }
+      n.disconnect();
+    }
+  };
+}
+
+function schedule(tr: Track) {
   const a = audio();
-  if (!a || !track || document.hidden) return;
+  if (!a || track !== tr || document.hidden) return;
   const now = a.c.currentTime;
-  const len = 60 / BPM / 4;
-  // ほかのタブを見ていたなどで遅れたぶんは、鳴らさずに飛ばす
-  while (track.next < now) {
-    track.next += len;
-    track.step = (track.step + 1) % KICK.length;
+  const len = 60 / tr.spec.bpm / 4;
+  while (tr.next < now) {
+    tr.next += len;
+    tr.step = (tr.step + 1) % tr.spec.steps;
   }
-  while (track.next < now + AHEAD) {
-    playStep(a, track.gain, track.step, track.next + (track.step % 2 ? len * SWING : 0));
-    track.next += len;
-    track.step = (track.step + 1) % KICK.length;
+  while (tr.next < now + AHEAD) {
+    playStep(a, tr, tr.step, tr.next);
+    tr.next += len;
+    tr.step = (tr.step + 1) % tr.spec.steps;
   }
 }
 
-/** ドラムのBGMを始める・止める（始まっているときに on にしても、そのまま続く） */
-export function setMenuDrums(on: boolean) {
-  if (on === !!track) return;
-  if (track) {
-    const { gain, timer } = track;
-    track = null;
-    clearInterval(timer);
-    gain.gain.setTargetAtTime(0, gain.context.currentTime, 0.05);
-    setTimeout(() => gain.disconnect(), 600);
+function stopCurrent() {
+  if (!track) return;
+  const prev = track;
+  track = null;
+  clearInterval(prev.timer);
+  const now = prev.gain.context.currentTime;
+  prev.gain.gain.setTargetAtTime(0, now, 0.22);
+  prev.wet.gain.setTargetAtTime(0, now, 0.22);
+  setTimeout(() => {
+    prev.stopAmbient();
+    prev.melDry.disconnect();
+    prev.gain.disconnect();
+    prev.wet.disconnect();
+    prev.muffleLp.disconnect();
+    prev.muffleGain.disconnect();
+  }, 1400);
+}
+
+function applyMuffle(tr: Track, muffled: boolean) {
+  if (tr.muffled === muffled) return;
+  tr.muffled = muffled;
+  const now = tr.muffleLp.context.currentTime;
+  tr.muffleLp.frequency.setTargetAtTime(muffled ? 650 : 18000, now, 0.12);
+  tr.muffleGain.gain.setTargetAtTime(muffled ? 0.62 : 1, now, 0.12);
+}
+
+/**
+ * 現在のシーンに応じたBGMを鳴らす・切り替える（同じ状態なら何もしない）。
+ * muffled = true のときはメニュー・お店を開いているあいだのこもった音にする。
+ */
+export function setBgm(mood: BgmMood, muffled = false) {
+  wantMood = mood;
+  wantMuffled = muffled;
+  if (wantMood === 'none' && !track) return;
+
+  const a = audio();
+  // AudioContext が有効になるまでは保留し、動き出したら自動で開始する
+  if (!a || a.c.state !== 'running') return;
+
+  if (wantMood === 'none') {
+    stopCurrent();
     return;
   }
-  const a = audio();
-  if (!a) return;
+  if (track && track.mood === wantMood) {
+    applyMuffle(track, wantMuffled);
+    return;
+  }
+  stopCurrent();
+
+  const spec = SCENES[wantMood];
+  const now = a.c.currentTime;
+  const fade = wantMood === 'boss' ? 0.3 : 0.65;
+
   const gain = a.c.createGain();
-  gain.gain.value = BGM_VOLUME;
-  gain.connect(a.master);
-  track = { gain, timer: window.setInterval(schedule, TICK * 1000), step: 0, next: a.c.currentTime + 0.08 };
-  schedule();
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(spec.vol, now + fade);
+
+  const melDry = a.c.createGain();
+  melDry.gain.value = spec.melDry;
+  melDry.connect(gain);
+
+  const muffleLp = a.c.createBiquadFilter();
+  muffleLp.type = 'lowpass';
+  muffleLp.frequency.value = wantMuffled ? 650 : 18000;
+
+  const muffleGain = a.c.createGain();
+  muffleGain.gain.value = wantMuffled ? 0.62 : 1;
+  gain.connect(muffleLp).connect(muffleGain).connect(a.master);
+
+  const wet = a.c.createGain();
+  wet.gain.setValueAtTime(0, now);
+  wet.gain.linearRampToValueAtTime(spec.vol * 0.9, now + fade);
+  wet.connect(a.reverb);
+
+  const stopAmbient = startAmbient(a, gain, wet, spec);
+  const tr: Track = {
+    mood: wantMood,
+    spec,
+    gain,
+    melDry,
+    wet,
+    muffleLp,
+    muffleGain,
+    muffled: wantMuffled,
+    timer: 0,
+    step: 0,
+    next: now + 0.08,
+    stopAmbient,
+  };
+  tr.timer = window.setInterval(() => schedule(tr), TICK_MS);
+  track = tr;
+  schedule(tr);
 }

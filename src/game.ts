@@ -26,8 +26,9 @@ import { menuTabKey } from './ui';
 import { UI } from './ui';
 import { HEARTS, LEGACY2_SKIP, LEGACY3_SKIP, SCENES, SEAL_FLOOR, canRead, codexCount, cultRoams, inPrologue, sealTalk, sealedBook, shioriSilent, shioriTalk, storyNow, townScene, type SceneId } from './story';
 import { REQUESTS, REQUEST_NPC_NAME, openRequest, requestById, requestReady, type RequestNpc } from './requests';
-import { playFootstep } from './sound';
+import { playFootstep, setAcoustic } from './sound';
 import { playSe, type SeName } from './se';
+import { setBgm, type BgmMood } from './bgm';
 import { GAME_MIN_PER_SEC, clockOf, clockText, dayOf, discount, offText, phaseOf, saleOfDay, skyOf, sleepUntil, type Phase, type SaleDef, type SaleTarget } from './daytime';
 
 /** 旋舞剣の剣が回る楕円の半径（横・縦） */
@@ -48,6 +49,9 @@ const VEIN_SHAKE = 0.25;
 /** 敵がプレイヤーに気づく距離・見失う距離 */
 const NOTICE_R = 210;
 const LOSE_R = 400;
+/** ボスBGMに入る距離・離れて通常BGMに戻る距離 */
+const BOSS_BGM_IN_R = 360;
+const BOSS_BGM_OUT_R = 460;
 /** 気づいた敵が仲間に知らせる距離 */
 const ALERT_R = 170;
 /** 気づいた瞬間に驚いて立ち止まる時間（秒） */
@@ -146,6 +150,8 @@ export class Game {
   private lastTime = 0;
   /** いまの時間帯（変わったときに知らせる） */
   private phase: Phase = 'day';
+  /** ボス遭遇BGMが鳴っているか（距離ヒステリシス用） */
+  private bossEngaged = false;
   /** その日のセールを知らせた日 */
   private saleToldDay = 0;
 
@@ -245,11 +251,42 @@ export class Game {
     const dt = Math.min(0.05, Math.max(0, (now - this.lastTime) / 1000));
     this.lastTime = now;
     this.update(dt);
+    this.syncAudio();
     this.render();
     this.ui.update();
     this.input.endFrame();
     requestAnimationFrame(this.loop);
   };
+
+  /** 現在の場面・時間帯・ボス戦・モーダル状態に合わせてBGMとリバーブ空間を同期する */
+  private syncAudio() {
+    setAcoustic(this.scene);
+    const mk = this.ui.modalKind;
+    if (!this.started || mk === 'death') {
+      setBgm('none');
+      return;
+    }
+    let mood: BgmMood;
+    if (this.scene === 'dungeon') {
+      const boss = this.enemies.find((e) => e.alive && e.def.boss);
+      if (!boss) {
+        this.bossEngaged = false;
+      } else {
+        const d = dist(boss.x, boss.y, this.player.x, this.player.y);
+        const aware = boss.aggro || !!this.dungeon?.trial || !!this.dungeon?.arena;
+        this.bossEngaged = this.bossEngaged ? aware && d <= BOSS_BGM_OUT_R : aware && d <= BOSS_BGM_IN_R;
+      }
+      mood = this.bossEngaged ? 'boss' : 'dungeon';
+    } else if (shioriSilent(this.data)) {
+      mood = 'despair';
+    } else if (this.scene === 'home') {
+      mood = 'home';
+    } else {
+      mood = phaseOf(this.data.minutes) === 'night' ? 'townNight' : 'townDay';
+    }
+    const muffled = mk !== null && mk !== 'talk' && mk !== 'title';
+    setBgm(mood, muffled);
+  }
 
   // ================================================================ ゲーム進行
 
@@ -1000,6 +1037,7 @@ export class Game {
     this.shelves = [];
     this.hazards = [];
     this.popePhase = 0;
+    this.bossEngaged = false;
     this.popeT = 3;
     this.popeHazT = 2;
     this.resonance = false;
@@ -1148,6 +1186,7 @@ export class Game {
   /** 力尽きた：ゲームオーバー。前回のセーブからやりなおす（セーブ後に手に入れたものや進めた時間は失われる） */
   private die() {
     this.player.hp = 0;
+    playSe('death');
     this.ui.showDeath(() => this.continueGame(true));
   }
 

@@ -12,7 +12,6 @@ import { FRAGMENTS, GAME_TITLE, HEARTS, SPEAKERS, canRead, codexCount, inPrologu
 import { REQUESTS, REQUEST_NPC_NAME, openRequest, requestNeeds, requestReady, type RequestNpc } from './requests';
 import { playBountyFanfare } from './sound';
 import { playSe } from './se';
-import { setMenuDrums } from './bgm';
 import { ARMORS, ARMOR_EFFECT_TEXT, MATS, MAX_PLUS, ORES, WEAPONS, WEAPON_EFFECT_TEXT, WEAPON_TYPE_ICON, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matOfEnemy, oreById, weaponById, weaponStat, weaponStatText, type ArmorDef, type Recipe, type WeaponDef, type WeaponType } from './equipment';
 
 type SmithyTab = 'shop' | 'forge' | 'craft' | 'sell';
@@ -283,9 +282,12 @@ export class UI {
     return this.kind !== null;
   }
 
+  get modalKind(): ModalKind | null {
+    return this.kind;
+  }
+
   private open(kind: ModalKind, html: string, onAct: (act: string, arg: string) => void, closable = true) {
     this.kind = kind;
-    setMenuDrums(kind === 'menu');
     this.closable = closable;
     this.onAct = onAct;
     this.modal.innerHTML = html;
@@ -294,7 +296,6 @@ export class UI {
 
   close() {
     this.kind = null;
-    setMenuDrums(false);
     this.onAct = null;
     this.modal.classList.add('hidden');
     this.modal.innerHTML = '';
