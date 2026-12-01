@@ -1137,7 +1137,7 @@ export class UI {
           ? ''
           : spares > 0
             ? `予備が ${spares} 冊ある。予備を売っても今の本はそのまま。`
-            : `売ると${lv > 0 ? `、上げるのに使った <b>SP ${sp}</b> が戻り` : ''}、${b.kind === 'tech' ? 'この本で覚えた技は忘れる' : 'この本の効果はなくなる'}。`;
+            : `${lv > 0 ? `上げるのに使った <b>SP ${sp}</b> が戻り、` : ''}${b.kind === 'tech' ? 'この本で覚えた技は忘れる' : 'この本の効果はなくなる'}。`;
       return `<div class="srow sell">
           <div class="sicon book" style="--c:${b.color}">📕</div>
           <div class="sinfo"><div class="sname">${b.name}<span class="ktag ${b.kind}">${bookTag(b)}</span>${spares ? `<i class="spare">予備${spares}</i>` : ''}</div><div class="sdesc">Lv${lv}/${bookMaxLv(b)}・${where}<br><small>${note}</small></div></div>
