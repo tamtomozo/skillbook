@@ -3,11 +3,11 @@ import type { Input } from './input';
 import { MAX_HP, MAX_MP } from './constants';
 import { ARCHIVE_ID, DUNGEONS, FIELD_DUNGEONS, RANKS, RANK_B, RUINS, bossEnemyDef, bountyReward, dungeonById, rankDef, ruinBossById, trialFor, type DungeonDef } from './dungeons';
 import { BOOKS, BOOK_KIND_NAME, SCHOOL_NAME, SCHOOL_WEAPON, SKILLS, STANCES, STATS, stanceText, STAT_ICON, STAT_NAME, TIER_NAME, bookById, bookMaxLv, bookSummary, bookTag, luckText, lvUpCost, appraiseHint, appraisePrice, sellPrice, UNIDENTIFIED_COLOR, UNIDENTIFIED_NAME, spSpent, type BookKind, type School, type Stat } from './skills';
-import { BANK_INTEREST_CAP, BANK_RATE, HOTBAR_SIZE, MAX_CARRY, bankInterest, hasSave, spCost } from './state';
-import { PHASE_ICON, PHASE_NAME, clockText, offText, phaseOf, type SaleTarget } from './daytime';
+import { BANK_INTEREST_CAP, BANK_RATE, HOTBAR_SIZE, MAX_CARRY, bankInterest, hasSave, loadGame, spCost } from './state';
+import { PHASE_ICON, PHASE_NAME, clockText, dayOf, offText, phaseOf, type SaleTarget } from './daytime';
 import type { BookDef } from './skills';
 import { Enemy, enemyDef } from './entities';
-import { drawEnemy, drawHunter, drawShiori } from './art';
+import { drawBook, drawEnemy, drawHunter, drawShiori } from './art';
 import { FRAGMENTS, GAME_TITLE, HEARTS, SPEAKERS, canRead, codexCount, inPrologue, sealedBook, shioriSilent, townLine, type SceneDef, type SpeakerDef } from './story';
 import { REQUESTS, REQUEST_NPC_NAME, openRequest, requestNeeds, requestReady, type RequestNpc } from './requests';
 import { playBountyFanfare } from './sound';
@@ -111,8 +111,10 @@ export class UI {
   /** 会話の窓：文字を出しきる・次のせりふへ進む */
   private talkNext: (() => void) | null = null;
   private last = new WeakMap<HTMLElement, Record<string, string>>();
+  private uiRoot: HTMLElement;
 
   constructor(private game: Game, root: HTMLElement) {
+    this.uiRoot = root;
     const slotHtml = Array.from(
       { length: HOTBAR_SIZE },
       (_, i) => `<div class="slot skill" data-code="Digit${i + 1}"><span class="key">${i + 1}</span><span class="icon"></span><span class="cost"></span><div class="cd"></div></div>`,
@@ -213,6 +215,7 @@ export class UI {
     const g = this.game;
     const d = g.data;
     const p = g.player;
+    this.cls(this.uiRoot, 'on-title', !g.started);
     this.put(this.hpFill, 'w', `${((Math.max(0, p.hp) / MAX_HP) * 100).toFixed(1)}%`, (v) => (this.hpFill.style.width = v));
     this.put(this.mpFill, 'w', `${((p.mp / MAX_MP) * 100).toFixed(1)}%`, (v) => (this.mpFill.style.width = v));
     this.text(this.hpText, `${Math.ceil(Math.max(0, p.hp))} / ${MAX_HP}`);
@@ -319,6 +322,20 @@ export class UI {
     else if (this.kind === 'bounty' || this.kind === 'congrats') {
       // 演出の途中なら飛ばし、終わっていればギルドの画面に戻る
       if (inp.pressed('Escape', 'Enter', 'KeyE', 'Space')) this.onAct?.('ok', '');
+    } else if (this.kind === 'title') {
+      const btns = [...this.modal.querySelectorAll<HTMLButtonElement>('.title-btn:not(:disabled)')];
+      if (!btns.length) return;
+      const move = (delta: number) => {
+        const cur = btns.findIndex((b) => b.classList.contains('on'));
+        const next = btns[(Math.max(0, cur) + delta + btns.length) % btns.length];
+        btns.forEach((b) => b.classList.toggle('on', b === next));
+      };
+      if (inp.pressed('ArrowUp', 'KeyW')) move(-1);
+      else if (inp.pressed('ArrowDown', 'KeyS')) move(1);
+      else if (inp.pressed('Enter', 'Space', 'KeyE')) {
+        const cur = btns.find((b) => b.classList.contains('on')) ?? btns[0];
+        this.onAct?.(cur.dataset.act ?? '', cur.dataset.arg ?? '');
+      }
     } else if (this.kind === 'menu') {
       // 開いているタブのキーなら閉じ、ほかのタブのキーならそのタブへ。Tab は次のタブへ順に切り替える
       const tab = menuTabKey(inp);
@@ -328,32 +345,264 @@ export class UI {
   }
 
   showTitle() {
+    const save = loadGame();
+    const contInfo = save ? `${dayOf(save.minutes)}日目・ランク${rankDef(save.rank).name}` : 'セーブなし';
+    const has = save !== null;
+    this.logEl.replaceChildren();
+    this.uiRoot.classList.add('on-title');
     this.open(
       'title',
-      `<div class="panel title-panel">
-        <div class="logo"><span class="logo-icon">📖</span>${GAME_TITLE.replace('と', 'と<wbr>')}</div>
-        <p class="sub">「スキルゼロ」の ぼうけん者と、まっ白な 本。<br>消えたスキルブックを 集め、まぼろしの本を さがそう！</p>
-        <div class="btns">
-          <button data-act="new">はじめから</button>
-          <button data-act="cont" ${hasSave() ? '' : 'disabled'}>つづきから</button>
+      `<div class="title-screen">
+        <canvas class="title-bg"></canvas>
+        <div class="title-inner">
+          <div class="title-hero">
+            <div class="title-kicker">📖 消えた本をめぐる ぼうけん</div>
+            <h1 class="title-logo">${GAME_TITLE.replace('と', 'と<wbr>')}</h1>
+            <p class="title-sub">「スキルゼロ」の ぼうけん者と、まっ白な 本。<br>消えたスキルブックを 集め、まぼろしの本を さがそう！</p>
+          </div>
+          <div class="title-menu">
+            <button class="title-btn ${has ? 'on' : ''}" data-act="cont" ${has ? '' : 'disabled'}>
+              <span class="tcur">▶</span><span class="tlbl">つづきから</span><small>${contInfo}</small>
+            </button>
+            <button class="title-btn ${has ? '' : 'on'}" data-act="new">
+              <span class="tcur">▶</span><span class="tlbl">はじめから</span>
+            </button>
+            <button class="title-btn" data-act="help">
+              <span class="tcur">▶</span><span class="tlbl">あそび方</span>
+            </button>
+          </div>
+          <div class="title-hint">クリック または [↑↓]＋[Enter] で えらぶ</div>
         </div>
-        ${CONTROLS}
       </div>`,
       (act) => {
         if (act === 'new') {
           if (hasSave() && !confirm('まえの セーブを 消して、さいしょから 始めますか？')) return;
           this.close();
           this.game.newGame();
+          this.uiRoot.classList.remove('on-title');
         } else if (act === 'cont') {
           this.close();
           this.game.continueGame();
+          this.uiRoot.classList.remove('on-title');
+        } else if (act === 'help') {
+          this.showHelp(() => this.showTitle());
         }
       },
       false,
     );
+
+    const screen = this.modal.querySelector<HTMLElement>('.title-screen');
+    if (!screen) return;
+    const btns = [...screen.querySelectorAll<HTMLButtonElement>('.title-btn:not(:disabled)')];
+    for (const btn of btns) {
+      btn.addEventListener('pointerenter', () => {
+        btns.forEach((b) => b.classList.toggle('on', b === btn));
+      });
+    }
+
+    const cv = screen.querySelector<HTMLCanvasElement>('.title-bg');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+
+    const wId = save?.weapon ?? 'dagger';
+    const aId = save?.armor ?? 'cloth';
+    const wType = weaponById(wId).type;
+    const floatBooks = ['#e05050', '#50a0ff', '#60c878', '#ffd84a', '#b878ff', '#ff9848'];
+    const stars = Array.from({ length: 56 }, (_, idx) => ({
+      x: ((idx * 173 + 29) % 997) / 997,
+      y: ((idx * 311 + 53) % 613) / 950,
+      r: idx % 5 === 0 ? 2 : 1.3,
+      phase: idx * 0.9,
+    }));
+    const motes = Array.from({ length: 18 }, (_, idx) => ({
+      x: ((idx * 137 + 41) % 887) / 887,
+      speed: 0.04 + (idx % 4) * 0.015,
+      phase: idx * 0.7,
+    }));
+
+    const drawBlankGrimoire = (c: CanvasRenderingContext2D, cx: number, cy: number, t: number) => {
+      const bob = Math.sin(t * 2.1) * 3;
+      c.save();
+      c.translate(cx, cy + bob);
+      const aura = c.createRadialGradient(0, 0, 2, 0, 0, 44);
+      aura.addColorStop(0, 'rgba(255, 244, 196, 0.55)');
+      aura.addColorStop(0.55, 'rgba(143, 216, 255, 0.22)');
+      aura.addColorStop(1, 'rgba(143, 216, 255, 0)');
+      c.fillStyle = aura;
+      c.beginPath();
+      c.arc(0, 0, 44, 0, Math.PI * 2);
+      c.fill();
+      // 金の表紙と開いた白いページ
+      c.fillStyle = '#c89a3a';
+      c.beginPath();
+      c.roundRect(-22, -13, 44, 26, 3);
+      c.fill();
+      c.fillStyle = '#faf6ee';
+      c.fillRect(-19, -11, 18, 22);
+      c.fillRect(1, -11, 18, 22);
+      c.fillStyle = '#d8cbb8';
+      c.fillRect(-1, -11, 2, 22);
+      // かすかな光の粒子
+      for (let i = 0; i < 4; i++) {
+        const py = -14 - ((t * 18 + i * 9) % 26);
+        const px = Math.sin(t * 2 + i * 1.7) * 14;
+        c.fillStyle = `rgba(255, 240, 170, ${1 - (-py - 14) / 26})`;
+        c.fillRect(px - 1, py - 1, 2.5, 2.5);
+      }
+      c.restore();
+    };
+
+    const drawScene = (now: number) => {
+      if (!screen.isConnected) return;
+      const w = screen.clientWidth || 960;
+      const h = screen.clientHeight || 640;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pw = Math.floor(w * dpr);
+      const ph = Math.floor(h * dpr);
+      if (cv.width !== pw || cv.height !== ph) {
+        cv.width = pw;
+        cv.height = ph;
+      }
+      const t = now / 1000;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // 夜明け前の空のグラデーション
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#0a0718');
+      sky.addColorStop(0.5, '#191334');
+      sky.addColorStop(0.82, '#2d1e42');
+      sky.addColorStop(1, '#432846');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // きらめく星
+      for (const s of stars) {
+        const a = 0.28 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.2 + s.phase));
+        ctx.fillStyle = `rgba(255, 248, 220, ${a.toFixed(2)})`;
+        ctx.fillRect(Math.floor(s.x * w), Math.floor(s.y * h), s.r, s.r);
+      }
+
+      // 月と淡い光輪
+      const mx = w * 0.82;
+      const my = h * 0.19;
+      const moonGlow = ctx.createRadialGradient(mx, my, 10, mx, my, 120);
+      moonGlow.addColorStop(0, 'rgba(255, 236, 176, 0.35)');
+      moonGlow.addColorStop(1, 'rgba(255, 236, 176, 0)');
+      ctx.fillStyle = moonGlow;
+      ctx.beginPath();
+      ctx.arc(mx, my, 120, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff0c4';
+      ctx.beginPath();
+      ctx.arc(mx, my, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 遠くの丘と、はじまりの町のシルエット
+      const groundY = h * 0.79;
+      ctx.fillStyle = '#151026';
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, groundY - 12);
+      ctx.quadraticCurveTo(w * 0.25, groundY - 48, w * 0.52, groundY - 14);
+      ctx.quadraticCurveTo(w * 0.78, groundY + 14, w, groundY - 26);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // 町の家並みシルエット（左右のすみに小さく灯り）
+      const huts = [
+        [w * 0.08, groundY - 22, 46, 26],
+        [w * 0.14, groundY - 30, 38, 34],
+        [w * 0.78, groundY - 26, 42, 30],
+        [w * 0.85, groundY - 36, 52, 40],
+      ];
+      for (const [hx, hy, hw, hh] of huts) {
+        ctx.fillStyle = '#1b142d';
+        ctx.fillRect(hx, hy, hw, hh);
+        ctx.beginPath();
+        ctx.moveTo(hx - 4, hy);
+        ctx.lineTo(hx + hw / 2, hy - 14);
+        ctx.lineTo(hx + hw + 4, hy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 210, 110, 0.75)';
+        ctx.fillRect(hx + hw * 0.28, hy + 8, 6, 7);
+        if (hw > 40) ctx.fillRect(hx + hw * 0.62, hy + 8, 6, 7);
+      }
+
+      // 手前の草地
+      const grass = ctx.createLinearGradient(0, groundY, 0, h);
+      grass.addColorStop(0, '#1e2c26');
+      grass.addColorStop(1, '#0e1318');
+      ctx.fillStyle = grass;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, groundY + 14);
+      ctx.quadraticCurveTo(w * 0.5, groundY - 18, w, groundY + 16);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // 左右に漂うスキルブック
+      floatBooks.forEach((col, idx) => {
+        const left = idx % 2 === 0;
+        const bx = left ? w * (0.1 + (idx * 0.055)) : w * (0.9 - ((idx - 1) * 0.055));
+        const by = h * (0.28 + (idx % 3) * 0.16) + Math.sin(t * 1.4 + idx * 1.3) * 9;
+        drawBook(ctx, bx, by, col, 24);
+      });
+
+      // 舞い上がる光の粒
+      for (const m of motes) {
+        const prog = (t * m.speed + m.phase) % 1;
+        const px = m.x * w + Math.sin(t * 1.5 + m.phase) * 14;
+        const py = h * (0.92 - prog * 0.78);
+        const alpha = Math.sin(prog * Math.PI) * 0.65;
+        ctx.fillStyle = `rgba(255, 232, 160, ${alpha.toFixed(2)})`;
+        ctx.fillRect(px, py, 2.5, 2.5);
+      }
+
+      // 下部中央：主人公・白紙のグリモア・シオリ
+      const stageY = Math.min(h - 46, groundY + 42);
+      const scale = Math.max(1.8, Math.min(2.8, h / 230));
+      // 地面のほのかな光だまり
+      const pool = ctx.createRadialGradient(w / 2, stageY + 6, 8, w / 2, stageY + 6, 130);
+      pool.addColorStop(0, 'rgba(255, 232, 160, 0.22)');
+      pool.addColorStop(1, 'rgba(255, 232, 160, 0)');
+      ctx.fillStyle = pool;
+      ctx.fillRect(w / 2 - 140, stageY - 30, 280, 72);
+
+      ctx.save();
+      ctx.translate(w / 2 - 68, stageY);
+      ctx.scale(scale, scale);
+      drawHunter(ctx, 0, 0, {
+        facing: 1,
+        dir: 'down',
+        walk: 0,
+        moving: false,
+        attack: -1,
+        time: t,
+        weapon: wId,
+        armor: aId,
+        wtype: wType,
+      });
+      ctx.restore();
+
+      drawBlankGrimoire(ctx, w / 2, stageY - 30, t);
+
+      ctx.save();
+      ctx.translate(w / 2 + 68, stageY - 38);
+      ctx.scale(scale, scale);
+      drawShiori(ctx, 0, 0, t, -1, false);
+      ctx.restore();
+
+      requestAnimationFrame(drawScene);
+    };
+    requestAnimationFrame(drawScene);
   }
 
-  showHelp() {
+  showHelp(onClose?: () => void) {
+    const inGame = this.game.started;
     this.open(
       'help',
       `<div class="panel help-panel">
@@ -385,9 +634,18 @@ export class UI {
           <li><b>銀行</b>に あずけた お金には、かいだんを おりるたびに りそくが つく。</li>
           <li>さいごの 戦いでは、すべての本が <b>きょうめい</b>する。[G] で わざを きりかえ、いろいろ使うと ダメージが ふえる！</li>
         </ul>
-        <div class="btns"><button data-act="close">とじる</button></div>
+        <div class="btns">${inGame ? '<button class="sub" data-act="title">🏠 タイトルへもどる</button>' : ''}<button data-act="close">とじる</button></div>
       </div>`,
-      () => this.close(),
+      (act) => {
+        if (act === 'title') {
+          if (!confirm('タイトルがめんへ もどりますか？（セーブしていない ぶんは きえます）')) return;
+          this.close();
+          this.game.returnToTitle();
+          return;
+        }
+        this.close();
+        onClose?.();
+      },
     );
   }
 
@@ -1932,11 +2190,12 @@ export class UI {
         <h2>💀 たおれてしまった…</h2>
         <p>まえの セーブから やりなおします。</p>
         <p class="note">セーブのあとに 集めたものや 進めた時間は なくなります。</p>
-        <div class="btns"><button data-act="ok">やりなおす</button></div>
+        <div class="btns"><button data-act="ok">やりなおす</button><button class="sub" data-act="title">タイトルへもどる</button></div>
       </div>`,
-      () => {
+      (act) => {
         this.close();
-        retry();
+        if (act === 'title') this.game.returnToTitle();
+        else retry();
       },
       false,
     );

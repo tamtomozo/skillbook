@@ -267,12 +267,14 @@ export class Game {
   private syncAudio() {
     setAcoustic(this.scene);
     const mk = this.ui.modalKind;
-    if (!this.started || mk === 'death') {
+    if (mk === 'death') {
       setBgm('none');
       return;
     }
     let mood: BgmMood;
-    if (this.scene === 'dungeon') {
+    if (!this.started) {
+      mood = 'title';
+    } else if (this.scene === 'dungeon') {
       const boss = this.enemies.find((e) => e.alive && e.def.boss);
       if (!boss) {
         this.bossEngaged = false;
@@ -792,6 +794,18 @@ export class Game {
     // Bランクへの昇格試験と古代遺跡は、教団の隠れ家を片づけてから
     if (id === 'trial3' || id === RUINS.id) return this.seen('officerWin');
     return true;
+  }
+
+  /** タイトル画面に戻る */
+  returnToTitle() {
+    this.started = false;
+    this.blackout = null;
+    this.interact = null;
+    this.bossEngaged = false;
+    this.finale = null;
+    this.goTown(false, 'start');
+    this.bannerT = 0;
+    this.ui.showTitle();
   }
 
   /** セーブから冒険を再開する。retry = true はゲームオーバーからのやりなおし */

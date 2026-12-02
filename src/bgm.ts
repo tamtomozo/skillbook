@@ -4,7 +4,7 @@
 
 import { audio } from './sound';
 
-export type BgmMood = 'none' | 'home' | 'townDay' | 'townNight' | 'despair' | 'dungeon' | 'boss';
+export type BgmMood = 'none' | 'title' | 'home' | 'townDay' | 'townNight' | 'despair' | 'dungeon' | 'boss';
 
 interface WindSpec {
   freq: number;
@@ -46,6 +46,47 @@ interface TrackSpec {
 }
 
 const SCENES: Record<Exclude<BgmMood, 'none'>, TrackSpec> = {
+  // タイトル画面：白紙のグリモアと星空を思わせる、澄んで静かなFメジャーのテーマ
+  title: {
+    bpm: 64,
+    steps: 96,
+    barSteps: 12,
+    vol: 0.2,
+    melDry: 0.68,
+    melVol: 0.05,
+    melLen: 1.75,
+    drift: 0,
+    droneHz: 0,
+    droneVol: 0,
+    winds: [],
+    melody: {
+      0: 523.25, 6: 659.25,
+      12: 587.33, 18: 523.25,
+      24: 440.0, 30: 523.25,
+      36: 392.0,
+      48: 440.0, 54: 523.25,
+      60: 698.46, 66: 659.25,
+      72: 587.33, 78: 523.25,
+      84: 523.25,
+    },
+    bass: {
+      0: 174.61, 12: 164.81, 24: 146.83, 36: 130.81,
+      48: 116.54, 60: 130.81, 72: 146.83, 84: 174.61,
+    },
+    pad: {
+      2: [349.23, 440.0],
+      14: [329.63, 392.0],
+      26: [293.66, 349.23],
+      38: [261.63, 329.63],
+      50: [293.66, 349.23],
+      62: [261.63, 329.63],
+      74: [293.66, 349.23],
+      86: [261.63, 349.23],
+    },
+    pulse: {},
+    tick: {},
+  },
+
   // わが家：静かで孤独な室内。かすかなすきま風と、間を置いた儚いオルゴール
   home: {
     bpm: 58,
