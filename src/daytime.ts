@@ -104,12 +104,12 @@ export interface SaleDef {
 }
 
 export const SALES: SaleDef[] = [
-  { target: 'item', shop: 'shop', name: '回復薬とエーテル', off: 0.3 },
+  { target: 'item', shop: 'shop', name: 'くすり・エーテル', off: 0.3 },
   { target: 'book', shop: 'shop', name: 'スキルブック', off: 0.2 },
-  { target: 'weapon', shop: 'smithy', name: '武器', off: 0.2 },
-  { target: 'armor', shop: 'smithy', name: '防具', off: 0.2 },
-  { target: 'forge', shop: 'smithy', name: '鍛冶の代金', off: 0.3 },
-  { target: 'craft', shop: 'smithy', name: '装備作成の代金', off: 0.3 },
+  { target: 'weapon', shop: 'smithy', name: 'ぶき', off: 0.2 },
+  { target: 'armor', shop: 'smithy', name: 'ぼうぐ', off: 0.2 },
+  { target: 'forge', shop: 'smithy', name: 'きたえる代金', off: 0.3 },
+  { target: 'craft', shop: 'smithy', name: 'つくる代金', off: 0.3 },
 ];
 
 /** セールのある日の割合 */
@@ -130,7 +130,7 @@ export function saleOfDay(day: number): SaleDef | null {
   return SALES[Math.floor(hashDay(day, 91) * SALES.length)];
 }
 
-export const offText = (off: number) => `${Math.round(off * 10)}割引き`;
+export const offText = (off: number) => `${Math.round(off * 10)}わりびき`;
 
 /** 割り引いた値段（5 G 単位に丸める。最低 1 G） */
 export function discount(price: number, off: number): number {

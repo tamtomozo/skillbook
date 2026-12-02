@@ -1,9 +1,9 @@
 export type SkillKind = 'active' | 'passive';
 
-/** パラメタ：攻撃力（剣・盾の威力）、魔力（杖と魔術の威力）、防御力（受けるダメージを減らす）、運（会心・ドロップ・ゴールド） */
+/** パラメタ：こうげき（けん・たて）、まりょく（つえ・まほう）、ぼうぎょ（ダメージをへらす）、うん（かいしん・おとす率・ゴールド） */
 export type Stat = 'atk' | 'mag' | 'def' | 'luck';
 export const STATS: Stat[] = ['atk', 'mag', 'def', 'luck'];
-export const STAT_NAME: Record<Stat, string> = { atk: '攻撃力', mag: '魔力', def: '防御力', luck: '運' };
+export const STAT_NAME: Record<Stat, string> = { atk: 'こうげき', mag: 'まりょく', def: 'ぼうぎょ', luck: 'うん' };
 export const STAT_ICON: Record<Stat, string> = { atk: '⚔️', mag: '🔮', def: '🛡️', luck: '🍀' };
 
 /** 会心の一撃（ダメージ1.5倍）の確率。基本5%、運1につき +0.5%、最大50% */
@@ -21,14 +21,14 @@ export function goldMult(luck: number): number {
   return 1 + luck / 100;
 }
 
-/** 運の効果の説明 */
+/** うんの効果の説明 */
 export function luckText(luck: number): string {
-  return `会心率 ${Math.round(critRate(luck) * 100)}%・ドロップ率 ×${dropMult(luck).toFixed(2)}・ゴールド +${Math.round((goldMult(luck) - 1) * 100)}%`;
+  return `かいしん ${Math.round(critRate(luck) * 100)}%・おとす率 ×${dropMult(luck).toFixed(2)}・ゴールド +${Math.round((goldMult(luck) - 1) * 100)}%`;
 }
 
-/** 技の系統。どの技も、対応する武器（剣・杖・盾）を装備しているときだけ使える */
+/** わざのしゅるい。あうぶき（けん・つえ・たて）をそうびしているときだけ使える */
 export type School = 'sword' | 'magic' | 'shield';
-export const SCHOOL_NAME: Record<School, string> = { sword: '剣', magic: '魔術', shield: '盾' };
+export const SCHOOL_NAME: Record<School, string> = { sword: 'けん', magic: 'まほう', shield: 'たて' };
 /** 系統ごとに必要な武器の種類（equipment.ts の WeaponType） */
 export const SCHOOL_WEAPON: Record<School, 'sword' | 'staff' | 'shield'> = { sword: 'sword', magic: 'staff', shield: 'shield' };
 
@@ -64,18 +64,18 @@ export interface StanceDef {
 }
 export const STANCE_BOOST = 0.15;
 export const STANCES: Record<string, StanceDef> = {
-  kenki: { id: 'kenki', name: '剣気', icon: '⚜️', color: '#ff7a50', boost: 'atk' },
-  manaflow: { id: 'manaflow', name: '魔力覚醒', icon: '💠', color: '#b890ff', boost: 'mag' },
-  oath: { id: 'oath', name: '守護の誓い', icon: '🔰', color: '#fff0a0', boost: 'def' },
+  kenki: { id: 'kenki', name: 'けんき', icon: '⚜️', color: '#ff7a50', boost: 'atk' },
+  manaflow: { id: 'manaflow', name: 'まりょくぜんかい', icon: '💠', color: '#b890ff', boost: 'mag' },
+  oath: { id: 'oath', name: 'まもりのちかい', icon: '🔰', color: '#fff0a0', boost: 'def' },
 };
 
-/** 状態の効果の説明（例：「攻撃力 +15%」） */
+/** 状態の効果の説明（例：「こうげき +15%」） */
 export function stanceText(st: StanceDef): string {
   return `${STAT_NAME[st.boost]} +${Math.round(STANCE_BOOST * 100)}%`;
 }
 
 export type BookKind = 'stat' | 'tech';
-export const BOOK_KIND_NAME: Record<BookKind, string> = { stat: 'パラメタ', tech: '技' };
+export const BOOK_KIND_NAME: Record<BookKind, string> = { stat: 'のうりょく', tech: 'わざ' };
 
 export interface BookDef {
   id: string;
@@ -98,46 +98,46 @@ export interface BookDef {
   stat?: { key: Stat; perLv: number };
 }
 
-export const TIER_NAME = ['', '初級', '中級', '上級', '二段'];
+export const TIER_NAME = ['', '初級', '中級', '上級', '二だん'];
 
 const SKILL_LIST: SkillDef[] = [
-  // ---- 剣（攻撃力で威力が決まる。剣を装備しているときだけ使える）
-  { id: 'smash', name: '強打', kind: 'active', lv: 1, mp: 6, cd: 1, icon: '💥', desc: '力をこめて前方をなぎ払う。通常攻撃より広く重い一撃。' },
-  { id: 'spin', name: '回転斬り', kind: 'active', lv: 2, mp: 15, cd: 2, icon: '🌀', desc: '周囲の敵をまとめて斬りつけ、吹き飛ばす。' },
-  { id: 'dash', name: '疾風', kind: 'active', lv: 3, mp: 10, cd: 8, icon: '👟', desc: '4秒間、移動速度が大きく上がる。' },
-  { id: 'wave', name: '剣閃', kind: 'active', lv: 1, mp: 12, cd: 1, icon: '🌙', desc: '斬撃を飛ばす。敵を貫いてまっすぐ進む。' },
-  { id: 'combo', name: '連撃', kind: 'passive', lv: 2, mp: 0, cd: 0, icon: '⚡', desc: '剣の通常攻撃がすばやくなる。' },
-  { id: 'rush', name: '突進斬り', kind: 'active', lv: 4, mp: 14, cd: 3, icon: '🏃', desc: '向いている方向へ突進し、通り道の敵を斬る。突進中は無敵。' },
-  { id: 'flame', name: '烈火陣', kind: 'active', lv: 1, mp: 30, cd: 8, icon: '🔥', desc: '4秒間、自分の周囲に炎をまとい、近づく敵を焼き続ける。' },
-  { id: 'evade', name: '見切り', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '👁️', desc: '敵の攻撃を20%の確率でかわす。' },
-  { id: 'blades', name: '奥義・千刃', kind: 'active', lv: 5, mp: 40, cd: 14, icon: '⚔️', desc: '1.5秒間、周囲の敵を無数の刃で斬り刻む。' },
-  // ---- 魔術（魔力で威力が決まる。杖を装備しているときだけ使える）
-  { id: 'firebolt', name: '火球', kind: 'active', lv: 1, mp: 6, cd: 0.5, icon: '☄️', desc: '向いている方向に火の玉を放つ。' },
-  { id: 'heal', name: 'ヒール', kind: 'active', lv: 2, mp: 20, cd: 3, icon: '💚', desc: '体力を回復する。魔力が高いほど多く回復する。' },
-  { id: 'mpregen', name: '魔力循環', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '🔷', desc: 'MPの自然回復速度が3倍になる。' },
-  { id: 'bolt', name: '雷撃', kind: 'active', lv: 1, mp: 18, cd: 1.5, icon: '🌩️', desc: '最も近い敵に雷を落とし、近くの敵へ2回まで連鎖する。' },
-  { id: 'regen', name: '自然治癒', kind: 'passive', lv: 2, mp: 0, cd: 0, icon: '🌿', desc: '体力が少しずつ自動で回復する。' },
-  { id: 'barrier', name: '魔法障壁', kind: 'active', lv: 4, mp: 25, cd: 12, icon: '🔮', desc: '3秒間、あらゆるダメージを無効化する。' },
-  { id: 'frost', name: '氷結陣', kind: 'active', lv: 1, mp: 28, cd: 9, icon: '❄️', desc: '周囲の敵を凍りつかせ、ダメージを与えて2.5秒間動けなくする。' },
-  { id: 'focus', name: '魔力解放', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '✴️', desc: '魔術の消費MPが25%少なくなる。' },
-  { id: 'storm', name: '雷嵐', kind: 'active', lv: 5, mp: 50, cd: 15, icon: '⛈️', desc: '周囲にいるすべての敵に強力な雷を降らせる。' },
-  // ---- 盾（防御力と攻撃力で威力が決まる。盾を装備しているときだけ使える）
-  { id: 'shieldbash', name: '盾撃', kind: 'active', lv: 1, mp: 8, cd: 1.2, icon: '🛡️', desc: '盾を叩きつけ、前方の敵を吹き飛ばして1.5秒ひるませる。防御力が高いほど強い。' },
-  { id: 'ironwall', name: '鉄壁', kind: 'active', lv: 2, mp: 18, cd: 12, icon: '🧱', desc: '5秒間、防御力が2倍になる。' },
-  { id: 'counter', name: '反撃', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '💢', desc: '攻撃を受けると、盾で押し返して周囲の敵にダメージを与える。' },
-  { id: 'charge', name: '盾突進', kind: 'active', lv: 1, mp: 14, cd: 3, icon: '🐗', desc: '盾を構えて突進し、通り道の敵をはね飛ばしてひるませる。突進中は無敵。' },
-  { id: 'sturdy', name: '不動', kind: 'passive', lv: 2, mp: 0, cd: 0, icon: '⛰️', desc: '攻撃を受けても吹き飛ばされず、そのあと無敵でいる時間が長くなる。' },
-  { id: 'reflect', name: '反射の盾', kind: 'active', lv: 4, mp: 20, cd: 10, icon: '🪞', desc: '4秒間、敵の飛び道具を2倍の威力で跳ね返す。' },
-  { id: 'sanctuary', name: '聖域', kind: 'active', lv: 1, mp: 30, cd: 14, icon: '✨', desc: '6秒間、足元に聖域を張る。体力が少しずつ回復し、近づく敵を押し返す。' },
-  { id: 'fortress', name: '要塞', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '🏰', desc: '防御力の30%が攻撃力に加わる。' },
-  { id: 'bulwark', name: '奥義・不落', kind: 'active', lv: 5, mp: 40, cd: 16, icon: '🌟', desc: '2.5秒間すべての攻撃を受け止め、最後に衝撃波を放つ。防御力が高いほど強い。' },
-  // ---- 2段階の書（1段目で「状態」に入り、そのフロアのあいだ2段目が使える）
-  { id: 'kenkiup', name: '剣気解放', kind: 'active', lv: 1, mp: 20, cd: 1, icon: '⚜️', stance: 'kenki', desc: '【1段目】このフロアにいる間、攻撃力が15%上がり、2段目の旋舞剣が使える。' },
-  { id: 'zantetsu', name: '旋舞剣', kind: 'active', lv: 3, mp: 22, cd: 2.5, icon: '🗡️', needs: 'kenki', desc: '【2段目】剣気のときだけ使える。まわりを回る剣を3本呼び出す（最大6本）。剣は敵に当たると、ダメージを与えて消える。' },
-  { id: 'manaup', name: '魔力覚醒', kind: 'active', lv: 1, mp: 20, cd: 1, icon: '💠', stance: 'manaflow', desc: '【1段目】このフロアにいる間、魔力が15%上がり、2段目のメテオが使える。' },
-  { id: 'meteor', name: 'メテオ', kind: 'active', lv: 3, mp: 32, cd: 4, icon: '🌋', needs: 'manaflow', desc: '【2段目】魔力覚醒のときだけ使える。近くの敵3体に隕石を落とし、まわりごと吹き飛ばす。' },
-  { id: 'oathup', name: '守護の誓い', kind: 'active', lv: 1, mp: 20, cd: 1, icon: '🔰', stance: 'oath', desc: '【1段目】このフロアにいる間、防御力が15%上がり、2段目の審判の盾が使える。' },
-  { id: 'judgment', name: '審判の盾', kind: 'active', lv: 3, mp: 26, cd: 4, icon: '🔆', needs: 'oath', desc: '【2段目】守護の誓いのときだけ使える。光の衝撃波で、周囲の敵を2秒間ひるませる。防御力が高いほど強い。' },
+  // ---- けん（こうげきで つよさが決まる。けんを そうびしているときだけ使える）
+  { id: 'smash', name: 'つよい一げき', kind: 'active', lv: 1, mp: 6, cd: 1, icon: '💥', desc: '力をこめて 前をなぎはらう。ふつうより 広く重い一げき。' },
+  { id: 'spin', name: 'かいてんぎり', kind: 'active', lv: 2, mp: 15, cd: 2, icon: '🌀', desc: 'まわりの てきを まとめてきって、ふきとばす。' },
+  { id: 'dash', name: 'はやて', kind: 'active', lv: 3, mp: 10, cd: 8, icon: '👟', desc: '4秒のあいだ、とても速く 走れる。' },
+  { id: 'wave', name: 'つるぎの波', kind: 'active', lv: 1, mp: 12, cd: 1, icon: '🌙', desc: 'きった波を とばす。てきを つきぬけて まっすぐ進む。' },
+  { id: 'combo', name: 'れんぞくぎり', kind: 'passive', lv: 2, mp: 0, cd: 0, icon: '⚡', desc: 'けんの ふつうこうげきが 速くなる。' },
+  { id: 'rush', name: 'とっしんぎり', kind: 'active', lv: 4, mp: 14, cd: 3, icon: '🏃', desc: '前へ とっしんして、通ったてきを きる。とっしん中は むてき。' },
+  { id: 'flame', name: 'ほのおのわ', kind: 'active', lv: 1, mp: 30, cd: 8, icon: '🔥', desc: '4秒のあいだ、まわりに ほのおを出して、ちかづく てきを もやす。' },
+  { id: 'evade', name: 'みきり', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '👁️', desc: '20%の かくりつで、てきの こうげきを よける。' },
+  { id: 'blades', name: 'ひっさつ・千のやいば', kind: 'active', lv: 5, mp: 40, cd: 14, icon: '⚔️', desc: '1.5秒のあいだ、まわりの てきを たくさんの やいばで きりまくる。' },
+  // ---- まほう（まりょくで つよさが決まる。つえを そうびしているときだけ使える）
+  { id: 'firebolt', name: '火の玉', kind: 'active', lv: 1, mp: 6, cd: 0.5, icon: '☄️', desc: '向いている 方向へ 火の玉を とばす。' },
+  { id: 'heal', name: 'ヒール', kind: 'active', lv: 2, mp: 20, cd: 3, icon: '💚', desc: 'HPを かいふくする。まりょくが高いほど たくさん かいふく。' },
+  { id: 'mpregen', name: 'MPのめぐり', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '🔷', desc: 'MPが しぜんに かいふくする速さが 3倍になる。' },
+  { id: 'bolt', name: 'サンダー', kind: 'active', lv: 1, mp: 18, cd: 1.5, icon: '🌩️', desc: 'いちばん近い てきに かみなりを落とし、近くのてきへ 2回まで つなぐ。' },
+  { id: 'regen', name: 'しぜんかいふく', kind: 'passive', lv: 2, mp: 0, cd: 0, icon: '🌿', desc: 'HPが 少しずつ じどうで かいふくする。' },
+  { id: 'barrier', name: 'まほうバリア', kind: 'active', lv: 4, mp: 25, cd: 12, icon: '🔮', desc: '3秒のあいだ、どんな ダメージも ふせぐ。' },
+  { id: 'frost', name: 'こおりのわ', kind: 'active', lv: 1, mp: 28, cd: 9, icon: '❄️', desc: 'まわりの てきに ダメージをあたえ、2.5秒のあいだ こおらせる。' },
+  { id: 'focus', name: 'MPせつやく', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '✴️', desc: 'まほうで つかうMPが 25%へる。' },
+  { id: 'storm', name: 'サンダーストーム', kind: 'active', lv: 5, mp: 50, cd: 15, icon: '⛈️', desc: 'まわりにいる すべての てきに 強い かみなりを 落とす。' },
+  // ---- たて（ぼうぎょと こうげきで つよさが決まる。たてを そうびしているときだけ使える）
+  { id: 'shieldbash', name: 'たてアタック', kind: 'active', lv: 1, mp: 8, cd: 1.2, icon: '🛡️', desc: 'たてで 前のてきを ふきとばし、1.5秒うごけなくする。ぼうぎょが高いほど強い。' },
+  { id: 'ironwall', name: 'てっぺき', kind: 'active', lv: 2, mp: 18, cd: 12, icon: '🧱', desc: '5秒のあいだ、ぼうぎょが 2倍になる。' },
+  { id: 'counter', name: 'はんげき', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '💢', desc: 'ダメージを受けると、たてで おし返して まわりのてきに ダメージ。' },
+  { id: 'charge', name: 'たてとっしん', kind: 'active', lv: 1, mp: 14, cd: 3, icon: '🐗', desc: 'たてをかまえて とっしんし、てきを ふきとばして うごけなくする。とっしん中は むてき。' },
+  { id: 'sturdy', name: 'どっしり', kind: 'passive', lv: 2, mp: 0, cd: 0, icon: '⛰️', desc: 'こうげきを受けても ふきとばされず、そのあと むてき時間が 長くなる。' },
+  { id: 'reflect', name: 'はんしゃのたて', kind: 'active', lv: 4, mp: 20, cd: 10, icon: '🪞', desc: '4秒のあいだ、てきの とびどうぐを 2倍の強さで はね返す。' },
+  { id: 'sanctuary', name: 'いやしのわ', kind: 'active', lv: 1, mp: 30, cd: 14, icon: '✨', desc: '6秒のあいだ、足もとに わを作る。HPが少しずつ かいふくし、てきを おし返す。' },
+  { id: 'fortress', name: 'ようさい', kind: 'passive', lv: 3, mp: 0, cd: 0, icon: '🏰', desc: 'ぼうぎょの 30%ぶんが、こうげきに たされる。' },
+  { id: 'bulwark', name: 'ひっさつ・むてきのたて', kind: 'active', lv: 5, mp: 40, cd: 16, icon: '🌟', desc: '2.5秒のあいだ すべてのこうげきを ふせぎ、さいごに しょうげき波を 出す。' },
+  // ---- 2だんわざの書（1だん目で じょうたいに入り、そのかいのあいだ 2だん目が使える）
+  { id: 'kenkiup', name: 'けんきアップ', kind: 'active', lv: 1, mp: 20, cd: 1, icon: '⚜️', stance: 'kenki', desc: '【1だん目】このかいでは こうげきが15%上がり、2だん目の「まわるけん」が使える。' },
+  { id: 'zantetsu', name: 'まわるけん', kind: 'active', lv: 3, mp: 22, cd: 2.5, icon: '🗡️', needs: 'kenki', desc: '【2だん目】けんきのときだけ使える。まわるけんを3本出す（最大6本）。てきに当たると消える。' },
+  { id: 'manaup', name: 'まりょくぜんかい', kind: 'active', lv: 1, mp: 20, cd: 1, icon: '💠', stance: 'manaflow', desc: '【1だん目】このかいでは まりょくが15%上がり、2だん目の「メテオ」が使える。' },
+  { id: 'meteor', name: 'メテオ', kind: 'active', lv: 3, mp: 32, cd: 4, icon: '🌋', needs: 'manaflow', desc: '【2だん目】まりょくぜんかいのときだけ使える。てき3体に いん石を落とし、ふきとばす。' },
+  { id: 'oathup', name: 'まもりのちかい', kind: 'active', lv: 1, mp: 20, cd: 1, icon: '🔰', stance: 'oath', desc: '【1だん目】このかいでは ぼうぎょが15%上がり、2だん目の「さばきのたて」が使える。' },
+  { id: 'judgment', name: 'さばきのたて', kind: 'active', lv: 3, mp: 26, cd: 4, icon: '🔆', needs: 'oath', desc: '【2だん目】まもりのちかいのときだけ使える。光の波で まわりのてきを 2秒うごけなくする。' },
 ];
 
 export const SKILLS: Record<string, SkillDef> = Object.fromEntries(SKILL_LIST.map((s) => [s.id, s]));
@@ -216,33 +216,33 @@ function techBook(school: School, tier: 1 | 2 | 3 | 4, name: string, color: stri
 }
 
 export const BOOKS: BookDef[] = [
-  // ---- 技の書
-  techBook('sword', 1, '剣技の書', '#a83a32', '駆け出しの剣士が最初に読む教本。', ['smash', 'spin', 'dash']),
-  techBook('sword', 2, '剣技の書', '#c0402a', '王国騎士団に伝わる剣の指南書。', ['wave', 'combo', 'rush']),
-  techBook('sword', 3, '剣技の書', '#e04a20', '伝説の剣聖が遺した秘伝書。', ['flame', 'evade', 'blades']),
-  techBook('magic', 1, '魔術の書', '#5a4ab0', '魔法学院の入門書。', ['firebolt', 'heal', 'mpregen']),
-  techBook('magic', 2, '魔術の書', '#3a6ac8', '宮廷魔術師の研究ノート。', ['bolt', 'regen', 'barrier']),
-  techBook('magic', 3, '魔術の書', '#3ab0d0', '天空の神殿から持ち出された禁断の魔導書。', ['frost', 'focus', 'storm']),
-  techBook('shield', 1, '盾術の書', '#8a7a5a', '城門を守る衛兵の心得をまとめた書。', ['shieldbash', 'ironwall', 'counter']),
-  techBook('shield', 2, '盾術の書', '#7a8a9a', '重装騎士団に伝わる盾の戦法。', ['charge', 'sturdy', 'reflect']),
-  techBook('shield', 3, '盾術の書', '#c8a040', '聖騎士の誓いと奥義が記された書。', ['sanctuary', 'fortress', 'bulwark']),
-  // ---- 2段階の書（危険度5の階から）
-  techBook('sword', 4, '剣技の書', '#ff5a3a', '剣気をまとってから放つ、二段構えの剣技の書。', ['kenkiup', 'zantetsu']),
-  techBook('magic', 4, '魔術の書', '#8a50e0', '魔力を目覚めさせてから唱える、二段構えの魔導書。', ['manaup', 'meteor']),
-  techBook('shield', 4, '盾術の書', '#e8d070', '誓いを立ててから振るう、二段構えの盾術の書。', ['oathup', 'judgment']),
-  // ---- パラメタの書
-  statBook('atk', 1, '剛力の書', '#b8603a', '読むだけで腕に力がみなぎる。'),
-  statBook('atk', 2, '剛力の書', '#c84a2a', '鍛錬の極意をまとめた書。'),
-  statBook('atk', 3, '剛力の書', '#d83018', '古の闘神の力が宿る書。'),
-  statBook('mag', 1, '叡智の書', '#7a5ac8', '魔力の扱い方を説いた書。'),
-  statBook('mag', 2, '叡智の書', '#6a3ad0', '大賢者の講義録。'),
-  statBook('mag', 3, '叡智の書', '#8a20e0', '星の理が記された書。'),
-  statBook('def', 1, '堅守の書', '#5a7a9a', '身を守る心得を説いた書。'),
-  statBook('def', 2, '堅守の書', '#4a6aa8', '城塞騎士の守りの書。'),
-  statBook('def', 3, '堅守の書', '#2a50b8', '不落の要塞の名を冠した書。'),
-  statBook('luck', 1, '幸運の書', '#58a848', '四つ葉のクローバーが挟まった書。'),
-  statBook('luck', 2, '幸運の書', '#3a9a6a', '大商人が肌身離さず持っていた書。'),
-  statBook('luck', 3, '幸運の書', '#d8b030', '女神の祝福が込められた黄金の書。'),
+  // ---- わざの書
+  techBook('sword', 1, 'けんの書', '#a83a32', 'かけだしの けん士が さいしょに読む本。', ['smash', 'spin', 'dash']),
+  techBook('sword', 2, 'けんの書', '#c0402a', '王国の キシ団に つたわる けんの本。', ['wave', 'combo', 'rush']),
+  techBook('sword', 3, 'けんの書', '#e04a20', 'でんせつの けん士が のこした ひみつの本。', ['flame', 'evade', 'blades']),
+  techBook('magic', 1, 'まほうの書', '#5a4ab0', 'まほう学校の にゅうもん書。', ['firebolt', 'heal', 'mpregen']),
+  techBook('magic', 2, 'まほうの書', '#3a6ac8', 'おうきゅうの まほうつかいの ノート。', ['bolt', 'regen', 'barrier']),
+  techBook('magic', 3, 'まほうの書', '#3ab0d0', '空のしんでんに あった すごいまほうの本。', ['frost', 'focus', 'storm']),
+  techBook('shield', 1, 'たての書', '#8a7a5a', 'お城の門を まもる へいしの本。', ['shieldbash', 'ironwall', 'counter']),
+  techBook('shield', 2, 'たての書', '#7a8a9a', '重いよろいの キシ団の たての本。', ['charge', 'sturdy', 'reflect']),
+  techBook('shield', 3, 'たての書', '#c8a040', 'せいなる キシの ちかいが 書かれた本。', ['sanctuary', 'fortress', 'bulwark']),
+  // ---- 2だんわざの書（きけんど5のかいから）
+  techBook('sword', 4, 'けんの書', '#ff5a3a', 'けんきを出してから はなつ、2だんわざの本。', ['kenkiup', 'zantetsu']),
+  techBook('magic', 4, 'まほうの書', '#8a50e0', 'まりょくを上げてから つかう、2だんわざの本。', ['manaup', 'meteor']),
+  techBook('shield', 4, 'たての書', '#e8d070', 'ちかいを立ててから つかう、2だんわざの本。', ['oathup', 'judgment']),
+  // ---- のうりょくの書
+  statBook('atk', 1, '力の書', '#b8603a', '読むだけで うでに 力がわいてくる。'),
+  statBook('atk', 2, '力の書', '#c84a2a', 'つよい体を つくる コツが書いた本。'),
+  statBook('atk', 3, '力の書', '#d83018', 'むかしの 戦う神の 力がやどる本。'),
+  statBook('mag', 1, 'まりょくの書', '#7a5ac8', 'まりょくの 使いかたが 書かれた本。'),
+  statBook('mag', 2, 'まりょくの書', '#6a3ad0', '大けんじゃの じゅぎょうノート。'),
+  statBook('mag', 3, 'まりょくの書', '#8a20e0', '星のふしぎな力が 書かれた本。'),
+  statBook('def', 1, 'まもりの書', '#5a7a9a', '身をまもる コツが 書かれた本。'),
+  statBook('def', 2, 'まもりの書', '#4a6aa8', 'お城をまもる キシの 本。'),
+  statBook('def', 3, 'まもりの書', '#2a50b8', 'ぜったいに 負けない とりで の本。'),
+  statBook('luck', 1, '幸運の書', '#58a848', '四つ葉のクローバーが はさまった本。'),
+  statBook('luck', 2, '幸運の書', '#3a9a6a', '大しょうにんが いつも持っていた本。'),
+  statBook('luck', 3, '幸運の書', '#d8b030', 'めがみの 幸運が こめられた 金の本。'),
 ];
 
 export const START_BOOK = 'sword1';
@@ -277,28 +277,28 @@ export function isMagic(skillId: string): boolean {
   return bookOfSkill(skillId)?.school === 'magic';
 }
 
-/** 本の種類の見出し（例：「剣の技・初級」「攻撃力・中級」） */
+/** 本のしゅるいの見出し（例：「けんのわざ・初級」「こうげき・中級」） */
 export function bookTag(b: BookDef): string {
-  if (b.kind === 'tech' && b.school) return `${SCHOOL_NAME[b.school]}の技・${TIER_NAME[b.tier]}`;
+  if (b.kind === 'tech' && b.school) return `${SCHOOL_NAME[b.school]}のわざ・${TIER_NAME[b.tier]}`;
   return `${STAT_NAME[b.stat!.key]}・${TIER_NAME[b.tier]}`;
 }
 
-/** 本の中身の短い説明（道具屋や本棚で使う） */
+/** 本の中身の短い説明（道具屋や本だなで使う） */
 export function bookSummary(b: BookDef): string {
-  if (b.kind === 'stat' && b.stat) return `Lv1ごとに${STAT_NAME[b.stat.key]} +${b.stat.perLv}（最大 +${b.stat.perLv * b.maxLv}）`;
+  if (b.kind === 'stat' && b.stat) return `Lv1ごとに ${STAT_NAME[b.stat.key]} +${b.stat.perLv}（最大 +${b.stat.perLv * b.maxLv}）`;
   return b.skills.map((s) => `Lv${SKILLS[s].lv} ${SKILLS[s].icon}${SKILLS[s].name}`).join('・');
 }
 
-/** 古代遺跡の秘宝。手に入れてから、まぼろしの本の写本だと分かる */
-export const TREASURE_NAME = '第零書・アカシャ';
+/** 古いいせきのたから。手に入れてから、まぼろしの本のうつしだと分かる */
+export const TREASURE_NAME = 'ゼロの書・アカシャ';
 
-/** 未鑑定の本（ダンジョンで拾い、まだ鑑定していない本）の見た目と、道具屋での鑑定の代金 */
+/** なぞの本（ダンジョンでひろい、まだしらべていない本） */
 export const UNIDENTIFIED_COLOR = '#6a3a8a';
-export const UNIDENTIFIED_NAME = '未鑑定の書';
-/** 道具屋での鑑定の代金は本の系統で変わる（強い本ほど鑑定に手間がかかる） */
+export const UNIDENTIFIED_NAME = 'なぞの本';
+/** 道具屋でのしらべ代金は本のしゅるいで変わる */
 const APPRAISE_PRICE: Record<BookKind, number> = { stat: 150, tech: 350 };
-/** 店主が感じとる本の力（代金とあわせて、正体の手がかりになる） */
-const APPRAISE_HINT: Record<BookKind, string> = { stat: 'かすかな力', tech: 'ただならぬ力' };
+/** てんしゅが感じとる本の力 */
+const APPRAISE_HINT: Record<BookKind, string> = { stat: 'ちいさな力', tech: 'つよい力' };
 /** 浅い階で出る初級の本は、力が弱いので安い */
 const APPRAISE_LOW: Record<BookKind, number> = { stat: 50, tech: 80 };
 export function appraiseHint(b: BookDef): string {

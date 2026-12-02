@@ -218,10 +218,10 @@ export function buildTown() {
   const labels: Label[] = [
     { x: 12 * TILE, y: 2 * TILE - 52, text: '道具屋' },
     { x: 19 * TILE, y: 2 * TILE - 52, text: 'ハンターギルド' },
-    { x: 18.5 * TILE, y: 14 * TILE - 46, text: '古代遺跡' },
+    { x: 18.5 * TILE, y: 14 * TILE - 46, text: '古いいせき' },
     { x: 6 * TILE, y: 17 * TILE - 52, text: 'わが家' },
-    { x: 28 * TILE, y: 15 * TILE - 52, text: '武器防具屋' },
-    { x: 5 * TILE, y: 2 * TILE - 52, text: '神殿' },
+    { x: 28 * TILE, y: 15 * TILE - 52, text: 'ぶき・ぼうぐ屋' },
+    { x: 5 * TILE, y: 2 * TILE - 52, text: 'しんでん' },
     { x: 6 * TILE, y: 11 * TILE - 52, text: '銀行' },
   ];
   const buildings: Building[] = [

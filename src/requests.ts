@@ -7,7 +7,7 @@ import type { SaveData } from './state';
 import { inPrologue, type SceneDef } from './story';
 
 export type RequestNpc = 'shop' | 'smith' | 'priest' | 'clerk' | 'banker';
-export const REQUEST_NPC_NAME: Record<RequestNpc, string> = { shop: '店主', smith: '親方', priest: '神官', clerk: '受付嬢', banker: '頭取' };
+export const REQUEST_NPC_NAME: Record<RequestNpc, string> = { shop: 'てんしゅ', smith: 'おやかた', priest: 'しんかん', clerk: 'うけつけ', banker: 'ぎんこう員' };
 
 export interface RequestDef {
   id: string;
@@ -31,15 +31,15 @@ export const REQUESTS: RequestDef[] = [
     id: 'jelly',
     npc: 'shop',
     rank: 0,
-    title: '割れない薬びん',
-    ask: 'スライムゼリーで、割れない薬びんを作りたいんだ。少し分けちゃくれないか。',
+    title: 'われない くすりびん',
+    ask: 'スライムゼリーで、われない くすりびんを 作りたいんだ。少し わけてくれないか。',
     mats: { jelly: 4 },
     book: 'luck1',
     thanks: {
       lines: [
-        ['shop', 'おお、助かる！ これで駆け出しの連中が、薬を割って泣くこともなくなるな。'],
-        ['shop', '礼にこいつを持ってけ。店を始めた日に、最初の客がくれた本でな。おかげで、ここまでやってこられた。'],
-        ['shiori', 'やさしい字……。うん、ちゃんと写せたよ。'],
+        ['shop', 'おお、たすかる！ これで みんなが ビンをわって なくことも なくなるな。'],
+        ['shop', 'お礼に この本を やるよ。店を始めた日に、さいしょの お客さんが くれた本だ。'],
+        ['shiori', 'やさしい 字だね……。うん、ちゃんと うつせたよ！'],
       ],
     },
   },
@@ -47,15 +47,15 @@ export const REQUESTS: RequestDef[] = [
     id: 'savings',
     npc: 'banker',
     rank: 1,
-    title: '信用のあかし',
-    ask: '金庫の信用は、預けてくださる方がいてこそ。預金が 1500 G になったら、お見せしたいものがございます。',
+    title: 'しんようの あかし',
+    ask: 'あずけたお金が 1500 G に なったら、お見せしたい 本が ございます。',
     bank: 1500,
     book: 'luck3',
     thanks: {
       lines: [
-        ['banker', 'これほどお預けくださるとは。あなたになら、お譲りしてもよいでしょう。'],
-        ['banker', '先代が肌身離さず持っていた本です。運とは、人の信を積み重ねたものだと、よく申しておりました。'],
-        ['shiori', 'お金の本かと思ったら、人の本だったね。'],
+        ['banker', 'こんなに たくさん あずけてくださるとは。あなたなら おゆずりしても 大じょうぶです。'],
+        ['banker', 'むかしの 銀行の人が 大切にしていた 本です。うんは 人のしんようから 来るそうですよ。'],
+        ['shiori', 'お金の本かと 思ったら、人との つながりの本 だったね。'],
       ],
     },
   },
@@ -63,17 +63,17 @@ export const REQUESTS: RequestDef[] = [
     id: 'hammer',
     npc: 'smith',
     rank: 2,
-    title: '幻の合金',
-    ask: '魔法銀にゴブリンの牙の粉を混ぜる、古い合金を試したい。材料がそろったら持ってきてくれ。',
+    title: 'まぼろしの ごうきん',
+    ask: 'まほうぎんに ゴブリンのキバの こなを まぜてみたい。ざいりょうが そろったら 持ってきてくれ。',
     mats: { fang: 4 },
     ores: { silver: 4 },
     book: 'atk3',
     thanks: {
       lines: [
-        ['smith', '……よし、師匠の言ったとおりの色だ。三十年かかったが、やっと追いついた。'],
-        ['smith', 'こいつは師匠の形見の本だ。わしの腕には、もう写ってる。次はおまえが持っていけ。'],
-        ['hero', '大切にします。'],
-        ['shiori', '受け継ぐって、こういうことなんだね。'],
+        ['smith', '……よし、おれの ししょうが 言ったとおりの色だ。30年 かかったが、やっと できた。'],
+        ['smith', 'こいつは ししょうの 大切な本だ。おれのうでには もう ついている。つぎは おまえが 持ってけ。'],
+        ['hero', '大切に します。'],
+        ['shiori', 'うけつぐって、こういうこと なんだね。'],
       ],
     },
   },
@@ -81,16 +81,16 @@ export const REQUESTS: RequestDef[] = [
     id: 'vigil',
     npc: 'priest',
     rank: 2,
-    title: '眠りの香',
-    ask: 'お師匠さまの眠りを安らかにする香を焚きたいのです。霊気の結晶を分けてはいただけませんか。',
+    title: 'やすらかな ねむり',
+    ask: 'ししょうさまが らくに ねむれる おこうを たきたいのです。ゴーストの玉を わけてください。',
     mats: { ecto: 4 },
     book: 'mag3',
     thanks: {
       lines: [
-        ['priest', 'ありがとうございます。……ごらんなさい。お師匠さまの息が、おだやかになりました。'],
-        ['priest', 'この書は、お師匠さまが昔、神殿に預けていかれたもの。「いつか、あの子が読める日のために」と。'],
-        ['hero', '師匠が……。'],
-        ['shiori', 'あなたが読めるようになるって、信じてたんだね。'],
+        ['priest', 'ありがとうございます。……ごらんなさい。ししょうさまの いきが、らくに なりました。'],
+        ['priest', 'この本は、ししょうさまが むかし あずけていったもの。「いつか あの子が 読めるように」と。'],
+        ['hero', 'ししょうが……。'],
+        ['shiori', 'あなたが 読めるようになるって、しんじて いたんだね。'],
       ],
     },
   },
@@ -98,15 +98,15 @@ export const REQUESTS: RequestDef[] = [
     id: 'memorial',
     npc: 'clerk',
     rank: 2,
-    title: '帰らなかったハンター',
-    ask: '地下水路から帰らなかったハンターたちの骨を、ギルドで弔いたいんです。見つけたら、届けていただけますか。',
+    title: '帰らなかった ハンター',
+    ask: '地下すいろから 帰らなかった ハンターたちの ホネを、ギルドへ 持ってかえって あげたいんです。',
     mats: { bone: 4 },
     book: 'def3',
     thanks: {
       lines: [
-        ['clerk', 'ありがとうございます。これで、みなさんを家族のもとへ帰せます……。'],
-        ['clerk', 'この本は、いちばん守りの固かったハンターが遺したものです。どうか、あなたを守ってくれますように。'],
-        ['shiori', '帰ってこなかった人の技も、ここに残るよ。'],
+        ['clerk', 'ありがとうございます。これで みなさんを かぞくのもとへ 帰せます……。'],
+        ['clerk', 'この本は、いちばん まもりが かたかった ハンターが のこしたものです。あなたを まもってくれますように。'],
+        ['shiori', '帰ってこなかった人の わざも、ここに のこるよ。'],
       ],
     },
   },
@@ -126,7 +126,7 @@ export function requestNeeds(d: SaveData, r: RequestDef): { icon: string; name: 
   return [
     ...MATS.filter((m) => r.mats?.[m.id]).map((m) => ({ icon: m.icon, name: m.name, have: d.mats[m.id] ?? 0, need: r.mats![m.id] })),
     ...ORES.filter((o) => r.ores?.[o.id]).map((o) => ({ icon: o.icon, name: o.name, have: d.ores[o.id] ?? 0, need: r.ores![o.id] })),
-    ...(r.bank ? [{ icon: '🏦', name: '預金（減らない）', have: d.bank, need: r.bank }] : []),
+    ...(r.bank ? [{ icon: '🏦', name: 'あずけたお金（へらない）', have: d.bank, need: r.bank }] : []),
   ];
 }
 

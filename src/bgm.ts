@@ -66,55 +66,75 @@ const SCENES: Record<Exclude<BgmMood, 'none'>, TrackSpec> = {
     tick: { 4: [1550, 0.022], 8: [1550, 0.018] },
   },
 
-  // 町（昼・朝・夕）：冷たい風音を中心に、遠くの壊れたオルゴールが切なく響く
+  // 町（昼・朝・夕）：明るくおだやかな、静かな朝のワルツ（Cメジャー）
   townDay: {
-    bpm: 66,
-    steps: 48,
+    bpm: 72,
+    steps: 96,
     barSteps: 12,
-    vol: 0.27,
-    melDry: 0.42,
-    melVol: 0.06,
-    melLen: 1.5,
-    drift: 14,
-    droneHz: 55,
-    droneVol: 0.05,
-    winds: [
-      { freq: 210, q: 1.35, freqRate: 0.11, freqDepth: 95, vol: 0.18, ampRate: 0.075, ampDepth: 0.07, wet: 1.0 },
-      { freq: 580, q: 3.0, freqRate: 0.18, freqDepth: 210, vol: 0.055, ampRate: 0.09, ampDepth: 0.032, wet: 1.15 },
-    ],
+    vol: 0.21,
+    melDry: 0.72,
+    melVol: 0.052,
+    melLen: 1.55,
+    drift: 0,
+    droneHz: 0,
+    droneVol: 0,
+    winds: [],
     melody: {
-      0: 440, 4: 659.25, 8: 523.25, 10: 493.88,
-      12: 349.23, 16: 523.25, 20: 440, 22: 329.63,
-      24: 293.66, 28: 440, 32: 349.23, 34: 329.63,
-      36: 329.63, 40: 493.88, 44: 415.3, 46: 349.23,
+      0: 659.25, 8: 587.33,
+      12: 523.25, 16: 587.33, 20: 392.0,
+      24: 440.0, 28: 523.25, 32: 659.25,
+      36: 587.33,
+      48: 523.25, 52: 440.0, 56: 523.25,
+      60: 659.25, 68: 783.99,
+      72: 698.46, 76: 659.25, 80: 587.33,
+      84: 523.25,
     },
-    bass: { 0: 110, 12: 87.31, 24: 73.42, 36: 82.41 },
-    pad: { 4: [220, 261.63], 16: [174.61, 220], 28: [146.83, 174.61], 40: [164.81, 207.65, 246.94] },
-    pulse: { 0: 0.18, 3: 0.09 },
-    tick: { 4: [1750, 0.028], 8: [1750, 0.028] },
+    bass: {
+      0: 130.81, 12: 123.47, 24: 110.0, 36: 98.0,
+      48: 87.31, 60: 130.81, 72: 146.83, 78: 98.0, 84: 130.81,
+    },
+    pad: {
+      2: [261.63, 329.63, 392.0],
+      14: [246.94, 293.66, 392.0],
+      26: [220.0, 261.63, 329.63],
+      38: [246.94, 293.66, 392.0],
+      50: [220.0, 261.63, 329.63],
+      62: [261.63, 329.63, 392.0],
+      74: [261.63, 293.66, 349.23],
+      86: [261.63, 329.63, 392.0],
+    },
+    pulse: {},
+    tick: {},
   },
 
-  // 町（夜）：より冷たく強い夜風と、低い音域に沈んだ不穏な鐘・オルゴール
+  // 町（夜）：星の明かりのように静かでやさしい夜曲（おだやかなCメジャー）
   townNight: {
-    bpm: 56,
+    bpm: 58,
     steps: 48,
     barSteps: 12,
-    vol: 0.27,
-    melDry: 0.35,
-    melVol: 0.05,
+    vol: 0.17,
+    melDry: 0.65,
+    melVol: 0.044,
     melLen: 1.9,
-    drift: 18,
-    droneHz: 48.99, // G1
-    droneVol: 0.065,
-    winds: [
-      { freq: 185, q: 1.3, freqRate: 0.1, freqDepth: 85, vol: 0.21, ampRate: 0.07, ampDepth: 0.08, wet: 1.1 },
-      { freq: 640, q: 3.4, freqRate: 0.21, freqDepth: 240, vol: 0.065, ampRate: 0.085, ampDepth: 0.038, wet: 1.25 },
-    ],
-    melody: { 0: 329.63, 8: 293.66, 12: 261.63, 20: 246.94, 24: 220, 32: 261.63, 36: 207.65, 44: 220 },
-    bass: { 0: 98, 12: 87.31, 24: 73.42, 36: 82.41 },
-    pad: { 4: [196, 233.08], 28: [146.83, 174.61] },
-    pulse: { 0: 0.2, 3: 0.11 },
-    tick: { 6: [1350, 0.024] },
+    drift: 0,
+    droneHz: 0,
+    droneVol: 0,
+    winds: [],
+    melody: {
+      0: 523.25, 6: 659.25,
+      12: 587.33, 20: 493.88,
+      24: 440.0, 30: 523.25,
+      36: 392.0, 44: 440.0,
+    },
+    bass: { 0: 130.81, 12: 98.0, 24: 87.31, 36: 130.81 },
+    pad: {
+      2: [261.63, 329.63],
+      14: [246.94, 293.66],
+      26: [220.0, 261.63],
+      38: [261.63, 329.63],
+    },
+    pulse: {},
+    tick: {},
   },
 
   // 第4幕・喪失（シオリ無言のあいだ）：ほとんど風音と虚無のドローンだけの静まりかえった町
@@ -230,23 +250,31 @@ let wantMuffled = false;
 
 type Audio = NonNullable<ReturnType<typeof audio>>;
 
-/** 古びたオルゴール風の単音 */
+/** オルゴール・チェレスタ風の単音（drift > 0 のときは不安定にピッチを揺らす） */
 function playMusicBox(a: Audio, melDry: AudioNode, wet: AudioNode, spec: TrackSpec, t: number, hz: number) {
   const { c } = a;
-  const drift = (Math.random() - 0.5) * spec.drift;
-  const layers: [OscillatorType, number, number, number][] = [
-    ['sine', 1, drift, spec.melVol],
-    ['triangle', 2, drift - 6, spec.melVol * 0.1],
-  ];
+  const unstable = spec.drift > 0;
+  const drift = unstable ? (Math.random() - 0.5) * spec.drift : 0;
+  const layers: [OscillatorType, number, number, number][] = unstable
+    ? [
+        ['sine', 1, drift, spec.melVol],
+        ['triangle', 2, drift - 6, spec.melVol * 0.1],
+      ]
+    : [
+        ['sine', 1, 0, spec.melVol],
+        ['sine', 2, 0, spec.melVol * 0.18],
+      ];
   for (const [type, mult, detune, v] of layers) {
     const o = c.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(hz * mult, t);
-    o.detune.setValueAtTime(detune, t);
-    o.detune.linearRampToValueAtTime(detune - 9, t + spec.melLen);
+    if (unstable) {
+      o.detune.setValueAtTime(detune, t);
+      o.detune.linearRampToValueAtTime(detune - 9, t + spec.melLen);
+    }
     const g = c.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(v, t + 0.015);
+    g.gain.linearRampToValueAtTime(v, t + (unstable ? 0.015 : 0.022));
     g.gain.exponentialRampToValueAtTime(0.0005, t + spec.melLen);
     o.connect(g);
     g.connect(melDry);

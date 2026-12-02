@@ -255,7 +255,7 @@ function migrateGuild(d: SaveData) {
   if (d.rank >= RANK_B) d.reached[RUINS.id] = Math.min(RUINS.depths.length, m);
   if (m > 0) {
     const r = rankDef(d.rank);
-    d.notice = (d.notice ? d.notice + ' ' : '') + `町にハンターギルドができた！ ランク ${r.name}（${r.title}）に認定された。ギルドから各地のダンジョンへ出発し、昇格試験を受けられる。`;
+    d.notice = (d.notice ? d.notice + ' ' : '') + `町に ハンターギルドが できた！ ランク ${r.name}（${r.title}）に なったよ。ギルドから いろんな場所へ 出発できる。`;
   }
 }
 
@@ -316,9 +316,9 @@ function migrateCut(d: SaveData) {
   if (names.length === 0 && lostCursed === 0) return;
   d.gold += gold;
   d.sp += sp;
-  let msg = '弓と窮地の書は、この世界から姿を消した。';
-  if (names.length) msg += `${names.join('・')}は引き取られ、${gold} G${sp > 0 ? ` と SP ${sp}` : ''} が戻ってきた。`;
-  if (lostCursed) msg += `未鑑定の本のうち ${lostCursed} 冊は、霧のように消えてしまった。`;
+  let msg = 'ゆみと ピンチの書は この世界から なくなったよ。';
+  if (names.length) msg += `${names.join('・')}のお金 ${gold} G${sp > 0 ? ` と SP ${sp}` : ''} が もどってきた。`;
+  if (lostCursed) msg += `なぞの本のうち ${lostCursed} さつは 消えてしまった。`;
   d.notice = (d.notice ? d.notice + ' ' : '') + msg;
 }
 
@@ -347,7 +347,7 @@ function migrateV1(d: SaveData, raw: Partial<SaveData>) {
   d.hotbar = ['smash', ...Array(HOTBAR_SIZE - 1).fill(null)];
   d.sp += sp;
   d.gold += gold;
-  d.notice = `スキルブックが「パラメタ・技」の2系統になった！ 『剣技の書・初級』を受け取り、SP ${sp} と ${gold} G が戻ってきた。`;
+  d.notice = `スキルブックが「のうりょく・わざ」の 2しゅるいに なった！ 『けんの書・初級』を うけとり、SP ${sp} と ${gold} G が もどってきた。`;
 }
 
 export function hasSave(): boolean {

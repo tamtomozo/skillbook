@@ -17,22 +17,22 @@ export interface RankDef {
 }
 
 export const RANKS: RankDef[] = [
-  { name: 'E', title: '見習いハンター', color: '#b8b0a0' },
-  { name: 'D', title: '駆け出しハンター', color: '#7ad07a', praise: [
-    'ランクD 昇格、おめでとうございます！',
-    'もう、立派なハンターの仲間入りですね。わたしもうれしいです。',
+  { name: 'E', title: 'みならいハンター', color: '#b8b0a0' },
+  { name: 'D', title: 'かけだしハンター', color: '#7ad07a', praise: [
+    'ランクD おめでとうございます！',
+    'もう りっぱな ハンターの なかま入りですね。わたしも うれしいです。',
   ] },
   { name: 'C', title: '一人前のハンター', color: '#6ab4f0', praise: [
-    'ランクC 昇格、おめでとうございます！',
-    'もう、一人前のハンターです。町じゅう、あなたの話でもちきりなんですよ。',
+    'ランクC おめでとうございます！',
+    'もう 一人前の ハンターですね。町じゅうで あなたの うわさでもちきりですよ。',
   ] },
-  { name: 'B', title: '熟練のハンター', color: '#c890ff', praise: [
-    'ランクB 昇格、おめでとうございます！',
-    'ここまで来られる人は、ほんのひと握り。古代遺跡への道が、今日から開かれます。',
+  { name: 'B', title: 'ベテランハンター', color: '#c890ff', praise: [
+    'ランクB おめでとうございます！',
+    'ここまで 来られる人は ほんのわずか。古いいせきへ 入れますよ。',
   ] },
-  { name: 'S', title: '伝説のハンター', color: '#ffd84a', praise: [
-    'ランクS……！ 伝説のハンターの誕生です。',
-    'こんなときだからこそ、お祝いさせてください。あなたは、このギルドの誇りです。',
+  { name: 'S', title: 'でんせつのハンター', color: '#ffd84a', praise: [
+    'ランクS……！ でんせつの ハンターですね！',
+    'こんなときだからこそ、おいわい させてください。あなたは ギルドの ほこりです！',
   ] },
 ];
 
@@ -100,84 +100,84 @@ export interface DungeonDef {
 export const DUNGEONS: DungeonDef[] = [
   {
     id: 'forest',
-    name: '森の洞窟',
+    name: '森のどうくつ',
     icon: '🌲',
     rank: 0,
     depths: [1, 2, 3],
-    desc: '町はずれの森にぽっかり開いた洞窟。見習いハンターの腕試しの場。',
+    desc: '町はずれの 森に あいた どうくつ。さいしょの ぼうけんの 場所。',
     tint: '#b8dca4',
     from: 'guild',
     reward: 200,
   },
   {
     id: 'sewer',
-    name: '地下水路',
+    name: '地下すいろ',
     icon: '💧',
     rank: 1,
     depths: [3, 4, 5],
-    desc: '古い都の下を走る石造りの水路。迷いこんだ骸骨がうろついている。',
+    desc: '古い町の 下にある 石の水ろ。スケルトンが うろついている。',
     tint: '#a4c4e0',
     from: 'guild',
     reward: 400,
   },
   {
     id: 'mine',
-    name: '灼熱の坑道',
+    name: '火山のあな',
     icon: '🌋',
     rank: 2,
     depths: [5, 6, 7, 8],
-    desc: '火山のふもとの廃坑。奥ではゴーレムが鉱石を守っている。',
+    desc: '火山の ふもとにある あな。奥では ゴーレムが こうせきを まもっている。',
     tint: '#f2b890',
     from: 'guild',
     reward: 700,
   },
   {
     id: 'ruins',
-    name: '古代遺跡',
+    name: '古いいせき',
     icon: '🏛️',
     rank: RANK_B,
     depths: [7, 7, 8, 8, 9, 9, 10, 10, 11, 11],
-    desc: 'まぼろしのスキルブックが眠ると噂される遺跡。ランクB以上のハンターしか入れない。',
+    desc: 'まぼろしの本が ねむると いわれる いせき。ランクBから 入れる。',
     from: 'ruin',
     final: true,
     checkpoints: [4, 7],
   },
-  // ---- 昇格試験
+  // ---- ランクアップテスト
   {
     id: 'trial1',
-    name: '昇格試験・試練の岩屋',
+    name: 'Dテスト・しれんの岩や',
     icon: '📜',
     rank: 0,
     depths: [3, 4],
-    desc: 'Dランクへの昇格試験。奥で待つゴブリンの親分を倒せ。',
+    desc: 'Dランクへの テスト。奥にいる ゴブリンのおやぶんを たおせ！',
     tint: '#d8c4ec',
     from: 'guild',
     requires: 'forest',
-    trial: { base: 'goblin', name: 'ゴブリンの親分', hp: 7, dmg: 1.3, scale: 1.6, minions: ['goblin', 'goblin'] },
+    trial: { base: 'goblin', name: 'ゴブリンのおやぶん', hp: 7, dmg: 1.3, scale: 1.6, minions: ['goblin', 'goblin'] },
   },
   {
     id: 'trial2',
-    name: '昇格試験・骸骨の聖堂',
+    name: 'Cテスト・がいこつのへや',
     icon: '📜',
     rank: 1,
     depths: [5, 6],
-    desc: 'Cランクへの昇格試験。聖堂を守る骸骨の騎士を倒せ。',
+    desc: 'Cランクへの テスト。奥にいる がいこつのキシを たおせ！',
     tint: '#d8c4ec',
     from: 'guild',
     requires: 'sewer',
-    trial: { base: 'skeleton', name: '骸骨の騎士', hp: 7, dmg: 1.3, scale: 1.6, minions: ['skeleton', 'ghost'] },
+    trial: { base: 'skeleton', name: 'がいこつのキシ', hp: 7, dmg: 1.3, scale: 1.6, minions: ['skeleton', 'ghost'] },
   },
   {
     id: 'trial3',
-    name: '昇格試験・巨像の間',
+    name: 'Bテスト・きょじんの間',
     icon: '📜',
     rank: 2,
     depths: [8, 9],
-    desc: 'Bランクへの昇格試験。古代の巨像を打ち砕け。合格すれば古代遺跡に入れる。',
+    desc: 'Bランクへの テスト。ビッグゴーレムを たおせば 古いいせきに 入れる！',
     tint: '#d8c4ec',
     from: 'guild',
     requires: 'mine',
-    trial: { base: 'golem', name: '古代の巨像', hp: 4, dmg: 1.25, scale: 1.35, minions: ['ghost', 'skeleton', 'ghost'] },
+    trial: { base: 'golem', name: 'ビッグゴーレム', hp: 4, dmg: 1.25, scale: 1.35, minions: ['ghost', 'skeleton', 'ghost'] },
   },
 ];
 
@@ -185,70 +185,70 @@ export const DUNGEONS: DungeonDef[] = [
 export const ARCHIVE_ID = 'archive';
 DUNGEONS.push({
   id: ARCHIVE_ID,
-  name: '忘れられた書庫',
+  name: 'わすれられた書庫',
   icon: '📚',
   rank: 0,
   depths: [1],
-  desc: '森の奥に埋もれた古い書庫。師匠の書きつけに名前があった。',
+  desc: '森の奥に うもれた 古い書庫。ししょうのメモに 書いてあった。',
   tint: '#d8c8a0',
   from: 'guild',
   story: true,
   shelves: 14,
 });
 
-/** 第1幕のダンジョン：蒐集教団の隠れ家 */
+/** 第1幕のダンジョン：コレクター団のかくれ家 */
 export const HIDEOUT_ID = 'hideout';
 DUNGEONS.push({
   id: HIDEOUT_ID,
-  name: '霧の谷の館',
+  name: 'きりの谷のやかた',
   icon: '🏚️',
   rank: 2,
   depths: [5, 6, 7],
-  desc: '霧にかくれた古い館。蒐集教団が、奪った本を運びこんでいる。',
+  desc: 'きりに かくれた 古いやかた。コレクター団が うばった本を かくしている。',
   tint: '#c0a8d8',
   from: 'guild',
   story: true,
   shelves: 12,
   foes: ['cultist', 'cultist', 'cultmage', 'bat'],
-  arena: { base: 'cultist', name: '写し手ヴェルム', hp: 11, dmg: 1.3, scale: 1.25, minions: ['cultist', 'cultmage'], look: 'officer', intro: 'officerMeet', outro: 'officerWin' },
+  arena: { base: 'cultist', name: 'かんぶ ヴェルム', hp: 11, dmg: 1.3, scale: 1.25, minions: ['cultist', 'cultmage'], look: 'officer', intro: 'officerMeet', outro: 'officerWin' },
 });
 
-/** 第3幕のダンジョン：賢者たちが第零書をほどいた図書館 */
+/** 第3幕のダンジョン：けんじゃたちがゼロの書を分けた図書館 */
 export const LIBRARY_ID = 'library';
 DUNGEONS.push({
   id: LIBRARY_ID,
-  name: '沈める図書館',
+  name: 'しずむ図書館',
   icon: '🌊',
   rank: RANK_S,
   depths: [10, 10, 11, 11],
-  desc: '北の湖の底に沈んだ、古代の図書館。賢者たちが一冊の本をほどいた場所。',
+  desc: '北の みずうみの底に しずんだ 図書館。昔、けんじゃたちが 本を分けた場所。',
   tint: '#8cc0e8',
   from: 'guild',
   story: true,
   shelves: 30,
   foes: ['ghost', 'golem', 'skeleton', 'cultmage', 'cultist'],
-  arena: { base: 'golem', name: '書架の番人', hp: 5.5, dmg: 1.3, scale: 1.5, minions: ['ghost', 'ghost'], intro: 'libMeet', outro: 'truth' },
+  arena: { base: 'golem', name: '図書館のばんにん', hp: 5.5, dmg: 1.3, scale: 1.5, minions: ['ghost', 'ghost'], intro: 'libMeet', outro: 'truth' },
 });
 
-/** 第4幕のダンジョン：教主が第零書を組み直している塔 */
+/** 第4幕のダンジョン：オルドがゼロの書を作り直しているとう */
 export const TOWER_ID = 'tower';
 DUNGEONS.push({
   id: TOWER_ID,
-  name: '書の塔',
+  name: '書のとう',
   icon: '🗼',
   rank: RANK_S,
   depths: [11, 11, 12],
-  desc: '蒐集教団の本拠。世界じゅうから吸いあげられた技が、頂へと集まっていく。',
+  desc: 'コレクター団の 本きょち。世界じゅうの わざが てっぺんに 集まっている。',
   tint: '#d0a8f0',
   from: 'guild',
   story: true,
   shelves: 24,
   foes: ['cultist', 'cultmage', 'cultist', 'ghost'],
-  arena: { base: 'cultmage', name: '教主オルド', hp: 85, dmg: 1.2, scale: 1.35, minions: [], look: 'pope', intro: 'popeMeet', outro: 'popeFall' },
+  arena: { base: 'cultmage', name: '団長オルド', hp: 85, dmg: 1.2, scale: 1.35, minions: [], look: 'pope', intro: 'popeMeet', outro: 'popeFall' },
 });
 
-/** 古代遺跡の最深部で待つ大蒐集家 */
-export const GRIEF: BossDef = { base: 'cultmage', name: '大蒐集家グリーフ', hp: 20, dmg: 1.3, scale: 1.3, minions: ['cultist', 'cultist'], look: 'grief', intro: 'griefMeet', outro: 'griefWin' };
+/** 古いいせきの最深部で待つ大コレクター */
+export const GRIEF: BossDef = { base: 'cultmage', name: '大コレクター グリーフ', hp: 20, dmg: 1.3, scale: 1.3, minions: ['cultist', 'cultist'], look: 'grief', intro: 'griefMeet', outro: 'griefWin' };
 
 export const RUINS = DUNGEONS.find((d) => d.id === 'ruins')!;
 
@@ -282,7 +282,7 @@ export const RUIN_BOSSES: RuinBossDef[] = [
     id: 'kingslime',
     icon: '🟢',
     name: 'キングスライム',
-    desc: '王冠のような頭のスライム。押しつぶされると、骨まで溶かされる。',
+    desc: 'おうかんを かぶった 大きなスライム。おしつぶされると とてもいたい。',
     base: 'slime',
     hp: 30,
     dmg: 2.4,
@@ -294,7 +294,7 @@ export const RUIN_BOSSES: RuinBossDef[] = [
     id: 'goblinking',
     icon: '👑',
     name: 'ゴブリンの王',
-    desc: '砦を築いたゴブリンの王。手下を引き連れて、ハンターを襲う。',
+    desc: 'とりでを 作った ゴブリンの王。て下をつれて おそってくる。',
     base: 'goblin',
     hp: 18,
     dmg: 1.6,
@@ -305,8 +305,8 @@ export const RUIN_BOSSES: RuinBossDef[] = [
   {
     id: 'bonelord',
     icon: '💀',
-    name: '亡国の騎士王',
-    desc: '滅んだ国の王。骸骨の近衛兵を従え、玉座の間を離れない。',
+    name: 'がいこつの王',
+    desc: 'ほろびた国の 王。がいこつの けらいを したがえている。',
     base: 'skeleton',
     hp: 13,
     dmg: 1.5,
@@ -317,8 +317,8 @@ export const RUIN_BOSSES: RuinBossDef[] = [
   {
     id: 'wraith',
     icon: '👻',
-    name: '怨霊の大公',
-    desc: '遺跡にさまよう霊たちの主。一度に三つの火の玉を放つ。',
+    name: 'ゴーストの王',
+    desc: 'いせきを さまよう ゴーストたちの王。火の玉を 3つ 同時に うつ。',
     base: 'ghost',
     hp: 16,
     dmg: 1.3,
@@ -329,8 +329,8 @@ export const RUIN_BOSSES: RuinBossDef[] = [
   {
     id: 'colossus',
     icon: '🗿',
-    name: '遺跡の守護神像',
-    desc: '秘宝を守る、最古の巨像。目覚めたまま、通り道に立ちはだかる。',
+    name: 'きょだいゴーレム',
+    desc: 'たからを まもる、大昔の きょだいゴーレム。道に 立ちはだかる。',
     base: 'golem',
     hp: 5.5,
     dmg: 1.4,

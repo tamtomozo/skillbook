@@ -21,11 +21,11 @@ type SmithyTab = 'shop' | 'forge' | 'craft' | 'sell';
 type BoxTab = 'equip' | 'mats';
 
 type ShopTab = 'buy' | 'sell' | 'appraise';
-/** 道具屋の店主のせりふ（タブごと） */
+/** 道具屋のてんしゅのせりふ（タブごと） */
 const SHOP_TALK: Record<ShopTab, string> = {
-  buy: '店主「いらっしゃい！ 技の書もパラメタの書も揃ってるぜ。」',
-  sell: '店主「本の買い取りかい？ ダブった本なら、いい値で引き取るぜ。」',
-  appraise: '店主「宝箱から出てきた本かい？ 見せてみな。力の強い本ほど、鑑定料は高くなるぜ。」',
+  buy: 'てんしゅ「いらっしゃい！ わざの本も のうりょくの本も そろってるぜ。」',
+  sell: 'てんしゅ「本を 売るのかい？ おなじ本が あまってたら 買いいとるぜ。」',
+  appraise: 'てんしゅ「なぞの本かい？ 見せてみな。強い本ほど しらべるお金は 高くなるぜ。」',
 };
 /** スキルブックと装備をまとめたウィンドウのタブ */
 export type MenuTab = 'book' | 'codex' | 'equip' | 'items';
@@ -51,18 +51,18 @@ const CONGRATS_FX = { badge: 750, end: 2000 };
 
 const CONTROLS = `
 <table class="ctrl">
-  <tr><td>WASD / 矢印</td><td>移動</td></tr>
-  <tr><td>Shift ＋ 移動</td><td>向きを変えずに平行移動</td></tr>
-  <tr><td>Space / J</td><td>攻撃（長押しで連続攻撃）</td></tr>
-  <tr><td>1 〜 5 / アイコンをクリック</td><td>ホットバーのスキルを使う</td></tr>
-  <tr><td>E / Enter</td><td>調べる・宝箱・階段・お店</td></tr>
-  <tr><td>K / B / C / I</td><td>スキルブック / 索引 / 装備 / アイテムを開く</td></tr>
-  <tr><td>T / アイコンをクリック</td><td>シオリに次にすることを聞く</td></tr>
-  <tr><td>Tab</td><td>ウィンドウを開く・タブを切り替える</td></tr>
-  <tr><td>X</td><td>座る・立つ（座っていると体力が回復）</td></tr>
-  <tr><td>Q / R / アイコンをクリック</td><td>回復薬 / エーテルを使う</td></tr>
-  <tr><td>Esc</td><td>ヘルプ・画面を閉じる</td></tr>
-  <tr><td>ウィンドウの外をクリック</td><td>画面を閉じる</td></tr>
+  <tr><td>WASD / 矢印</td><td>あるく</td></tr>
+  <tr><td>Shift ＋ あるく</td><td>向きを変えずに あるく</td></tr>
+  <tr><td>Space / J</td><td>こうげき（おしっぱなしで れんぞく）</td></tr>
+  <tr><td>1 〜 5 / クリック</td><td>わざを つかう</td></tr>
+  <tr><td>E / Enter</td><td>しらべる・宝箱・かいだん・おみせ</td></tr>
+  <tr><td>K / B / C / I</td><td>本 / ずかん / そうび / アイテム</td></tr>
+  <tr><td>T / クリック</td><td>シオリに そうだんする</td></tr>
+  <tr><td>Tab</td><td>メニューを開く・きりかえ</td></tr>
+  <tr><td>X</td><td>すわる（HPが 少しずつ かいふく）</td></tr>
+  <tr><td>Q / R / クリック</td><td>かいふく薬 / エーテル</td></tr>
+  <tr><td>Esc</td><td>あそび方・とじる</td></tr>
+  <tr><td>外をクリック</td><td>がめんを とじる</td></tr>
 </table>`;
 
 export class UI {
@@ -131,13 +131,13 @@ export class UI {
       </div>
       <div class="hotbar">
         ${slotHtml}
-        <div class="slot page" data-code="KeyG" title="次の技の組"><span class="key">G</span><span class="icon"></span></div>
-        <div class="slot item sep" data-code="KeyQ" title="回復薬"><span class="key">Q</span><span class="icon">🧪</span><span class="cnt potions"></span></div>
+        <div class="slot page" data-code="KeyG" title="つぎの わざの組"><span class="key">G</span><span class="icon"></span></div>
+        <div class="slot item sep" data-code="KeyQ" title="かいふく薬"><span class="key">Q</span><span class="icon">🧪</span><span class="cnt potions"></span></div>
         <div class="slot item" data-code="KeyR" title="エーテル"><span class="key">R</span><span class="icon">💧</span><span class="cnt ethers"></span></div>
-        <div class="slot shiori sep" data-code="KeyT" title="シオリに次にすることを聞く"><span class="key">T</span><canvas width="96" height="96"></canvas></div>
+        <div class="slot shiori sep" data-code="KeyT" title="シオリに そうだんする"><span class="key">T</span><canvas width="96" height="96"></canvas></div>
       </div>
       <div class="log"></div>
-      <div class="help">[K] スキルブック　[B] 索引　[C] 装備　[I] アイテム　[X] 座る　[Esc] ヘルプ</div>
+      <div class="help">[K] スキルブック　[B] ずかん<br>[C] そうび　[I] アイテム<br>[X] すわる　[Esc] あそび方</div>
       <div class="modal hidden"></div>`;
     const q = (s: string) => root.querySelector(s) as HTMLElement;
     this.hpFill = q('.bar.hp .fill');
@@ -218,11 +218,11 @@ export class UI {
     this.text(this.hpText, `${Math.ceil(Math.max(0, p.hp))} / ${MAX_HP}`);
     this.text(this.mpText, `${Math.floor(p.mp)} / ${MAX_MP}`);
     const dg = g.dungeon;
-    this.text(this.locEl, g.scene === 'town' ? 'はじまりの町' : g.scene === 'home' ? 'わが家' : !dg ? '' : (dg.trial ?? dg.arena) && g.floor >= dg.depths.length ? `${(dg.trial ?? dg.arena)!.name}の間` : `${dg.name} 地下${g.floor}階`);
+    this.text(this.locEl, g.scene === 'town' ? 'はじまりの町' : g.scene === 'home' ? 'わが家' : !dg ? '' : (dg.trial ?? dg.arena) && g.floor >= dg.depths.length ? `${(dg.trial ?? dg.arena)!.name}のへや` : `${dg.name} 地下${g.floor}かい`);
     const ph = phaseOf(d.minutes);
     this.text(this.clockEl, `${PHASE_ICON[ph]} ${g.day}日目 ${clockText(d.minutes)}（${PHASE_NAME[ph]}）`);
     const sale = g.todaySale();
-    this.text(this.saleEl, sale ? `🏷️ ${sale.shop === 'shop' ? '道具屋' : '武器防具屋'}：${sale.name} ${offText(sale.off)}` : '');
+    this.text(this.saleEl, sale ? `🏷️ ${sale.shop === 'shop' ? '道具屋' : 'ぶき・ぼうぐ屋'}：${sale.name} ${offText(sale.off)}` : '');
     this.cls(this.shioriEl, 'on', g.hasShiori);
     this.text(this.goalEl, g.story ? `📖 ${g.story.goal}` : '');
     const rk = rankDef(d.rank);
@@ -253,7 +253,7 @@ export class UI {
       this.text(s.cost, sk ? String(mp) : '');
       const block = sk ? g.skillBlock(sk.id) : null;
       const away = !!block;
-      this.put(s.root, 'title', sk ? (block ? `${sk.name}（${block}）` : `${sk.name} (MP ${mp})`) : '空きスロット', (v) => (s.root.title = v));
+      this.put(s.root, 'title', sk ? (block ? `${sk.name}（${block}）` : `${sk.name} (MP ${mp})`) : 'あきボタン', (v) => (s.root.title = v));
       this.cls(s.root, 'away', away);
       const cd = sk && sk.cd > 0 ? (g.cooldowns[sk.id] ?? 0) / sk.cd : 0;
       this.put(s.cd, 'h', `${(cd * 100).toFixed(0)}%`, (v) => (s.cd.style.height = v));
@@ -293,7 +293,7 @@ export class UI {
     this.closable = closable;
     this.onAct = onAct;
     this.modal.innerHTML = html;
-    // 文章は句読点のところだけで折り返す（style.css の word-break: keep-all と合わせる）
+    // テキストの折り返し調整（必要な場合は glue で整える）
     for (const el of this.modal.querySelectorAll('p, .sdesc, .tips li, .rqask, .rnext, .cx-frag li')) {
       const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let n = texts.nextNode(); n; n = texts.nextNode()) if (!n.nodeValue!.includes('\n')) n.nodeValue = glue(n.nodeValue!);
@@ -332,7 +332,7 @@ export class UI {
       'title',
       `<div class="panel title-panel">
         <div class="logo"><span class="logo-icon">📖</span>${GAME_TITLE.replace('と', 'と<wbr>')}</div>
-        <p class="sub">どんな本を読んでも技を覚えられない「スキル無能」の冒険者と、<wbr>何も書かれていない一冊の本。<br>失われた技書を集め、まぼろしのスキルブックを追え！</p>
+        <p class="sub">「スキルゼロ」の ぼうけん者と、まっ白な 本。<br>消えたスキルブックを 集め、まぼろしの本を さがそう！</p>
         <div class="btns">
           <button data-act="new">はじめから</button>
           <button data-act="cont" ${hasSave() ? '' : 'disabled'}>つづきから</button>
@@ -341,7 +341,7 @@ export class UI {
       </div>`,
       (act) => {
         if (act === 'new') {
-          if (hasSave() && !confirm('セーブデータを上書きして、最初から始めますか？')) return;
+          if (hasSave() && !confirm('まえの セーブを 消して、さいしょから 始めますか？')) return;
           this.close();
           this.game.newGame();
         } else if (act === 'cont') {
@@ -357,41 +357,35 @@ export class UI {
     this.open(
       'help',
       `<div class="panel help-panel">
-        <div class="phead"><h2>❔ 遊び方</h2><button class="x" data-act="close">✕</button></div>
+        <div class="phead"><h2>❔ あそび方</h2><button class="x" data-act="close">✕</button></div>
         ${CONTROLS}
         <ul class="tips">
-          <li>画面左上の <b>📖</b> に、<b>次の目的</b>が出る。シオリが仲間になったら、[T] で次にすることを聞ける。</li>
-          <li>会話は [E]・[Space]・クリックで進み、[Esc] で飛ばせる。</li>
-          <li>手に入れたスキルブックは<b>索引</b>に写され、売っても記録は消えない。写した本が増えると、<b>古の断章</b>が浮かび、物語が進む。</li>
-          <li><b>ハンターギルド</b>のランク（E→D→C→B）が上がると、挑めるダンジョンが増える。<b>古代遺跡</b>にはランクB から入れる。</li>
-          <li>最後の階にある<b>踏破の宝箱</b>を開けると、<b>昇格試験</b>を受けられる。試験のボスを倒せば昇格。</li>
-          <li>ダンジョンの階は、<b>危険度</b>が高いほど敵が強く、宝箱や鉱石が豪華になる。到達すると、お店の品ぞろえも増える。</li>
-          <li><b>スキルブック</b>は、<b>SP</b>で<b>レベル</b>を上げると強くなる。手に入れた時点では、<b>レベル0（効果なし）</b>。</li>
-          <li><b>パラメタの書</b>（剛力・叡智・堅守・幸運）は、レベルごとに攻撃力・魔力・防御力・運が上がる。</li>
-          <li><b>技の書</b>（剣技・魔術・盾術）は、決まったレベルで技を覚える。<b>剣の技は剣、魔術は杖、盾の技は盾</b>を装備しているときだけ使える。</li>
-          <li><b>2段階の書</b>は、1段目の技で「剣気」などの<b>状態</b>に入ると、2段目の大技が使える。状態は、フロアを移ると解ける。</li>
-          <li><b>攻撃力</b>は通常攻撃と剣・盾の技、<b>魔力</b>は杖の攻撃と魔術を強くする。</li>
-          <li><b>防御力</b>が高いほど、受けるダメージが減り（50で半分）、盾の技も強くなる。</li>
-          <li><b>運</b>が高いと、会心の一撃（ダメージ1.5倍）が出やすくなり、敵が落とすものも増える。</li>
-          <li><b>SP</b>は、敵を倒して得た<b>経験値(EXP)</b>を、町の<b>神殿</b>で変えてもらう。変えるたびに、必要なEXPは増えていく。</li>
-          <li>初級・中級の書は<b>道具屋</b>で買える（中級は危険度3に到達すると入荷）。上級と二段の書は、深い階の<b>宝箱</b>から見つかる。</li>
-          <li>町の人の<b>頼みごと</b>をかなえると、スキルブックをゆずってもらえる。</li>
-          <li>宝箱の本は<b>未鑑定</b>で、<b>道具屋の「鑑定」</b>に出すと使えるようになる。未鑑定の本は、かばんの枠を使わない。</li>
-          <li><b>同じ本</b>は<b>予備</b>になり、道具屋で売れる。使っている本を売ると、上げるのに使ったSPが戻り、その本の技は忘れる。</li>
-          <li>持ち歩ける本は<b>3冊まで</b>。残りは<b>わが家の本棚</b>で入れ替える。本棚にある本のスキルは使えず、レベルも上げられない。</li>
-          <li>体力・MPの上限は<b>100で固定</b>。スキルブックと装備で強くなろう。</li>
-          <li><b>武器防具屋</b>の剣は攻撃力、杖は魔力、盾と鎧は防御力を上げる。外した装備は、<b>わが家のボックス</b>で持ち替えられる。</li>
-          <li><b>鍛冶場</b>では、代金と<b>鉱石</b>で装備を+${MAX_PLUS}まで鍛えられる。鉱石は、鉱脈を [E] で3回たたいて掘るか、敵や宝箱から手に入る。</li>
-          <li><b>装備作成</b>では、魔物の<b>素材</b>と鉱石から、<b>特別な武器と防具</b>を作れる。</li>
-          <li><b>装備を売る</b>と、値段と鍛えた代金の半額になる（装備中の品は売れない）。</li>
-          <li>[X] で<b>座る</b>と、体力が少しずつ回復する。動いたり攻撃を受けたりすると、立ち上がる。</li>
-          <li>わが家のベッドで休むと、全回復＆セーブ（3時間たつ）。ダンジョンで倒れると、前回のセーブからやりなおす。</li>
-          <li>町の<b>1日</b>は現実の12分。メニューを開くと時間が止まり、夜明け（5時）に日付が変わる。</li>
-          <li><b>道具屋</b>や<b>武器防具屋</b>では、その日限りの<b>割引セール</b>がある。今日のセールは、画面左上に出る。</li>
-          <li><b>銀行</b>に預けたゴールドは、ダンジョンで階段を降りるたびに、少し利息がつく。買い物をするときは、引き出そう。</li>
-          <li>最後の戦いでは、写したすべての本が<b>共鳴</b>する。[G] で技の組を切り替え、ちがう技を使うほどダメージが増える。</li>
+          <li>左上の <b>📖</b> に、<b>つぎの もくてき</b>が 出る。こまったら [T] で シオリに 聞こう。</li>
+          <li>会話は [E]・[Space]・クリックで すすみ、[Esc] で とばせる。</li>
+          <li>手に入れた本は <b>ずかん</b>に のる。たくさん集めると <b>きおくのページ</b>が うかび、物語が すすむ。</li>
+          <li><b>ギルド</b>の ランク（E→D→C→B）が 上がると、新しい 場所へ 行ける。<b>古いいせき</b>は ランクBから。</li>
+          <li>さいごのかいの <b>クリアの宝箱</b>を 開けると、<b>ランクアップテスト</b>を うけられる。</li>
+          <li><b>きけんど</b>が 高いほど てきは 強いけど、宝箱や こうせきも よくなる。おみせの 品ぞろえも ふえるよ。</li>
+          <li><b>スキルブック</b>は <b>SP</b>で レベルを 上げると 強くなる（手に入れたときは Lv0）。</li>
+          <li><b>のうりょくの書</b>は こうげき・まりょく・ぼうぎょ・うんを 上げる。</li>
+          <li><b>わざの書</b>は レベルが上がると わざを おぼえる。<b>けんのわざは けん、まほうは つえ、たてのわざは たて</b>を そうびすると 使える。</li>
+          <li><b>2だんわざの書</b>は、1だん目で パワーアップすると 2だん目が 使える。つぎのかいへ いくと 切れる。</li>
+          <li><b>こうげき</b>は けん・たての わざ、<b>まりょく</b>は つえ・まほうを 強くする。</li>
+          <li><b>ぼうぎょ</b>が 高いほど ダメージが へり、たての わざも 強くなる。<b>うん</b>が 高いと かいしんが出やすく おとす物も ふえる。</li>
+          <li><b>SP</b>は てきをたおして 得た <b>EXP</b>を、町の <b>しんでん</b>で かえてもらう。</li>
+          <li>宝箱から 拾った本は <b>なぞの本</b>。町の <b>道具屋</b>で しらべてもらうと 使えるようになる。</li>
+          <li>同じ本は <b>スペア</b>になり、道具屋で 売れる。使っている本を 売ると、使ったSPが もどり わざは わすれる。</li>
+          <li>持ち歩ける本は <b>3さつまで</b>。のこりは <b>家の 本だな</b>に しまっておける（本だなの本は 使えない）。</li>
+          <li>HP・MPの上限は <b>100で ずっと同じ</b>。本と そうびで 強くなろう！</li>
+          <li><b>ぶき・ぼうぐ屋</b>で 買った品は すぐそうびし、はずした品は <b>家の ボックス</b>に しまう。</li>
+          <li><b>きたえる</b>では お金と <b>こうせき</b>で +${MAX_PLUS}まで 強くできる。こうせきは 光る岩を [E] で 3回たたいて ほれる。</li>
+          <li><b>つくる</b>では まものの <b>そざい</b>と こうせきから、とくべつな そうびを 作れる。</li>
+          <li>[X] で <b>すわる</b>と HPが 少しずつ かいふくする。家の ベッドで 休むと ぜんかいふく＆セーブ（3時間たつ）。</li>
+          <li><b>道具屋</b>や <b>ぶき・ぼうぐ屋</b>では、その日だけの <b>わりびきセール</b>が ある。</li>
+          <li><b>銀行</b>に あずけた お金には、かいだんを おりるたびに りそくが つく。</li>
+          <li>さいごの 戦いでは、すべての本が <b>きょうめい</b>する。[G] で わざを きりかえ、いろいろ使うと ダメージが ふえる！</li>
         </ul>
-        <div class="btns"><button data-act="close">閉じる</button></div>
+        <div class="btns"><button data-act="close">とじる</button></div>
       </div>`,
       () => this.close(),
     );
@@ -411,29 +405,29 @@ export class UI {
         <div class="sicon">❔</div>
         <div class="sinfo">
           <div class="sname"><span class="slv">Lv${s.lv}</span>？？？</div>
-          <div class="sdesc">まだ覚えていない技。本のレベルを上げると明らかになる。</div>
+          <div class="sdesc">まだ おぼえていない わざ。本の レベルを 上げると わかる。</div>
         </div>
-        <div class="sact"><span class="lvreq">本が Lv${s.lv} に<br>なると覚える</span></div>
+        <div class="sact"><span class="lvreq">本が Lv${s.lv} に<br>なると おぼえる</span></div>
       </div>`;
     }
     const block = this.game.skillBlock(id);
     const mp = this.game.mpCost(id);
-    const meta = s.kind === 'active' ? `消費MP ${mp}${mp < s.mp ? `（元 ${s.mp}）` : ''}・CT ${s.cd}秒` : '常時発動';
+    const meta = s.kind === 'active' ? `つかうMP ${mp}${mp < s.mp ? `（もと ${s.mp}）` : ''}・まち時間 ${s.cd}秒` : 'いつもこうか';
     let act: string;
     if (s.kind === 'active') {
       const btns = Array.from(
         { length: HOTBAR_SIZE },
-        (_, i) => `<button class="sb ${d.hotbar[i] === id ? 'on' : ''}" data-act="slot" data-arg="${id}:${i}" title="スロット${i + 1}にセット">${i + 1}</button>`,
+        (_, i) => `<button class="sb ${d.hotbar[i] === id ? 'on' : ''}" data-act="slot" data-arg="${id}:${i}" title="ボタン${i + 1}にセット">${i + 1}</button>`,
       ).join('');
-      act = `<div class="slotlbl">${block ?? 'セット先'}</div><div class="slots">${btns}</div>`;
+      act = `<div class="slotlbl">${block ?? 'ボタンにセット'}</div><div class="slots">${btns}</div>`;
     } else {
-      act = block ? `<span class="lock">習得済み<br>（${block.replace('ので使えない', 'ので無効')}）</span>` : `<span class="done">習得済み</span>`;
+      act = block ? `<span class="lock">おぼえた<br>（${block}）</span>` : `<span class="done">おぼえた</span>`;
     }
     return `
       <div class="skill learned ${carried && !block ? '' : 'shelved'}">
         <div class="sicon">${s.icon}</div>
         <div class="sinfo">
-          <div class="sname"><span class="slv">Lv${s.lv}</span>${s.name}<span class="tag ${s.kind}">${s.kind === 'active' ? 'アクティブ' : 'パッシブ'}</span></div>
+          <div class="sname"><span class="slv">Lv${s.lv}</span>${s.name}<span class="tag ${s.kind}">${s.kind === 'active' ? 'つかう' : 'いつも'}</span></div>
           <div class="smeta">${meta}</div>
           <div class="sdesc">${s.desc}</div>
         </div>
@@ -459,12 +453,12 @@ export class UI {
     }).join('');
     // 効果がないときだけ、その理由を知らせる
     let state = '';
-    if (sealedBook(g.data, b.id)) state = '<span class="lock">本の力が奪われているので効果がない</span>';
-    else if (!carried) state = '<span class="lock">本棚にあるので効果がない</span>';
-    else if (lv < 1) state = '<span class="lock">Lv0なので効果がない。SPでレベルを上げよう</span>';
+    if (sealedBook(g.data, b.id)) state = '<span class="lock">本の力が うばわれて こうかがない</span>';
+    else if (!carried) state = '<span class="lock">本だなに あるので こうかがない</span>';
+    else if (lv < 1) state = '<span class="lock">Lv0なので こうかがない。SPで レベルを上げよう</span>';
     return `
       <div class="effect-card ${b.kind}">
-        <div class="ecur"><div class="elbl">いまの効果</div><div class="eval">${cur}</div>${b.stat?.key === 'luck' ? `<div class="elbl">運の合計 ${g.stat('luck')}：${luckText(g.stat('luck'))}</div>` : ''}${state}</div>
+        <div class="ecur"><div class="elbl">いまの こうか</div><div class="eval">${cur}</div>${b.stat?.key === 'luck' ? `<div class="elbl">うんの合計 ${g.stat('luck')}：${luckText(g.stat('luck'))}</div>` : ''}${state}</div>
         <ul class="elv">${rows}</ul>
       </div>`;
   }
@@ -484,7 +478,7 @@ export class UI {
       'menu',
       `<div class="panel book-panel">
         <div class="phead">
-          <div class="tabs mtabs">${tabBtn('book', '📖 スキルブック')}${tabBtn('codex', '🗂️ 索引')}${tabBtn('equip', '🛡️ 装備')}${tabBtn('items', '🧪 アイテム')}</div>
+          <div class="tabs mtabs">${tabBtn('book', '📖 スキルブック')}${tabBtn('codex', '🗂️ ずかん')}${tabBtn('equip', '🛡️ そうび')}${tabBtn('items', '🧪 アイテム')}</div>
           ${stats}
           <button class="x" data-act="close">✕</button>
         </div>
@@ -526,10 +520,10 @@ export class UI {
       return r ? `${p}／${REQUEST_NPC_NAME[r.npc]}` : p;
     };
     const place = (b: BookDef) =>
-      b.source === 'dungeon' ? `宝箱・危険度${b.minFloor}〜` : b.source === 'start' ? '忘れられた書庫' : b.minFloor > 0 ? `道具屋・危険度${b.minFloor}〜` : '道具屋';
+      b.source === 'dungeon' ? `宝箱・きけんど${b.minFloor}〜` : b.source === 'start' ? 'わすれられた書庫' : b.minFloor > 0 ? `道具屋・きけんど${b.minFloor}〜` : '道具屋';
     const entry = (b: BookDef) =>
       d.codex.includes(b.id)
-        ? `<li class="cx on" style="--c:${b.color}" title="${b.desc}"><span class="bk" style="--c:${b.color}"></span><span class="cn">${b.name}</span><small>${d.books.includes(b.id) ? `Lv${g.bookLv(b.id)}/${bookMaxLv(b)}` : '手放した'}</small></li>`
+        ? `<li class="cx on" style="--c:${b.color}" title="${b.desc}"><span class="bk" style="--c:${b.color}"></span><span class="cn">${b.name}</span><small>${d.books.includes(b.id) ? `Lv${g.bookLv(b.id)}/${bookMaxLv(b)}` : '手ばなした'}</small></li>`
         : `<li class="cx"><span class="bk"></span><span class="cn">？？？<em>${TIER_NAME[b.tier]}</em></span><small>${where(b)}</small></li>`;
     const group = (title: string, list: BookDef[]) => {
       const got = list.filter((b) => d.codex.includes(b.id)).length;
@@ -540,10 +534,10 @@ export class UI {
     return `
         <div class="codex">
           <div class="cx-story"><div class="cx-ch">${st?.chapter ?? ''}</div><div class="cx-goal">📖 ${st?.goal ?? ''}</div></div>
-          <div class="cx-count"><span>写した本 <b>${n}</b> / ${all}</span><div class="cx-bar"><i style="width:${((n / all) * 100).toFixed(1)}%"></i></div></div>
+          <div class="cx-count"><span>うつした本 <b>${n}</b> / ${all}</span><div class="cx-bar"><i style="width:${((n / all) * 100).toFixed(1)}%"></i></div></div>
           <ul class="cx-frag">${FRAGMENTS.map((f) => (d.seen.includes(f.scene) ? `<li class="on">${f.text}</li>` : `<li>？？？<small>${f.hint}</small></li>`)).join('')}</ul>
           <div class="cx-body">
-            ${(['sword', 'magic', 'shield'] as School[]).map((s) => group(`${SCHOOL_NAME[s]}の技`, tech(s))).join('')}
+            ${(['sword', 'magic', 'shield'] as School[]).map((s) => group(`${SCHOOL_NAME[s]}のわざ`, tech(s))).join('')}
           </div>
           <div class="cx-body stat">
             ${STATS.map((s) => group(`${STAT_ICON[s]} ${STAT_NAME[s]}`, stat(s))).join('')}
@@ -566,7 +560,7 @@ export class UI {
     this.open(
       'talk',
       `<div class="talk ${scene.dark ? 'dark' : ''}" data-act="next">
-        <button class="tskip sub" data-act="skip">飛ばす <small>[Esc]</small></button>
+        <button class="tskip sub" data-act="skip">とばす <small>[Esc]</small></button>
         <div class="tbox">
           <div class="tface"><canvas width="192" height="192"></canvas><span class="ticon"></span></div>
           <div class="tmain"><div class="tname"></div><div class="ttext"></div></div>
@@ -665,8 +659,8 @@ export class UI {
     const d = g.data;
     const p = g.player;
     const items = [
-      { id: 'potion', icon: '🧪', name: '回復薬', key: 'Q', desc: '体力を50回復する。', have: d.potions, now: `体力 ${Math.ceil(p.hp)} / ${MAX_HP}`, full: p.hp >= MAX_HP, fullTxt: '体力は満タン' },
-      { id: 'ether', icon: '💧', name: 'エーテル', key: 'R', desc: 'MPを50回復する。', have: d.ethers, now: `MP ${Math.floor(p.mp)} / ${MAX_MP}`, full: p.mp >= MAX_MP, fullTxt: 'MPは満タン' },
+      { id: 'potion', icon: '🧪', name: 'かいふく薬', key: 'Q', desc: 'HPを 50 かいふく。', have: d.potions, now: `HP ${Math.ceil(p.hp)} / ${MAX_HP}`, full: p.hp >= MAX_HP, fullTxt: 'HPは まんたん' },
+      { id: 'ether', icon: '💧', name: 'エーテル', key: 'R', desc: 'MPを 50 かいふく。', have: d.ethers, now: `MP ${Math.floor(p.mp)} / ${MAX_MP}`, full: p.mp >= MAX_MP, fullTxt: 'MPは まんたん' },
     ];
     const rows = items
       .map((it) => {
@@ -675,10 +669,10 @@ export class UI {
             ? '<span class="lock">持っていない</span>'
             : it.full
               ? `<span class="done">${it.fullTxt}</span>`
-              : `<button data-act="use" data-arg="${it.id}">使う</button>`;
+              : `<button data-act="use" data-arg="${it.id}">つかう</button>`;
         return `<div class="srow ${it.have <= 0 ? 'learned' : ''}">
           <div class="sicon">${it.icon}</div>
-          <div class="sinfo"><div class="sname">${it.name} <small>×${it.have}</small><span class="ikey">[${it.key}]</span></div><div class="sdesc">${it.desc}<br><small>いまの${it.now}</small></div></div>
+          <div class="sinfo"><div class="sname">${it.name} <small>×${it.have}</small><span class="ikey">[${it.key}]</span></div><div class="sdesc">${it.desc}<br><small>いまの ${it.now}</small></div></div>
           <div class="sact">${act}</div>
         </div>`;
       })
@@ -698,8 +692,8 @@ export class UI {
       STATS.map((k) => {
         const v = g.stat(k);
         const eq = fromEq(k);
-        return `<span class="${v > g.baseStat(k) ? 'up' : ''}" ${k === 'luck' ? `title="${luckText(v)}"` : ''}>${STAT_ICON[k]} ${STAT_NAME[k]} <b>+${v}</b>${eq > 0 ? `<small class="peq">装備 +${eq}</small>` : ''}</span>`;
-      }).join('') + `<span class="luckfx">受けるダメージ -${cut}%　${luckText(g.stat('luck'))}</span>`
+        return `<span class="${v > g.baseStat(k) ? 'up' : ''}" ${k === 'luck' ? `title="${luckText(v)}"` : ''}>${STAT_ICON[k]} ${STAT_NAME[k]} <b>+${v}</b>${eq > 0 ? `<small class="peq">そうび +${eq}</small>` : ''}</span>`;
+      }).join('') + `<span class="luckfx">うけるダメージ -${cut}%　${luckText(g.stat('luck'))}</span>`
     );
   }
 
@@ -715,17 +709,17 @@ export class UI {
       const learnable = lv < max && d.sp >= lvUpCost(lv);
       return `<li class="${b.id === this.bookSel ? 'sel' : ''}" data-act="book" data-arg="${b.id}">
           <span class="bk" style="--c:${b.color}"></span><span class="bn">${b.name}<i class="kmini ${b.kind}">${BOOK_KIND_NAME[b.kind]}</i></span>
-          ${learnable ? '<span class="dot" title="レベルを上げられる"></span>' : ''}<small>${sealedBook(d, b.id) ? '<i class="spare sealed">奪われた</i>' : g.sparesOf(b.id) ? `<i class="spare">予備${g.sparesOf(b.id)}</i>` : ''}Lv${lv}/${max}</small></li>`;
+          ${learnable ? '<span class="dot" title="レベルを 上げられる"></span>' : ''}<small>${sealedBook(d, b.id) ? '<i class="spare sealed">うばわれた</i>' : g.sparesOf(b.id) ? `<i class="spare">スペア${g.sparesOf(b.id)}</i>` : ''}Lv${lv}/${max}</small></li>`;
     };
     const inBag = d.carried.map(bookById);
     const list = `<li class="group">🎒 かばん ${inBag.length} / ${MAX_CARRY}</li>` + inBag.map(item).join('');
     const detail = this.bookSel
       ? this.bookDetail(bookById(this.bookSel))
       : canRead(d)
-        ? '<p class="note">かばんに本が入っていない。家の本棚で本をかばんに入れよう。</p>'
-        : '<p class="note">本を一冊も持っていない。あなたは、どんな本を読んでも技を覚えられない。</p>';
+        ? '<p class="note">かばんに 本が ないよ。家の 本だなで 入れよう。</p>'
+        : '<p class="note">本を 1さつも 持っていない。あなたは どんな本を 読んでも わざを おぼえられない。</p>';
     const slots = d.hotbar
-      .map((id, i) => `<div class="hslot"><span class="k">${i + 1}</span>${id ? `${SKILLS[id].icon} ${SKILLS[id].name}` : '<em>空き</em>'}</div>`)
+      .map((id, i) => `<div class="hslot"><span class="k">${i + 1}</span>${id ? `${SKILLS[id].icon} ${SKILLS[id].name}` : '<em>あき</em>'}</div>`)
       .join('');
     return `
         <div class="book-body">
@@ -736,7 +730,7 @@ export class UI {
             ${detail}
           </div>
         </div>
-        <div class="hotbar-edit"><span class="hl">ホットバー</span>${slots}</div>`;
+        <div class="hotbar-edit"><span class="hl">わざボタン</span>${slots}</div>`;
   }
 
   /** スキルブックの右側：選んだ本の詳細 */
@@ -761,13 +755,13 @@ export class UI {
     const wt = book.school ? SCHOOL_WEAPON[book.school] : null;
     // 使える武器を装備していないときだけ知らせる
     const need = wt && g.weaponType !== wt
-      ? `<div class="wneed ng">${WEAPON_TYPE_ICON[wt]} ${WEAPON_TYPE_NAME[wt]}を装備しているときだけ使える</div>`
+      ? `<div class="wneed ng">${WEAPON_TYPE_ICON[wt]} ${WEAPON_TYPE_NAME[wt]}を そうびすると 使えるよ</div>`
       : '';
     const body = book.kind === 'tech' ? need + book.skills.map((id) => this.skillCard(id)).join('') : this.effectCard(book);
     const head = `<div class="bhead" style="--c:${book.color}">
               <h3>${book.name}<span class="ktag ${book.kind}">${bookTag(book)}</span><span class="blv">Lv ${lv} / ${max}</span></h3><p>${book.desc}</p>
               <div class="lvrow"><div class="lvtrack">${track}</div><div class="lvact">${lvAct}</div></div>
-              ${g.sparesOf(book.id) ? `<div class="lvnext">同じ本の予備が <b>${g.sparesOf(book.id)}冊</b> ある（道具屋で ${sellPrice(book)} G で売れる）</div>` : ''}
+              ${g.sparesOf(book.id) ? `<div class="lvnext">同じ本の スペアが <b>${g.sparesOf(book.id)}さつ</b> ある（道具屋で ${sellPrice(book)} G で 売れる）</div>` : ''}
             </div>`;
     return head + body;
   }
@@ -782,7 +776,7 @@ export class UI {
     const a = armorById(d.armor);
     const wp = g.plusOf(w.id);
     const ap = g.plusOf(a.id);
-    const plusTxt = (p: number) => `<span class="eplus">鍛冶 +${p} / ${MAX_PLUS}</span>`;
+    const plusTxt = (p: number) => `<span class="eplus">きたえ +${p} / ${MAX_PLUS}</span>`;
     const card = (slot: string, icon: string, name: string, plus: number, stat: string, fx: string | undefined, desc: string) => `
       <div class="eqcard">
         <div class="eslot">${slot}</div>
@@ -797,12 +791,12 @@ export class UI {
     return `
         <div class="equip-body">
           <section>
-            <h4>武器</h4>
-            ${card('武器', w.icon, w.name, wp, weaponStatText(w, wp), w.effect && WEAPON_EFFECT_TEXT[w.effect], w.desc)}
+            <h4>ぶき</h4>
+            ${card('ぶき', w.icon, w.name, wp, weaponStatText(w, wp), w.effect && WEAPON_EFFECT_TEXT[w.effect], w.desc)}
           </section>
           <section>
-            <h4>防具</h4>
-            ${card('防具', a.icon, a.name, ap, `防御力 +${armorDef(a, ap)}`, a.effect && ARMOR_EFFECT_TEXT[a.effect], a.desc)}
+            <h4>ぼうぐ</h4>
+            ${card('ぼうぐ', a.icon, a.name, ap, `ぼうぎょ +${armorDef(a, ap)}`, a.effect && ARMOR_EFFECT_TEXT[a.effect], a.desc)}
           </section>
         </div>
 `;
@@ -821,15 +815,15 @@ export class UI {
               const sk = SKILLS[id];
               const l = d.learned.includes(id);
               return l
-                ? `<span class="sk on" title="${sk.name}（覚えている）">${sk.icon}${sk.name}</span>`
-                : `<span class="sk" title="Lv${sk.lv}で覚える">❔？？？</span>`;
+                ? `<span class="sk on" title="${sk.name}（おぼえている）">${sk.icon}${sk.name}</span>`
+                : `<span class="sk" title="Lv${sk.lv}でおぼえる">❔？？？</span>`;
             })
             .join('')
-        : `<span class="sk ${lv >= 1 ? 'on' : ''}">${lv >= 1 ? this.bookEffect(b) : '効果なし（Lv0）'}</span>`;
+        : `<span class="sk ${lv >= 1 ? 'on' : ''}">${lv >= 1 ? this.bookEffect(b) : 'こうかなし（Lv0）'}</span>`;
     const btn = carried
-      ? `<button class="sub" data-act="store" data-arg="${b.id}">本棚にしまう</button>`
-      : `<button data-act="carry" data-arg="${b.id}" ${full ? 'disabled' : ''}>かばんに入れる</button>`;
-    const name = `${b.name} <small class="blv">Lv${lv}/${bookMaxLv(b)}</small><span class="ktag ${b.kind}">${bookTag(b)}</span>${spares ? `<i class="spare">予備${spares}</i>` : ''}`;
+      ? `<button class="sub" data-act="store" data-arg="${b.id}">本だなへ</button>`
+      : `<button data-act="carry" data-arg="${b.id}" ${full ? 'disabled' : ''}>かばんへ</button>`;
+    const name = `${b.name} <small class="blv">Lv${lv}/${bookMaxLv(b)}</small><span class="ktag ${b.kind}">${bookTag(b)}</span>${spares ? `<i class="spare">スペア${spares}</i>` : ''}`;
     return `<div class="bcard" style="--c:${b.color}">
       <div class="spine"></div>
       <div class="binfo"><div class="bname">${name}</div><div class="bskills">${skills}</div></div>
@@ -846,27 +840,27 @@ export class UI {
     const full = bag.length >= MAX_CARRY;
     const bagHtml =
       bag.map((b) => this.shelfCard(b, true, full)).join('') +
-      Array.from({ length: MAX_CARRY - bag.length }, () => '<div class="bcard empty">空き</div>').join('');
+      Array.from({ length: MAX_CARRY - bag.length }, () => '<div class="bcard empty">あき</div>').join('');
     // 未鑑定の本も本棚に並べる（正体が分かるまでかばんには入れられない）
     const unidHtml = d.cursed
       .map((c) => {
         const b = bookById(c.book);
         return `<div class="bcard cursed" style="--c:${UNIDENTIFIED_COLOR}">
       <div class="spine"></div>
-      <div class="binfo"><div class="bname">${UNIDENTIFIED_NAME}<span class="ktag unid">正体不明</span></div><div class="bskills"><span class="sk">${appraiseHint(b)}を秘めているようだ</span></div></div>
-      <div class="bact"><small class="unid-hint">道具屋で鑑定</small></div>
+      <div class="binfo"><div class="bname">${UNIDENTIFIED_NAME}<span class="ktag unid">わからない</span></div><div class="bskills"><span class="sk">${appraiseHint(b)}を かんじる</span></div></div>
+      <div class="bact"><small class="unid-hint">道具屋で しらべる</small></div>
     </div>`;
       })
       .join('');
-    const shelfHtml = shelf.length || unidHtml ? shelf.map((b) => this.shelfCard(b, false, full)).join('') + unidHtml : '<p class="note">本棚は空っぽだ。</p>';
+    const shelfHtml = shelf.length || unidHtml ? shelf.map((b) => this.shelfCard(b, false, full)).join('') + unidHtml : '<p class="note">本だなは 空っぽだ。</p>';
     this.open(
       'shelf',
       `<div class="panel shelf-panel">
-        <div class="phead"><h2>📚 本棚</h2><button class="x" data-act="close">✕</button></div>
-        <p class="note">持ち歩けるスキルブックは${MAX_CARRY}冊まで。本棚にある本のスキルは使えない。${d.cursed.length ? `<br>未鑑定の本は、町の道具屋で鑑定するまで使えない。` : ''}</p>
+        <div class="phead"><h2>📚 本だな</h2><button class="x" data-act="close">✕</button></div>
+        <p class="note">持ち歩ける本は ${MAX_CARRY}さつまで。本だなにある本は 使えないよ。${d.cursed.length ? `<br>なぞの本は 道具屋で しらべてもらうと 使えるようになるよ。` : ''}</p>
         <div class="shelf-body">
           <section><h4>🎒 かばん（持ち歩く本）</h4>${bagHtml}</section>
-          <section><h4>📚 本棚</h4>${shelfHtml}</section>
+          <section><h4>📚 本だな</h4>${shelfHtml}</section>
         </div>
       </div>`,
       (act, arg) => {
@@ -889,7 +883,7 @@ export class UI {
       'box',
       `<div class="panel book-panel box-panel">
         <div class="phead"><h2>📦 ボックス</h2><button class="x" data-act="close">✕</button></div>
-        <div class="tabs">${tabBtn('equip', '🛡️ 装備')}${tabBtn('mats', '🪨 鉱石・素材')}</div>
+        <div class="tabs">${tabBtn('equip', '🛡️ そうび')}${tabBtn('mats', '🪨 こうせき・そざい')}</div>
         ${mats ? '' : `<div class="bparams">${this.menuParams()}</div>`}
         <div class="book-body">
           <ul class="book-list">${list}</ul>
@@ -923,7 +917,7 @@ export class UI {
     const prev = k === 'weapon' ? weaponById(d.weapon) : armorById(d.armor);
     g.equip(k, id);
     const now = k === 'weapon' ? weaponById(d.weapon) : armorById(d.armor);
-    if (now.id === id && prev.id !== id) this.log(`${eqName(now.name, g.plusOf(now.id))}を装備し、${eqName(prev.name, g.plusOf(prev.id))}をボックスにしまった。`);
+    if (now.id === id && prev.id !== id) this.log(`${eqName(now.name, g.plusOf(now.id))}を そうびし、${eqName(prev.name, g.plusOf(prev.id))}を ボックスにしまった。`);
   }
 
   /** ボックスの「装備」タブ：一覧と、選んだ品の詳細 */
@@ -943,13 +937,13 @@ export class UI {
 
     const item = (key: string, icon: string, name: string, plus: number, stat: string, worn: boolean) =>
       `<li class="${key === this.boxSel ? 'sel' : ''}" data-act="sel" data-arg="${key}">
-          <span class="eqi">${icon}</span><span class="bn">${eqName(name, plus)}${worn ? '<i class="eqtag">装備中</i>' : ''}</span><small>${stat}</small></li>`;
+          <span class="eqi">${icon}</span><span class="bn">${eqName(name, plus)}${worn ? '<i class="eqtag">そうび中</i>' : ''}</span><small>${stat}</small></li>`;
     const wItem = (x: WeaponDef, worn: boolean) => item(`weapon:${x.id}`, x.icon, x.name, g.plusOf(x.id), weaponStatText(x, g.plusOf(x.id)), worn);
-    const aItem = (x: ArmorDef, worn: boolean) => item(`armor:${x.id}`, x.icon, x.name, g.plusOf(x.id), `防御力 +${armorDef(x, g.plusOf(x.id))}`, worn);
+    const aItem = (x: ArmorDef, worn: boolean) => item(`armor:${x.id}`, x.icon, x.name, g.plusOf(x.id), `ぼうぎょ +${armorDef(x, g.plusOf(x.id))}`, worn);
     const list =
-      `<li class="group">身につけている装備</li>${wItem(cw, true)}${aItem(ca, true)}` +
-      `<li class="group">📦 武器（${boxW.length}）</li>${boxW.map((x) => wItem(x, false)).join('') || '<li class="none">しまってある武器はない</li>'}` +
-      `<li class="group">📦 防具（${boxA.length}）</li>${boxA.map((x) => aItem(x, false)).join('') || '<li class="none">しまってある防具はない</li>'}`;
+      `<li class="group">いまの そうび</li>${wItem(cw, true)}${aItem(ca, true)}` +
+      `<li class="group">📦 ぶき（${boxW.length}）</li>${boxW.map((x) => wItem(x, false)).join('') || '<li class="none">しまっている ぶきはない</li>'}` +
+      `<li class="group">📦 ぼうぐ（${boxA.length}）</li>${boxA.map((x) => aItem(x, false)).join('') || '<li class="none">しまっている ぼうぐはない</li>'}`;
 
     return { list, detail: this.boxDetail(this.boxSel, cw, cwp, ca, cap) };
   }
@@ -964,11 +958,11 @@ export class UI {
     const item = (key: string, icon: string, name: string, n: number) =>
       `<li class="matrow ${key === this.boxMatSel ? 'sel' : ''}" data-act="sel" data-arg="${key}"><span class="eqi">${icon}</span><span class="bn">${name}</span><b class="num">×${n}</b></li>`;
     const list =
-      `<li class="group">🪨 鉱石</li>${ores.map((x) => item(`ore:${x.id}`, x.icon, x.name, g.oreOf(x.id))).join('') || '<li class="none">持っている鉱石はない</li>'}` +
-      `<li class="group">🦴 魔物の素材</li>${mats.map((x) => item(`mat:${x.id}`, x.icon, x.name, g.matOf(x.id))).join('') || '<li class="none">持っている素材はない</li>'}`;
+      `<li class="group">🪨 こうせき</li>${ores.map((x) => item(`ore:${x.id}`, x.icon, x.name, g.oreOf(x.id))).join('') || '<li class="none">こうせきを 持っていない</li>'}` +
+      `<li class="group">🦴 まものの そざい</li>${mats.map((x) => item(`mat:${x.id}`, x.icon, x.name, g.matOf(x.id))).join('') || '<li class="none">そざいを 持っていない</li>'}`;
     const detail = this.boxMatSel
       ? this.boxMatDetail(this.boxMatSel)
-      : '<p class="note">鉱石も素材も、まだ持っていない。鉱石は鉱脈や宝箱から、素材は魔物から手に入る。</p>';
+      : '<p class="note">こうせきも そざいも まだ ないよ。こうせきは 光る岩や宝箱から、そざいは まものから 手に入るよ。</p>';
     return { list, detail };
   }
 
@@ -980,14 +974,14 @@ export class UI {
     const isOre = kind === 'ore';
     const x = isOre ? oreById(id) : matById(id);
     const have = isOre ? g.oreOf(x.id) : g.matOf(x.id);
-    const from = isOre ? `危険度${oreById(id).minFloor}以上の階の鉱脈・魔物・宝箱` : `${enemyDef(matById(id).enemy).name}を倒すと、ときどき落とす`;
+    const from = isOre ? `きけんど${oreById(id).minFloor}以上の 光る岩・まもの・宝箱` : `${enemyDef(matById(id).enemy).name}を たおすと ときどき おとす`;
     const chip = (n: number) => `<span class="oreneed ${have >= n ? 'ok' : 'short'}">${x.icon} ${have}/${n}</span>`;
     const row = (icon: string, name: string, right: string, cls = '') => `<li class="${cls}"><span class="eqi">${icon}</span><span>${name}</span>${right}</li>`;
 
     const forge = isOre
       ? Array.from({ length: MAX_PLUS }, (_, p) => ({ p, need: forgeOre(p) }))
           .filter(({ need }) => need.ore.id === x.id)
-          .map(({ p, need }) => row('⚒️', `装備を +${p + 1} に鍛える`, chip(need.n)))
+          .map(({ p, need }) => row('⚒️', `そうびを +${p + 1} に きたえる`, chip(need.n)))
           .join('')
       : '';
     // 作り方をまだ教わっていない装備は名前を伏せる
@@ -995,18 +989,18 @@ export class UI {
       .map((e) => ({ e, n: e.craft?.[isOre ? 'ores' : 'mats'][x.id] ?? 0 }))
       .filter(({ n }) => n > 0)
       .map(({ e, n }) => {
-        if (d.weapons.includes(e.id) || d.armors.includes(e.id)) return row(e.icon, e.name, '<span class="done">作成済み</span>');
-        if (d.maxFloor < e.minFloor) return row('❔', '？？？', `<span class="lock">危険度${e.minFloor}の階に到達で作り方が分かる</span>`, 'locked');
+        if (d.weapons.includes(e.id) || d.armors.includes(e.id)) return row(e.icon, e.name, '<span class="done">つくった！</span>');
+        if (d.maxFloor < e.minFloor) return row('❔', '？？？', `<span class="lock">きけんど${e.minFloor}に 行くと 作り方がわかる</span>`, 'locked');
         return row(e.icon, e.name, chip(n));
       })
       .join('');
     return `<div class="bhead" style="--c:${x.color[1]}">
               <h3><span class="eqi">${x.icon}</span>${x.name}<span class="blv">×${have}</span></h3>
               <p>${x.desc}</p>
-              <p>手に入れ方：${from}</p>
+              <p>とり方：${from}</p>
             </div>
-            ${forge ? `<h4>鍛冶場で鍛える</h4><ul class="matuse">${forge}</ul>` : ''}
-            ${craft ? `<h4>装備作成で作る</h4><ul class="matuse">${craft}</ul>` : ''}`;
+            ${forge ? `<h4>そうびを きたえる</h4><ul class="matuse">${forge}</ul>` : ''}
+            ${craft ? `<h4>そうびを つくる</h4><ul class="matuse">${craft}</ul>` : ''}`;
   }
 
   /** ボックスの右側：選んだ装備の詳細と、いまの装備との比べ */
@@ -1017,7 +1011,7 @@ export class UI {
     const x = isW ? weaponById(id) : armorById(id);
     const p = g.plusOf(x.id);
     const worn = x.id === (isW ? cw.id : ca.id);
-    const stat = isW ? `${WEAPON_TYPE_ICON[(x as WeaponDef).type]} ${weaponStatText(x as WeaponDef, p)}` : `防御力 +${armorDef(x as ArmorDef, p)}`;
+    const stat = isW ? `${WEAPON_TYPE_ICON[(x as WeaponDef).type]} ${weaponStatText(x as WeaponDef, p)}` : `ぼうぎょ +${armorDef(x as ArmorDef, p)}`;
     const fx = isW ? (x as WeaponDef).effect && WEAPON_EFFECT_TEXT[(x as WeaponDef).effect!] : (x as ArmorDef).effect && ARMOR_EFFECT_TEXT[(x as ArmorDef).effect!];
 
     // いまの装備と比べたパラメタの増減と、武器の種類が変わるときに使える技の系統
@@ -1031,18 +1025,18 @@ export class UI {
         .join('');
       const techOf = (t: WeaponType) => {
         const sc = (Object.keys(SCHOOL_WEAPON) as School[]).find((k) => SCHOOL_WEAPON[k] === t)!;
-        return sc === 'magic' ? SCHOOL_NAME[sc] : `${SCHOOL_NAME[sc]}の技`;
+        return sc === 'magic' ? SCHOOL_NAME[sc] : `${SCHOOL_NAME[sc]}のわざ`;
       };
       const t = isW ? (x as WeaponDef).type : null;
-      const swap = t && t !== cw.type ? `<span class="cmp swap">${WEAPON_TYPE_ICON[t]} ${techOf(t)}が使えるようになる（${techOf(cw.type)}は使えなくなる）</span>` : '';
+      const swap = t && t !== cw.type ? `<span class="cmp swap">${WEAPON_TYPE_ICON[t]} ${techOf(t)}が 使える（${techOf(cw.type)}は 使えない）</span>` : '';
       const now = isW ? eqName(cw.name, cwp) : eqName(ca.name, cap);
-      cmp = `<h4>いまの装備（${now}）と比べると</h4><div class="cmps">${chips || '<span class="cmp">パラメタは変わらない</span>'}${swap}</div>`;
+      cmp = `<h4>いまの そうび（${now}）と くらべると</h4><div class="cmps">${chips || '<span class="cmp">のうりょくは 同じ</span>'}${swap}</div>`;
     }
-    const act = worn ? '<span class="done">装備中</span>' : `<button data-act="equip" data-arg="${key}">装備する</button>`;
+    const act = worn ? '<span class="done">そうび中</span>' : `<button data-act="equip" data-arg="${key}">そうびする</button>`;
     return `<div class="bhead">
-              <h3><span class="eqi">${x.icon}</span>${eqName(x.name, p)}<span class="blv">${isW ? '武器' : '防具'}</span></h3>
+              <h3><span class="eqi">${x.icon}</span>${eqName(x.name, p)}<span class="blv">${isW ? 'ぶき' : 'ぼうぐ'}</span></h3>
               <p>${x.desc}</p>
-              <div class="lvrow"><div class="estat">${stat}<span class="eplus">鍛冶 +${p} / ${MAX_PLUS}</span></div><div class="lvact">${act}</div></div>
+              <div class="lvrow"><div class="estat">${stat}<span class="eplus">きたえ +${p} / ${MAX_PLUS}</span></div><div class="lvact">${act}</div></div>
               ${fx ? `<div class="efx">✨ ${fx}</div>` : ''}
             </div>
             ${cmp}`;
@@ -1063,8 +1057,8 @@ export class UI {
     if (!s) return panel;
     const win =
       s.shop === shop
-        ? `<div class="salewin">🏷️ 本日限りのセール！ <b>${s.name}</b>が<b>${offText(s.off)}</b>！</div>`
-        : `<div class="salewin other">🏷️ 今日は${s.shop === 'shop' ? '道具屋' : '武器防具屋'}で${s.name}が${offText(s.off)}らしい。</div>`;
+        ? `<div class="salewin">🏷️ きょうだけ セール！ <b>${s.name}</b>が<b>${offText(s.off)}</b>！</div>`
+        : `<div class="salewin other">🏷️ きょうは ${s.shop === 'shop' ? '道具屋' : 'ぶき・ぼうぐ屋'}で ${s.name}が ${offText(s.off)} らしい。</div>`;
     return `<div class="modal-stack">${win}${panel}</div>`;
   }
 
@@ -1075,31 +1069,31 @@ export class UI {
     const g = this.game;
     const d = g.data;
     const items = [
-      { id: 'potion', icon: '🧪', name: '回復薬', desc: '体力を50回復する。[Q]で使用', price: 30, have: d.potions },
-      { id: 'ether', icon: '💧', name: 'エーテル', desc: 'MPを50回復する。[R]で使用', price: 40, have: d.ethers },
+      { id: 'potion', icon: '🧪', name: 'かいふく薬', desc: 'HPを 50 かいふく。[Q]でつかう', price: 30, have: d.potions },
+      { id: 'ether', icon: '💧', name: 'エーテル', desc: 'MPを 50 かいふく。[R]でつかう', price: 40, have: d.ethers },
     ];
     const itemRows = items
       .map(
         (it) => `<div class="srow">
           <div class="sicon">${it.icon}</div>
-          <div class="sinfo"><div class="sname">${it.name} <small>所持 ${it.have}</small></div><div class="sdesc">${it.desc}</div></div>
+          <div class="sinfo"><div class="sname">${it.name} <small>もち数 ${it.have}</small></div><div class="sdesc">${it.desc}</div></div>
           <div class="sact"><button data-act="buy" data-arg="${it.id}" ${d.gold >= g.priceOf('item', it.price) ? '' : 'disabled'}>${this.priceHtml('item', it.price)}</button></div>
         </div>`,
       )
       .join('');
     const bookRow = (b: BookDef) => {
-        const owned = d.books.includes(b.id);
-        const locked = d.maxFloor < b.minFloor;
-        const act = owned
-          ? '<span class="done">購入済み</span>'
-          : !canRead(d)
-          ? '<span class="lock">いまのあなたには<br>読めない</span>'
-          : locked
-            ? `<span class="lock">危険度${b.minFloor}の階に<br>到達で入荷</span>`
-            : `<button data-act="buybook" data-arg="${b.id}" ${d.gold >= g.priceOf('book', b.price) ? '' : 'disabled'}>${this.priceHtml('book', b.price)}</button>`;
-        return `<div class="srow ${owned ? 'learned' : ''}">
+      const owned = d.books.includes(b.id);
+      const locked = d.maxFloor < b.minFloor;
+      const act = owned
+        ? '<span class="done">もっている</span>'
+        : !canRead(d)
+        ? '<span class="lock">いまの あなたには<br>読めない</span>'
+        : locked
+          ? `<span class="lock">きけんど${b.minFloor}に<br>行くと 入る</span>`
+          : `<button data-act="buybook" data-arg="${b.id}" ${d.gold >= g.priceOf('book', b.price) ? '' : 'disabled'}>${this.priceHtml('book', b.price)}</button>`;
+      return `<div class="srow ${owned ? 'learned' : ''}">
           <div class="sicon book" style="--c:${b.color}">📕</div>
-          <div class="sinfo"><div class="sname">${b.name}<span class="ktag ${b.kind}">${bookTag(b)}</span></div><div class="sdesc">${b.desc}<br><small>${b.kind === 'tech' ? '収録' : '効果'}: ${locked ? '？？？' : bookSummary(b)}</small></div></div>
+          <div class="sinfo"><div class="sname">${b.name}<span class="ktag ${b.kind}">${bookTag(b)}</span></div><div class="sdesc">${b.desc}<br><small>${b.kind === 'tech' ? 'わざ' : 'こうか'}: ${locked ? '？？？' : bookSummary(b)}</small></div></div>
           <div class="sact">${act}</div>
         </div>`;
     };
@@ -1111,48 +1105,48 @@ export class UI {
         .map(bookRow)
         .join('');
     const tabBtn = (id: ShopTab, label: string) => `<button class="tab ${this.shopTab === id ? 'on' : ''}" data-act="tab" data-arg="${id}">${label}</button>`;
-    const tabs = `<div class="tabs">${tabBtn('buy', '🛒 買う')}${tabBtn('sell', '💰 本を売る')}${tabBtn('appraise', `🔍 鑑定${d.cursed.length ? ` (${d.cursed.length})` : ''}`)}</div>`;
+    const tabs = `<div class="tabs">${tabBtn('buy', '🛒 かう')}${tabBtn('sell', '💰 本を売る')}${tabBtn('appraise', `🔍 本しらべ${d.cursed.length ? ` (${d.cursed.length})` : ''}`)}</div>`;
     const buyList = `
-          <h4>道具</h4>${itemRows}
-          <h4>技の書</h4>${bookRows('tech')}
-          <h4>パラメタの書</h4>${bookRows('stat')}
-          <p class="note">上級と二段の書は、ダンジョンの宝箱で見つかるらしい。宝箱の本は、うちで鑑定するまで使えないぜ。</p>`;
+          <h4>どうぐ</h4>${itemRows}
+          <h4>わざの書</h4>${bookRows('tech')}
+          <h4>のうりょくの書</h4>${bookRows('stat')}
+          <p class="note">上級や 二だんの本は 宝箱で 見つかるよ。宝箱の本は「本しらべ」で しらべると 使える。</p>`;
     const sellRow = (b: BookDef) => {
       const price = sellPrice(b);
       const lv = g.bookLv(b.id);
       const spares = g.sparesOf(b.id);
       const sp = spSpent(lv);
-      const where = d.carried.includes(b.id) ? '🎒 かばん' : '📚 本棚';
+      const where = d.carried.includes(b.id) ? '🎒 かばん' : '📚 本だな';
       const confirm = (key: string, label: string) =>
-        this.sellConfirm === key ? `<button class="danger" data-act="sell" data-arg="${key}">本当に売る？<br><small>${price} G</small></button>` : `<button data-act="ask" data-arg="${key}">${label}<br><small>${price} G</small></button>`;
+        this.sellConfirm === key ? `<button class="danger" data-act="sell" data-arg="${key}">ほんとうに 売る？<br><small>${price} G</small></button>` : `<button data-act="ask" data-arg="${key}">${label}<br><small>${price} G</small></button>`;
       let act: string;
-      if (price <= 0) act = '<span class="lock">思い出の本なので<br>売れない</span>';
+      if (price <= 0) act = '<span class="lock">さいしょの本なので<br>売れない</span>';
       else {
         act = '';
-        if (spares > 0) act += `<button data-act="sellspare" data-arg="${b.id}">予備を売る<br><small>${price} G</small></button>`;
-        act += confirm(`main:${b.id}`, spares > 0 ? '使っている本を売る' : '売る');
+        if (spares > 0) act += `<button data-act="sellspare" data-arg="${b.id}">スペアを売る<br><small>${price} G</small></button>`;
+        act += confirm(`main:${b.id}`, spares > 0 ? '使ってる本を売る' : '売る');
       }
       const note =
         price <= 0
           ? ''
           : spares > 0
-            ? `予備が ${spares} 冊ある。予備を売っても今の本はそのまま。`
-            : `${lv > 0 ? `上げるのに使った <b>SP ${sp}</b> が戻り、` : ''}${b.kind === 'tech' ? 'この本で覚えた技は忘れる' : 'この本の効果はなくなる'}。`;
+            ? `スペアが ${spares}さつ ある。スペアを売っても 今の本は そのまま。`
+            : `${lv > 0 ? `使った <b>SP ${sp}</b> が もどり、` : ''}${b.kind === 'tech' ? 'おぼえた わざは わすれる' : 'この本の こうかは なくなる'}。`;
       return `<div class="srow sell">
           <div class="sicon book" style="--c:${b.color}">📕</div>
-          <div class="sinfo"><div class="sname">${b.name}<span class="ktag ${b.kind}">${bookTag(b)}</span>${spares ? `<i class="spare">予備${spares}</i>` : ''}</div><div class="sdesc">Lv${lv}/${bookMaxLv(b)}・${where}<br><small>${note}</small></div></div>
+          <div class="sinfo"><div class="sname">${b.name}<span class="ktag ${b.kind}">${bookTag(b)}</span>${spares ? `<i class="spare">スペア${spares}</i>` : ''}</div><div class="sdesc">Lv${lv}/${bookMaxLv(b)}・${where}<br><small>${note}</small></div></div>
           <div class="sact sellact">${act}</div>
         </div>`;
     };
     const owned = BOOKS.filter((b) => d.books.includes(b.id));
     const sellList = `
-          <p class="note">店の本は売値の半額、ダンジョンの本はパラメタ 300 G・技 500 G。売った本は、また店や宝箱で手に入る。</p>
+          <p class="note">おみせの本は 半額、宝箱の本は のうりょく 300 G・わざ 500 G。売った本は また手に入る。</p>
           ${[...owned.filter((b) => g.sparesOf(b.id) > 0), ...owned.filter((b) => g.sparesOf(b.id) === 0)].map(sellRow).join('')}
-          ${d.cursed.length ? `<p class="note">未鑑定の本（${d.cursed.length}冊）は買い取れない。「鑑定」タブで鑑定してから売ろう。</p>` : ''}`;
+          ${d.cursed.length ? `<p class="note">なぞの本（${d.cursed.length}さつ）は「本しらべ」で しらべてから 売ろう。</p>` : ''}`;
     this.open(
       'shop',
       this.withSale('shop', `<div class="panel shop-panel">
-        <div class="phead"><h2>🏪 道具屋</h2><div class="pstats"><span>所持金 <b>${d.gold}</b> G</span></div><button class="x" data-act="close">✕</button></div>
+        <div class="phead"><h2>🏪 道具屋</h2><div class="pstats"><span>お金 <b>${d.gold}</b> G</span></div><button class="x" data-act="close">✕</button></div>
         <p class="npc">${brLines(SHOP_TALK[this.shopTab])}</p>
         ${this.townFolk('shop')}
         ${tabs}
@@ -1199,14 +1193,14 @@ export class UI {
     const g = this.game;
     const d = g.data;
     const pct = (v: number) => `${Math.round(v * 100)}%`;
-    const defTxt = (v: number) => `防御力 +${v}`;
+    const defTxt = (v: number) => `ぼうぎょ +${v}`;
     const w = weaponById(d.weapon);
     const a = armorById(d.armor);
     const wp = g.plusOf(w.id);
     const ap = g.plusOf(a.id);
-    const eqnow = `<div class="eqnow"><span>装備中</span><b>${w.icon} ${eqName(w.name, wp)}</b><small>${weaponStatText(w, wp)}${w.effect ? `・${WEAPON_EFFECT_TEXT[w.effect]}` : ''}</small><b>${a.icon} ${eqName(a.name, ap)}</b><small>${defTxt(armorDef(a, ap))}${a.effect ? `・${ARMOR_EFFECT_TEXT[a.effect]}` : ''}（いまの被ダメージ -${pct(1 - damageRate(g.stat('def')))}）</small></div>`;
+    const eqnow = `<div class="eqnow"><span>そうび中</span><b>${w.icon} ${eqName(w.name, wp)}</b><small>${weaponStatText(w, wp)}${w.effect ? `・${WEAPON_EFFECT_TEXT[w.effect]}` : ''}</small><b>${a.icon} ${eqName(a.name, ap)}</b><small>${defTxt(armorDef(a, ap))}${a.effect ? `・${ARMOR_EFFECT_TEXT[a.effect]}` : ''}（いまの ダメージ -${pct(1 - damageRate(g.stat('def')))}）</small></div>`;
     const tabBtn = (id: SmithyTab, label: string) => `<button class="tab ${this.smithyTab === id ? 'on' : ''}" data-act="tab" data-arg="${id}">${label}</button>`;
-    const tabs = `<div class="tabs">${tabBtn('shop', '🛒 売り場')}${tabBtn('forge', '🔨 鍛冶場')}${tabBtn('craft', '🔧 装備作成')}${tabBtn('sell', '💰 装備を売る')}</div>`;
+    const tabs = `<div class="tabs">${tabBtn('shop', '🛒 かう')}${tabBtn('forge', '🔨 きたえる')}${tabBtn('craft', '🔧 つくる')}${tabBtn('sell', '💰 売る')}</div>`;
 
     type Item = { kind: 'weapon' | 'armor'; id: string; icon: string; name: string; desc: string; price: number; minFloor: number; craft?: Recipe; fx?: string; stat: (plus: number) => string };
     const items: Item[] = [
@@ -1219,7 +1213,7 @@ export class UI {
     let npc: string;
     let section: (kind: 'weapon' | 'armor') => string;
     if (this.smithyTab === 'shop') {
-      npc = '親方「剣の技は剣、魔術は杖、盾の技は盾を持っていけよ。買った品は、その場で着けていきな。外した品は、家のボックスに届けておく。」';
+      npc = 'おやかた「けんのわざは けん、まほうは つえ、たてのわざは たてを もっていけよ。かった品は、その場で つけていきな。はずした品は、家のボックスに おくるぜ。」';
       section = (kind) =>
         items
           .filter((it) => it.kind === kind && !it.craft)
@@ -1229,21 +1223,21 @@ export class UI {
             const locked = d.maxFloor < it.minFloor;
             const plus = g.plusOf(it.id);
             const act = equipped
-              ? '<span class="done">装備中</span>'
+              ? '<span class="done">そうび中</span>'
               : owned
                 ? '<span class="done">📦 ボックスにある</span>'
                 : locked
-                  ? `<span class="lock">危険度${it.minFloor}の階に<br>到達で入荷</span>`
+                  ? `<span class="lock">きけんど${it.minFloor}から<br>かえる</span>`
                   : `<button data-act="buyeq" data-arg="${it.kind}:${it.id}" ${d.gold >= g.priceOf(it.kind, it.price) ? '' : 'disabled'}>${this.priceHtml(it.kind, it.price)}</button>`;
             return `<div class="srow ${equipped ? 'equipped' : ''}">
               <div class="sicon">${locked ? '❔' : it.icon}</div>
-              <div class="sinfo"><div class="sname">${locked ? '？？？' : eqName(it.name, plus)}<span class="eqstat">${it.stat(plus)}</span></div><div class="sdesc">${locked ? '腕のいい職人が、まだ仕上げている途中だ。' : it.desc}</div></div>
+              <div class="sinfo"><div class="sname">${locked ? '？？？' : eqName(it.name, plus)}<span class="eqstat">${it.stat(plus)}</span></div><div class="sdesc">${locked ? 'うでのいい しょくにんが、いま 作っているところだ。' : it.desc}</div></div>
               <div class="sact">${act}</div>
             </div>`;
           })
           .join('');
     } else if (this.smithyTab === 'craft') {
-      npc = '親方「魔物の素材と鉱石を持ってきな。店には並べられない、とっておきの装備をこしらえてやる。」';
+      npc = 'おやかた「まものの ざいりょうと 石を もってきな。店には おけない、とくべつな そうびを 作ってやる。」';
       const chip = (icon: string, name: string, have: number, n: number) => `<span class="oreneed ${have >= n ? 'ok' : 'short'}">${icon} ${name} ${have}/${n}</span>`;
       section = (kind) =>
         items
@@ -1257,14 +1251,14 @@ export class UI {
                   ...Object.entries(r.ores).map(([id, n]) => chip(oreById(id).icon, oreById(id).name, g.oreOf(id), n)),
                 ].join('');
                 const act = wears(it)
-                  ? '<span class="done">装備中</span>'
+                  ? '<span class="done">そうび中</span>'
                   : owns(it)
                     ? '<span class="done">📦 ボックスにある</span>'
                     : locked
-                      ? `<span class="lock">危険度${it.minFloor}の階に到達で<br>作り方が分かる</span>`
+                      ? `<span class="lock">きけんど${it.minFloor}から<br>作れる</span>`
                       : `<button data-act="craft" data-arg="${it.kind}:${it.id}" ${g.canCraft(r) ? '' : 'disabled'}>作る<br><small>${this.priceHtml('craft', r.gold)}</small></button>`;
                 const body = locked
-                  ? '<div class="sdesc">親方「こいつの作り方は、もっと危ない階の魔物を見てからだな。」</div>'
+                  ? '<div class="sdesc">おやかた「こいつの 作り方は、もっと あぶない かいを 見てからだな。」</div>'
                   : `<div class="sdesc">${it.desc}<br><span class="eqfx">✨ ${it.fx ?? ''}</span>${owns(it) ? '' : `<div class="recipe">${needs}</div>`}</div>`;
                 return `<div class="srow craft-row ${wears(it) ? 'equipped' : ''} ${forged === `${it.kind}:${it.id}` ? 'forged' : ''}">
               <div class="sicon">${locked ? '❔' : it.icon}</div>
@@ -1274,7 +1268,7 @@ export class UI {
               })
               .join('');
     } else if (this.smithyTab === 'sell') {
-      npc = '親方「使わなくなった装備かい？ 鍛えた分の手間賃も、半分なら色をつけてやるよ。」';
+      npc = 'おやかた「つかわなくなった そうびかい？ きたえた分の 代金も、半分なら おまけしてやるよ。」';
       section = (kind) =>
         items
           .filter((it) => it.kind === kind && owns(it))
@@ -1285,27 +1279,27 @@ export class UI {
             let act: string;
             let note: string;
             if (price <= 0) {
-              act = '<span class="lock">旅立ちの品なので<br>売れない</span>';
+              act = '<span class="lock">さいしょの 品なので<br>売れない</span>';
               note = '';
             } else if (wears(it)) {
-              act = '<span class="lock">装備中なので<br>売れない</span>';
-              note = 'わが家のボックスでほかの装備に持ち替えると売れる。';
+              act = '<span class="lock">そうび中なので<br>売れない</span>';
+              note = '家のボックスで ほかの そうびに もちかえると 売れる。';
             } else {
               act =
                 this.eqConfirm === key
-                  ? `<button class="danger" data-act="sell" data-arg="${key}">本当に売る？<br><small>${price} G</small></button>`
+                  ? `<button class="danger" data-act="sell" data-arg="${key}">ほんとうに 売る？<br><small>${price} G</small></button>`
                   : `<button data-act="ask" data-arg="${key}">売る<br><small>${price} G</small></button>`;
-              note = plus > 0 ? `売ると鍛えた分（+${plus}）はなくなる。使った鉱石は戻らない。` : it.craft ? '売っても、素材があればまた作れる。' : '売っても、また売り場で買える。';
+              note = plus > 0 ? `売ると きたえた分（+${plus}）は なくなる。つかった 石は もどらない。` : it.craft ? '売っても、ざいりょうが あれば また作れる。' : '売っても、また 売り場で かえる。';
             }
             return `<div class="srow sell ${wears(it) ? 'equipped' : ''}">
               <div class="sicon">${it.icon}</div>
-              <div class="sinfo"><div class="sname">${eqName(it.name, plus)}${wears(it) ? '<span class="eqtag">装備中</span>' : ''}<span class="eqstat">${it.stat(plus)}</span></div><div class="sdesc"><small>${note}</small></div></div>
+              <div class="sinfo"><div class="sname">${eqName(it.name, plus)}${wears(it) ? '<span class="eqtag">そうび中</span>' : ''}<span class="eqstat">${it.stat(plus)}</span></div><div class="sdesc"><small>${note}</small></div></div>
               <div class="sact sellact">${act}</div>
             </div>`;
           })
           .join('');
     } else {
-      npc = `親方「ダンジョンで掘った鉱石を持ってきな。鉄なら +2、魔法銀なら +4、竜炎石なら +${MAX_PLUS} まで鍛えてやる。」`;
+      npc = `おやかた「ダンジョンで ほった 石を もってきな。てつなら +2、まほうぎんなら +4、ほのおの石なら +${MAX_PLUS} まで きたえてやる。」`;
       section = (kind) =>
         items
           .filter((it) => it.kind === kind && owns(it))
@@ -1322,12 +1316,12 @@ export class UI {
               ? it.stat(plus)
               : `${it.stat(plus)} → <b>${it.stat(plus + 1)}</b><span class="oreneed ${enough ? 'ok' : 'short'}">${need.ore.icon} ${need.ore.name} ${have}/${need.n}</span>`;
             const act = max
-              ? '<span class="done">最大まで<br>鍛えた</span>'
-              : `<button data-act="forge" data-arg="${it.kind}:${it.id}" ${d.gold >= cost && enough ? '' : 'disabled'}>鍛える <small>${this.priceHtml('forge', base)}</small></button>`;
+              ? '<span class="done">さいだいまで<br>きたえた</span>'
+              : `<button data-act="forge" data-arg="${it.kind}:${it.id}" ${d.gold >= cost && enough ? '' : 'disabled'}>きたえる <small>${this.priceHtml('forge', base)}</small></button>`;
             const key = `${it.kind}:${it.id}`;
             return `<div class="srow forge-row ${wears(it) ? 'equipped' : ''} ${forged === key ? 'forged' : ''}">
               <div class="sicon">${it.icon}</div>
-              <div class="sinfo"><div class="sname">${eqName(it.name, plus)}${wears(it) ? '<span class="eqtag">装備中</span>' : ''}<span class="pips">${pips}</span></div><div class="sdesc">${stat}</div></div>
+              <div class="sinfo"><div class="sname">${eqName(it.name, plus)}${wears(it) ? '<span class="eqtag">そうび中</span>' : ''}<span class="pips">${pips}</span></div><div class="sdesc">${stat}</div></div>
               <div class="sact">${act}</div>
             </div>`;
           })
@@ -1337,17 +1331,17 @@ export class UI {
     this.open(
       'smithy',
       this.withSale('smithy', `<div class="panel shop-panel">
-        <div class="phead"><h2>⚒️ 武器防具屋</h2><div class="pstats"><span>所持金 <b>${d.gold}</b> G</span></div><button class="x" data-act="close">✕</button></div>
+        <div class="phead"><h2>⚒️ ぶき・ぼうぐ屋</h2><div class="pstats"><span>もち金 <b>${d.gold}</b> G</span></div><button class="x" data-act="close">✕</button></div>
         ${tabs}
         <p class="npc">${brLines(npc)}</p>
         ${this.townFolk('smith')}
         ${eqnow}
-        ${this.smithyTab === 'sell' ? '<p class="note">買い取り値は、売り場の値段と鍛えた代金の半額。装備中の品は売れない。</p>' : ''}
-        ${this.smithyTab === 'forge' || this.smithyTab === 'craft' ? `<div class="orebag"><span>鉱石</span>${ORES.map((o) => `<b class="${g.oreOf(o.id) > 0 ? '' : 'none'}">${o.icon} ${o.name} ×${g.oreOf(o.id)}</b>`).join('')}</div>` : ''}
-        ${this.smithyTab === 'craft' ? `<div class="orebag mats"><span>魔物の素材</span>${MATS.map((m) => `<b class="${g.matOf(m.id) > 0 ? '' : 'none'}">${m.icon} ${m.name} ×${g.matOf(m.id)}</b>`).join('')}</div>` : ''}
+        ${this.smithyTab === 'sell' ? '<p class="note">買いとりねは、売り場の ねだんと きたえた代金の 半分。そうび中の 品は 売れない。</p>' : ''}
+        ${this.smithyTab === 'forge' || this.smithyTab === 'craft' ? `<div class="orebag"><span>石</span>${ORES.map((o) => `<b class="${g.oreOf(o.id) > 0 ? '' : 'none'}">${o.icon} ${o.name} ×${g.oreOf(o.id)}</b>`).join('')}</div>` : ''}
+        ${this.smithyTab === 'craft' ? `<div class="orebag mats"><span>まものの ざいりょう</span>${MATS.map((m) => `<b class="${g.matOf(m.id) > 0 ? '' : 'none'}">${m.icon} ${m.name} ×${g.matOf(m.id)}</b>`).join('')}</div>` : ''}
         <div class="shop-list">
-          ${this.smithyTab === 'craft' ? `<h4>作れる武器</h4>${section('weapon')}<h4>作れる防具</h4>${section('armor')}` : `<h4>武器</h4>${section('weapon')}
-          <h4>防具</h4>${section('armor')}`}
+          ${this.smithyTab === 'craft' ? `<h4>作れる ぶき</h4>${section('weapon')}<h4>作れる ぼうぐ</h4>${section('armor')}` : `<h4>ぶき</h4>${section('weapon')}
+          <h4>ぼうぐ</h4>${section('armor')}`}
         </div>
       </div>`),
       (act, arg) => {
@@ -1374,7 +1368,7 @@ export class UI {
 
   // ---------------------------------------------------------------- 道具屋の鑑定
 
-  /** 道具屋の「鑑定」タブの中身 */
+  /** 道具屋の「本しらべ」タブの中身 */
   private appraiseList(): string {
     const d = this.game.data;
     const rows = d.cursed
@@ -1383,30 +1377,30 @@ export class UI {
         const price = appraisePrice(b);
         return `<div class="srow unid">
           <div class="sicon book" style="--c:${UNIDENTIFIED_COLOR}">📕</div>
-          <div class="sinfo"><div class="sname">${UNIDENTIFIED_NAME}<span class="ktag unid">正体不明</span></div><div class="sdesc"><span class="cpow ${b.kind}">${appraiseHint(b)}</span>を秘めているようだ。</div></div>
-          <div class="sact"><button data-act="appraise" data-arg="${c.no}" ${d.gold >= price ? '' : 'disabled'}>鑑定する<br><small>${price} G</small></button></div>
+          <div class="sinfo"><div class="sname">${UNIDENTIFIED_NAME}<span class="ktag unid">しょうたい不明</span></div><div class="sdesc"><span class="cpow ${b.kind}">${appraiseHint(b)}</span>が ひめられて いそうだ。</div></div>
+          <div class="sact"><button data-act="appraise" data-arg="${c.no}" ${d.gold >= price ? '' : 'disabled'}>しらべる<br><small>${price} G</small></button></div>
         </div>`;
       })
       .join('');
     const rb = this.revealed ? bookById(this.revealed) : null;
     const reveal = rb
       ? `<div class="reveal" style="--c:${rb.color}">
-          <div class="rlbl">🔍 鑑定が終わった！ 本の正体は…</div>
+          <div class="rlbl">🔍 しらべおわった！ 本の しょうたいは…</div>
           <div class="srow learned">
             <div class="sicon book" style="--c:${rb.color}">📗</div>
-            <div class="sinfo"><div class="sname">${rb.name}<span class="ktag ${rb.kind}">${bookTag(rb)}</span></div><div class="sdesc">${rb.desc}<br><small>${rb.kind === 'tech' ? '収録' : '効果'}: ${
+            <div class="sinfo"><div class="sname">${rb.name}<span class="ktag ${rb.kind}">${bookTag(rb)}</span></div><div class="sdesc">${rb.desc}<br><small>${rb.kind === 'tech' ? 'わざ' : 'こうか'}: ${
               rb.kind === 'tech'
                 ? rb.skills.map((s) => `Lv${SKILLS[s].lv} ${d.learned.includes(s) ? `${SKILLS[s].icon}${SKILLS[s].name}` : '❔？？？'}`).join('・')
                 : bookSummary(rb)
             }</small></div></div>
           </div>
-          <p class="note">${this.revealedSpare ? `すでに持っている本なので<b>予備</b>になった。「本を売る」タブで ${sellPrice(rb)} G で売れる。` : 'Lv0から始まる。スキルブック [K] でSPを使ってレベルを上げよう。'}</p>
+          <p class="note">${this.revealedSpare ? `もう もっている 本なので <b>スペア</b>に なった。「売る」タブで ${sellPrice(rb)} G で 売れる。` : 'Lv0から はじまる。スキルブック [K] で SPを つかって レベルを 上げよう。'}</p>
         </div>`
       : '';
     return `
           ${reveal}
-          <h4>未鑑定の本</h4>
-          ${rows || '<p class="note">未鑑定の本は持っていない。ダンジョンの宝箱で見つけたら、ここへ持ってこよう。</p>'}`;
+          <h4>なぞの本</h4>
+          ${rows || '<p class="note">なぞの本は もっていない。ダンジョンの たからばこで 見つけたら、ここへ もってこよう。</p>'}`;
   }
 
   /** 未鑑定の本（通し番号 no）を鑑定し、正体を見せる */
@@ -1430,26 +1424,26 @@ export class UI {
     const cost = spCost(d.spBought);
     const ready = d.exp >= cost;
     const got = this.templeGot
-      ? `<div class="reveal" style="--c:#f0d878"><div class="rlbl">✨ 神の祝福を受け、SP +${this.templeGot} を授かった！</div><p class="note">スキルブック [K] でSPを使って本のレベルを上げよう。</p></div>`
+      ? `<div class="reveal" style="--c:#f0d878"><div class="rlbl">✨ おいのりが とどき、SP +${this.templeGot} を もらった！</div><p class="note">スキルブック [K] で SPを つかって 本の レベルを 上げよう。</p></div>`
       : '';
     this.open(
       'temple',
       `<div class="panel shop-panel temple-panel">
-        <div class="phead"><h2>⛪ 神殿</h2><div class="pstats"><span>SP <b class="spv">${d.sp}</b></span><span>EXP <b>${d.exp}</b></span></div><button class="x" data-act="close">✕</button></div>
-        <p class="npc">${brLines('神官「よくぞ戻られました。経験を祈りとして捧げれば、神はスキルポイントを授けてくださいます。……お師匠さまは、奥の間で静かに眠っておられます。」')}</p>
+        <div class="phead"><h2>⛪ しんでん</h2><div class="pstats"><span>SP <b class="spv">${d.sp}</b></span><span>EXP <b>${d.exp}</b></span></div><button class="x" data-act="close">✕</button></div>
+        <p class="npc">${brLines('しんかん「よく 帰ってきましたね。EXPを ささげて おいのりすれば、SPが もらえますよ。……ししょうは、おくの へやで しずかに ねむって おられます。」')}</p>
         ${this.townFolk('priest')}
         <div class="shop-list">
           ${got}
-          <h4>経験値をスキルポイントに変える</h4>
+          <h4>EXPを SPに かえる</h4>
           <div class="srow">
             <div class="sicon">🙏</div>
-            <div class="sinfo"><div class="sname">祈りを捧げる</div><div class="sdesc">EXP ${cost} を捧げて SP +1 を授かる。<br><small>${ready ? '祈りを捧げられる。' : `あと EXP ${cost - d.exp} 必要。`}</small></div></div>
+            <div class="sinfo"><div class="sname">おいのりする</div><div class="sdesc">EXP ${cost} で SP +1 を もらう。<br><small>${ready ? 'おいのり できる。' : `あと EXP ${cost - d.exp} ひつよう。`}</small></div></div>
             <div class="sact sellact">
-              <button data-act="convert" ${ready ? '' : 'disabled'}>祈る<br><small>EXP ${cost} → SP +1</small></button>
-              <button data-act="convertall" ${ready ? '' : 'disabled'}>できるだけ祈る</button>
+              <button data-act="convert" ${ready ? '' : 'disabled'}>いのる<br><small>EXP ${cost} → SP +1</small></button>
+              <button data-act="convertall" ${ready ? '' : 'disabled'}>できるぶん ぜんぶ</button>
             </div>
           </div>
-          <p class="note">EXPは敵を倒すと手に入る。SPに変えるたびに、次に必要なEXPは増えていく。</p>
+          <p class="note">EXPは てきを たおすと ふえる。SPに かえるたびに、つぎに ひつような EXPは ふえていく。</p>
         </div>
       </div>`,
       (act, arg) => {
@@ -1485,19 +1479,19 @@ export class UI {
     this.open(
       'bank',
       `<div class="panel bank-panel">
-        <div class="phead"><h2>🏦 銀行</h2><button class="x" data-act="close">✕</button></div>
-        <p class="npc">${brLines('頭取「いらっしゃいませ。お預かりしたゴールドには、ダンジョンで階段を降りるたびに、利息がつきます。」')}</p>
+        <div class="phead"><h2>🏦 ぎんこう</h2><button class="x" data-act="close">✕</button></div>
+        <p class="npc">${brLines('ぎんこう員「いらっしゃいませ。あずけた ゴールドには、ダンジョンで かいだんを おりるたびに、りそくが つきます。」')}</p>
         ${this.townFolk('banker')}
         <div class="bank-sum">
-          <div class="bcell safe"><div class="blbl">預金</div><div class="bval">${d.bank} G</div><div class="bsub">利息がつく</div></div>
-          <div class="bcell"><div class="blbl">所持金</div><div class="bval">${d.gold} G</div><div class="bsub">買い物に使う</div></div>
+          <div class="bcell safe"><div class="blbl">あずけた お金</div><div class="bval">${d.bank} G</div><div class="bsub">りそくが つく</div></div>
+          <div class="bcell"><div class="blbl">もち金</div><div class="bval">${d.gold} G</div><div class="bsub">かいものに つかう</div></div>
         </div>
         ${this.bankMsg ? `<p class="bank-msg">${this.bankMsg}</p>` : ''}
         <div class="bank-ops">
-          <div class="bop"><h4>預ける</h4><div class="bbtns">${row('deposit', d.gold)}</div></div>
-          <div class="bop"><h4>引き出す</h4><div class="bbtns">${row('withdraw', d.bank)}</div></div>
+          <div class="bop"><h4>あずける</h4><div class="bbtns">${row('deposit', d.gold)}</div></div>
+          <div class="bop"><h4>ひきだす</h4><div class="bbtns">${row('withdraw', d.bank)}</div></div>
         </div>
-        <p class="note">利息：ダンジョンで階段を1つ降りるたびに、預金の ${Math.round(BANK_RATE * 100)}%（1回 ${BANK_INTEREST_CAP} G まで）がつく。${next > 0 ? `いまの預金なら 1回 <b>${next} G</b>。` : ''}<br>買い物は所持金でしかできない。手数料はかからない。</p>
+        <p class="note">りそく：ダンジョンで かいだんを 1つ おりるたびに、あずけた お金の ${Math.round(BANK_RATE * 100)}%（1かい ${BANK_INTEREST_CAP} G まで）が ふえる。${next > 0 ? `いまなら 1かい <b>${next} G</b>。` : ''}<br>かいものは もち金でしか できない。てすうりょうは 0 G。</p>
       </div>`,
       (act, arg) => {
         if (act === 'close') {
@@ -1507,10 +1501,10 @@ export class UI {
         if (act === 'request') return this.finishRequest(arg, () => this.showBank());
         if (act === 'deposit') {
           const n = g.deposit(Number(arg));
-          if (n > 0) this.bankMsg = `${n} G をお預かりしました。`;
+          if (n > 0) this.bankMsg = `${n} G を あずかりました。`;
         } else if (act === 'withdraw') {
           const n = g.withdraw(Number(arg));
-          if (n > 0) this.bankMsg = `${n} G をお返しします。`;
+          if (n > 0) this.bankMsg = `${n} G を おわたしします。`;
         }
         this.showBank();
       },
@@ -1531,8 +1525,8 @@ export class UI {
       .join('');
     return `${talk}
         <div class="reqbox">
-          <div class="rqinfo"><div class="rqname">🤝 頼みごと「${r.title}」</div><div class="rqask">${brLines(`${REQUEST_NPC_NAME[npc]}「${r.ask}」`)}</div><div class="rqneed">${needs}<span>お礼：📖 スキルブック</span></div></div>
-          <button data-act="request" data-arg="${r.id}" ${requestReady(d, r) ? '' : 'disabled'}>${r.bank && !r.mats ? '見せてもらう' : '渡す'}</button>
+          <div class="rqinfo"><div class="rqname">🤝 おねがい「${r.title}」</div><div class="rqask">${brLines(`${REQUEST_NPC_NAME[npc]}「${r.ask}」`)}</div><div class="rqneed">${needs}<span>おれい：📖 スキルブック</span></div></div>
+          <button data-act="request" data-arg="${r.id}" ${requestReady(d, r) ? '' : 'disabled'}>${r.bank && !r.mats ? '見せる' : 'わたす'}</button>
         </div>`;
   }
 
@@ -1552,10 +1546,10 @@ export class UI {
       this.open(
         'entrance',
         `<div class="panel small-panel">
-          <h2>🏛️ 古代遺跡</h2>
-          <p class="npc">入口には鉄の柵が下ろされ、<br>ギルドの封印札が貼られている。<br>「ランク${rankDef(RUINS.rank).name}以上のハンター以外、立ち入りを禁ず」</p>
-          <p class="note">ハンターギルドでランクを上げよう。（いまはランク ${rankDef(d.rank).name}）</p>
-          <div class="btns"><button data-act="close">戻る</button></div>
+          <h2>🏛️ 古いいせき</h2>
+          <p class="npc">入口には てつの さくが あり、<br>ギルドの ふだが はられている。<br>「ランク${rankDef(RUINS.rank).name} 以上の ハンターだけ 入れる」</p>
+          <p class="note">ハンターギルドで ランクを 上げよう。（いまは ランク ${rankDef(d.rank).name}）</p>
+          <div class="btns"><button data-act="close">もどる</button></div>
         </div>`,
         () => this.close(),
       );
@@ -1564,14 +1558,14 @@ export class UI {
     const reached = d.reached[RUINS.id] ?? 0;
     const btns = [1, ...(RUINS.checkpoints ?? [])]
       .filter((f) => f === 1 || reached >= f)
-      .map((f) => `<button data-act="go" data-arg="${f}">地下 ${f} 階から<small class="dep">（危険度 ${RUINS.depths[f - 1]}）</small></button>`)
+      .map((f) => `<button data-act="go" data-arg="${f}">地下 ${f} かいから<small class="dep">（きけんど ${RUINS.depths[f - 1]}）</small></button>`)
       .join('');
     this.open(
       'entrance',
       `<div class="panel small-panel">
-        <h2>🏛️ 古代遺跡</h2>
-        <p class="npc">ひんやりとした空気が流れ出ている…。</p>
-        <p class="note">最深到達: ${reached > 0 ? `地下 ${reached} 階` : 'なし'}（地下${(RUINS.checkpoints ?? []).join('階・')}階に到達すると、そこから挑戦できる）</p>
+        <h2>🏛️ 古いいせき</h2>
+        <p class="npc">つめたい 空気が ながれてくる…。</p>
+        <p class="note">ついた かい: ${reached > 0 ? `地下 ${reached} かい` : 'なし'}（地下${(RUINS.checkpoints ?? []).join('かい・')}かいに つくと、そこから はじめられる）</p>
         ${this.bountyNote()}
         <div class="btns col">${btns}<button data-act="close" class="sub">やめる</button></div>
       </div>`,
@@ -1582,14 +1576,14 @@ export class UI {
     );
   }
 
-  /** 遺跡の入口に出す、討伐依頼のボスの知らせ */
+  /** 遺跡の入口に出す、ボスたいじの知らせ */
   private bountyNote(): string {
     const b = this.game.data.bounty;
     const boss = b && ruinBossById(b.boss);
     if (!b || !boss || !b.accepted) return '';
     return b.done
-      ? `<p class="note bounty-note">📜 討伐依頼の${boss.name}は倒した。ギルドに報告しよう。</p>`
-      : `<p class="note bounty-note">📜 討伐依頼：<b>${boss.icon} ${boss.name}</b> が <b>地下 ${b.floor} 階</b>に居座っている。</p>`;
+      ? `<p class="note bounty-note">📜 ボスたいじの ${boss.name}を たおした！ ギルドへ ほうこくしよう。</p>`
+      : `<p class="note bounty-note">📜 ボスたいじ：<b>${boss.icon} ${boss.name}</b> が <b>地下 ${b.floor} かい</b>に いる。</p>`;
   }
 
   /** ギルドで討伐依頼の報酬を受け取ったときの知らせ（一度出したら消す） */
@@ -1612,61 +1606,61 @@ export class UI {
     const ready = !!trial && !halted && (!req || d.conquered.includes(req.id));
     const next = trial
       ? ready
-        ? `<b>昇格試験</b>を受けられる！ 合格すればランク ${rankDef(d.rank + 1).name}。`
+        ? `<b>ランクアップテスト</b>を うけられる！ ごうかくすれば ランク ${rankDef(d.rank + 1).name}。`
         : halted
-        ? '蒐集教団の騒ぎで、昇格試験は見合わせになっている。'
-        : `『${req?.name}』を踏破すると、ランク ${rankDef(d.rank + 1).name} への昇格試験を受けられる。`
+        ? 'コレクター団の さわぎで、テストは おやすみ中。'
+        : `『${req?.name}』を クリアすると、ランク ${rankDef(d.rank + 1).name} の テストを うけられる。`
       : d.rank === RANK_B
-        ? '古代遺跡への立ち入りが許されている。最深部にたどり着けば、伝説の S ランクだ。'
-        : '古代遺跡の底にたどり着いた、ギルドの誇り。';
+        ? '古いいせきに 入れる。いちばん おくへ いけば、でんせつの S ランクだ。'
+        : '古いいせきの おくまで ついた、ギルドの ほこり。';
     const ladder = RANKS.map(
       (x, i) => `<span class="${i < d.rank ? 'past' : i === d.rank ? 'cur' : ''}" style="--rc:${x.color}">${x.name}</span>`,
     ).join('<i>›</i>');
     const range = (x: DungeonDef) => {
       const lo = Math.min(...x.depths);
       const hi = Math.max(...x.depths);
-      return lo === hi ? `危険度 ${lo}` : `危険度 ${lo}〜${hi}`;
+      return lo === hi ? `きけんど ${lo}` : `きけんど ${lo}〜${hi}`;
     };
     const rows = FIELD_DUNGEONS.map((x) => {
       const open = d.rank >= x.rank;
       const done = d.conquered.includes(x.id);
       const reached = d.reached[x.id] ?? 0;
       const act = !open
-        ? `<span class="lock">ランク${rankDef(x.rank).name}で<br>挑める</span>`
+        ? `<span class="lock">ランク${rankDef(x.rank).name}で<br>いける</span>`
         : !g.canDepart(x.id)
-        ? '<span class="lock">技のない身では<br>まだ入れない</span>'
+        ? '<span class="lock">わざが ないと<br>まだ 入れない</span>'
         : x.from === 'ruin'
-          ? '<span class="lock">町の遺跡の<br>入口から</span>'
+          ? '<span class="lock">町の いせきの<br>入口から</span>'
           : `<button data-act="go" data-arg="${x.id}">出発</button>`;
       return `<div class="srow dg ${open ? '' : 'locked'}">
         <div class="sicon">${open ? x.icon : '🔒'}</div>
         <div class="sinfo">
-          <div class="sname">${x.name}<span class="rtag" style="--rc:${rankDef(x.rank).color}">ランク${rankDef(x.rank).name}</span>${done ? '<span class="dtag">踏破</span>' : ''}</div>
-          <div class="sdesc">${x.desc}<br><small>全${x.depths.length}階・${range(x)}${reached ? `・到達 地下${reached}階` : ''}${x.reward && open ? `・踏破の宝箱 ${done ? Math.round(x.reward / 2) : x.reward} G` : ''}</small></div>
+          <div class="sname">${x.name}<span class="rtag" style="--rc:${rankDef(x.rank).color}">ランク${rankDef(x.rank).name}</span>${done ? '<span class="dtag">クリア</span>' : ''}</div>
+          <div class="sdesc">${x.desc}<br><small>全${x.depths.length}かい・${range(x)}${reached ? `・ついた 地下${reached}かい` : ''}${x.reward && open ? `・クリアの たからばこ ${done ? Math.round(x.reward / 2) : x.reward} G` : ''}</small></div>
         </div>
         <div class="sact">${act}</div>
       </div>`;
     }).join('');
     const trialRow = trial
-      ? `<h4>昇格試験</h4>
+      ? `<h4>ランクアップテスト</h4>
         <div class="srow dg trial ${ready ? 'ready' : 'locked'}">
           <div class="sicon">${trial.icon}</div>
           <div class="sinfo">
             <div class="sname">${trial.name}<span class="rtag" style="--rc:${rankDef(d.rank + 1).color}">→ ランク${rankDef(d.rank + 1).name}</span></div>
-            <div class="sdesc">${trial.desc}<br><small>全${trial.depths.length}階・${range(trial)}・最後の階でボスと戦う（途中で町へ戻ればやり直せる）</small></div>
+            <div class="sdesc">${trial.desc}<br><small>全${trial.depths.length}かい・${range(trial)}・さいごの かいで ボスと たたかう（とちゅうで 町へ もどれば やり直せる）</small></div>
           </div>
-          <div class="sact">${ready ? `<button data-act="go" data-arg="${trial.id}">試験に挑む</button>` : halted ? '<span class="lock">教団の騒ぎで<br>見合わせ中</span>' : `<span class="lock">『${req?.name}』を<br>踏破すると受験できる</span>`}</div>
+          <div class="sact">${ready ? `<button data-act="go" data-arg="${trial.id}">テストを うける</button>` : halted ? '<span class="lock">団の さわぎで<br>おやすみ中</span>' : `<span class="lock">『${req?.name}』<br>クリアで うけられる</span>`}</div>
         </div>`
       : '';
     const prologue = inPrologue(d);
     const storyRow = DUNGEONS.filter((x) => x.story && d.rank >= x.rank && g.canDepart(x.id))
       .map(
-        (x) => `<h4>📖 ${x.id === ARCHIVE_ID ? '師匠の手がかり' : '古の断章が示す場所'}</h4>
+        (x) => `<h4>📖 ${x.id === ARCHIVE_ID ? 'ししょうの 手がかり' : 'きおくのページが おしえる ばしょ'}</h4>
         <div class="srow dg story">
           <div class="sicon">${x.icon}</div>
           <div class="sinfo">
             <div class="sname">${x.name}</div>
-            <div class="sdesc">${x.desc}<br><small>全${x.depths.length}階・${range(x)}${x.arena ? '・最後の階でボスと戦う' : ''}</small></div>
+            <div class="sdesc">${x.desc}<br><small>全${x.depths.length}かい・${range(x)}${x.arena ? '・さいごの かいで ボスと たたかう' : ''}</small></div>
           </div>
           <div class="sact"><button data-act="go" data-arg="${x.id}">出発</button></div>
         </div>`,
@@ -1676,38 +1670,38 @@ export class UI {
     const bBoss = bounty && ruinBossById(bounty.boss);
     let bountyRow = '';
     if (d.rank < RANK_B) {
-      bountyRow = `<h4>討伐依頼</h4>
+      bountyRow = `<h4>ボスたいじ</h4>
         <div class="srow dg locked">
           <div class="sicon">🔒</div>
           <div class="sinfo">
-            <div class="sname">古代遺跡の討伐依頼<span class="rtag" style="--rc:${rankDef(RANK_B).color}">ランク${rankDef(RANK_B).name}</span></div>
-            <div class="sdesc">古代遺跡に居座る強大な魔物の討伐。ランク${rankDef(RANK_B).name}になると受けられる。</div>
+            <div class="sname">古いいせきの ボスたいじ<span class="rtag" style="--rc:${rankDef(RANK_B).color}">ランク${rankDef(RANK_B).name}</span></div>
+            <div class="sdesc">古いいせきに いる つよい まものの たいじ。ランク${rankDef(RANK_B).name}に なると うけられる。</div>
           </div>
-          <div class="sact"><span class="lock">ランク${rankDef(RANK_B).name}で<br>受けられる</span></div>
+          <div class="sact"><span class="lock">ランク${rankDef(RANK_B).name}で<br>うけられる</span></div>
         </div>`;
     } else if (bounty && bBoss) {
       const rw = bountyReward(bBoss, bounty.floor);
       const mat = matOfEnemy(bBoss.base);
-      const rwText = `${rw.gold} G・竜炎石 ${rw.flame} 個${mat ? `・${mat.name} ${rw.mats} 個` : ''}・回復薬 2 個・エーテル 1 個`;
-      bountyRow = `<h4>討伐依頼${d.bounties ? `<small class="dep">（これまでの達成 ${d.bounties} 件）</small>` : ''}</h4>
+      const rwText = `${rw.gold} G・ほのおの石 ${rw.flame} こ${mat ? `・${mat.name} ${rw.mats} こ` : ''}・かいふく薬 2 こ・エーテル 1 こ`;
+      bountyRow = `<h4>ボスたいじ${d.bounties ? `<small class="dep">（これまでの クリア ${d.bounties} けん）</small>` : ''}</h4>
         <div class="srow dg bounty ${bounty.done ? 'ready' : ''}">
           <div class="sicon">${bBoss.icon}</div>
           <div class="sinfo">
-            <div class="sname">${bBoss.name}<span class="rtag" style="--rc:#ff9070">${RUINS.icon} 地下 ${bounty.floor} 階</span>${bounty.done ? '<span class="dtag">討伐済み</span>' : bounty.accepted ? '<span class="dtag">受注中</span>' : ''}</div>
-            <div class="sdesc">${bBoss.desc}<br><small>報酬：${rwText}<br>${
+            <div class="sname">${bBoss.name}<span class="rtag" style="--rc:#ff9070">${RUINS.icon} 地下 ${bounty.floor} かい</span>${bounty.done ? '<span class="dtag">たおした</span>' : bounty.accepted ? '<span class="dtag">うけた</span>' : ''}</div>
+            <div class="sdesc">${bBoss.desc}<br><small>ごほうび：${rwText}<br>${
               bounty.done
-                ? '討伐の報告を受け付けている。'
+                ? 'ほうこくして ごほうびを もらおう。'
                 : bounty.accepted
-                  ? `古代遺跡の地下 ${bounty.floor} 階で、倒すまで待ちかまえている。`
-                  : `受注すると、古代遺跡の地下 ${bounty.floor} 階に現れ、倒すまで待ちかまえる。`
+                  ? `古いいせきの 地下 ${bounty.floor} かいで、たおすまで まってるぞ。`
+                  : `うけると、古いいせきの 地下 ${bounty.floor} かいに でてくる。たおすまで まってるぞ。`
             }</small></div>
           </div>
           <div class="sact">${
             bounty.done
-              ? '<button data-act="claim">報告して<br>報酬を受け取る</button>'
+              ? '<button data-act="claim">ほうこくして<br>ごほうびを もらう</button>'
               : bounty.accepted
-                ? '<span class="lock">町の遺跡の<br>入口から</span>'
-                : '<button data-act="accept">受注する</button>'
+                ? '<span class="lock">町の いせきの<br>入口から</span>'
+                : '<button data-act="accept">うける</button>'
           }</div>
         </div>`;
     }
@@ -1717,21 +1711,21 @@ export class UI {
       ? claimed
       : prologue
       ? storyRow
-        ? '受付嬢「『忘れられた書庫』ですか？ 森の奥の、もうだれも近寄らない書庫です。道をお教えしますね。」'
-        : '受付嬢「お師匠さまのこと、うかがいました……。できることがあれば、何でも言ってくださいね。」'
+        ? `うけつけ「『${dungeonById(ARCHIVE_ID)?.name ?? 'ふるい しょこ'}』ですか？ 森の おくの、もう だれも いかない しょこです。道をおしえますね。」`
+        : 'うけつけ「ししょうの こと、ききました……。できる ことが あれば、なんでも いってくださいね。」'
       : bounty?.done
-        ? '受付嬢「討伐、お見事でした！ さっそく報酬をお渡ししますね。」'
+        ? 'うけつけ「ボスたいじ、おみごとでした！ さっそく ごほうびを わたしますね。」'
         : d.rank === 0 && !d.conquered.length
-        ? '受付嬢「ようこそ、ハンターギルドへ！ まずは、森の洞窟の奥にある踏破の宝箱を目指してください。踏破できたら、昇格試験を受けられますよ。」'
+        ? 'うけつけ「ようこそ、ハンターギルドへ！ まずは ダンジョンの おくにある クリアの たからばこを めざしてね。クリアできたら、ランクアップテストを うけられるよ。」'
         : ready
-          ? '受付嬢「踏破の報告、確かに受け取りました！ 昇格試験は、いつでもどうぞ。」'
+          ? 'うけつけ「クリアの ほうこく、うけとりました！ ランクアップテストは、いつでも どうぞ。」'
           : d.rank >= RANK_B && bBoss && bounty && !bounty.accepted
-            ? `受付嬢「古代遺跡の地下 ${bounty.floor} 階で、${bBoss.name}が目撃されました。討伐依頼を受けてくださいますか？」`
+            ? `うけつけ「古いいせきの 地下 ${bounty.floor} かいで、${bBoss.name}が 見つかりました。ボスたいじを うけて くれますか？」`
             : d.rank >= RANK_B && bBoss && bounty
-            ? `受付嬢「${bBoss.name}は、古代遺跡の地下 ${bounty.floor} 階に居座っています。どうかご無事で。」`
+            ? `うけつけ「${bBoss.name}は、古いいせきの 地下 ${bounty.floor} かいに います。どうか おきをつけて。」`
             : d.rank >= RANK_B
-              ? '受付嬢「あなたほどのハンターなら、古代遺跡の奥にも挑めるはず。どうかご無事で。」'
-              : '受付嬢「ダンジョンの最後の階にある、踏破の宝箱を開けたら、昇格試験を受けられますよ。」';
+              ? 'うけつけ「あなたなら、古いいせきの おくにも いけるはず。どうか おきをつけて。」'
+              : 'うけつけ「ダンジョンの さいごの かいに ある クリアの たからばこを あけたら、テストを うけられますよ。」';
     this.open(
       'guild',
       `<div class="panel shop-panel guild-panel">
@@ -1760,13 +1754,13 @@ export class UI {
           g.acceptBounty();
           const b = g.data.bounty;
           const boss = b && ruinBossById(b.boss);
-          if (b && boss) this.bountyMsg = `受付嬢「受注を受け付けました！ ${boss.name}は、古代遺跡の地下 ${b.floor} 階です。町の遺跡の入口からどうぞ。」`;
+          if (b && boss) this.bountyMsg = `うけつけ「うけつけました！ ${boss.name}は、古いいせきの 地下 ${b.floor} かいです。町の いせきの 入口から どうぞ。」`;
           return this.showGuild();
         }
         if (act === 'claim') {
           const r = g.claimBounty();
           if (!r) return this.showGuild();
-          this.bountyMsg = `受付嬢「${r.boss.name}の討伐、おつかれさまでした！ ちょうど、次の依頼が届いていますよ。」`;
+          this.bountyMsg = `うけつけ「${r.boss.name}の ボスたいじ、おつかれさまでした！ つぎの おねがいも とどいていますよ。」`;
           return this.showBountyDone(r);
         }
         this.close();
@@ -1785,7 +1779,7 @@ export class UI {
       { icon: '💰', name: 'ゴールド', num: '<b class="bgold">0</b> G' },
       { icon: flame.icon, name: flame.name, num: `×<b>${r.flame}</b>` },
       ...(r.mat ? [{ icon: r.mat.icon, name: r.mat.name, num: `×<b>${r.mats}</b>` }] : []),
-      { icon: '🧪', name: '回復薬', num: '×<b>2</b>' },
+      { icon: '🧪', name: 'かいふく薬', num: '×<b>2</b>' },
       { icon: '💧', name: 'エーテル', num: '×<b>1</b>' },
     ];
     const rows = rewards
@@ -1796,17 +1790,17 @@ export class UI {
       'bounty',
       `<div class="bounty-fx"><div class="rays"></div></div>
       <div class="panel small-panel bounty-done" data-act="skip">
-        <h2>📜 討伐完了！</h2>
+        <h2>📜 ボスたいじ クリア！</h2>
         <div class="poster">
-          <div class="plbl">討 伐 依 頼</div>
+          <div class="plbl">ボ ス た い じ</div>
           <canvas width="400" height="240"></canvas>
           <div class="pname">${r.boss.name}</div>
-          <div class="pfloor">${RUINS.name}　地下 ${r.floor} 階</div>
-          <div class="stamp">討伐完了</div>
+          <div class="pfloor">${RUINS.name}　地下 ${r.floor} かい</div>
+          <div class="stamp">クリア！</div>
         </div>
         <ul class="brewards">${rows}</ul>
-        <p class="note">これまでの達成 <b>${this.game.data.bounties}</b> 件</p>
-        <div class="btns"><button data-act="ok">報酬を受け取る</button></div>
+        <p class="note">これまでの クリア <b>${this.game.data.bounties}</b> けん</p>
+        <div class="btns"><button data-act="ok">ごほうびを もらう</button></div>
       </div>
       <div class="bounty-fx"><div class="flash"></div>${this.confetti()}</div>`,
       (act) => {
@@ -1872,35 +1866,35 @@ export class UI {
   showPromotion(rank: number) {
     const r = rankDef(rank);
     const now = FIELD_DUNGEONS.filter((x) => x.rank === rank);
-    const where = now.map((x) => `${x.icon} <b>${x.name}</b>${x.from === 'ruin' ? '（町の遺跡の入口から）' : ''}`).join('、');
+    const where = now.map((x) => `${x.icon} <b>${x.name}</b>${x.from === 'ruin' ? '（町の いせきの 入口から）' : ''}`).join('、');
     this.open(
       'promo',
       `<div class="panel small-panel promo" style="--rc:${r.color}">
-        <h2>🎖️ 昇格試験 合格！</h2>
+        <h2>🎖️ ランクアップテスト ごうかく！</h2>
         <div class="rank-badge big">${r.name}</div>
-        <p>ランク <b>${r.name}</b>（${r.title}）に認定された！</p>
-        ${where ? `<p class="note">${where} に挑めるようになった。</p>` : ''}
-        <p class="note">階段から町へ戻ろう。</p>
+        <p>ランク <b>${r.name}</b>（${r.title}）に なった！</p>
+        ${where ? `<p class="note">${where} に いけるように なった。</p>` : ''}
+        <p class="note">かいだんから 町へ もどろう。</p>
         <div class="btns"><button data-act="ok">やった！</button></div>
       </div>`,
       () => this.close(),
     );
   }
 
-  /** 昇格してはじめてギルドへ行ったときの、受付嬢のお祝い。閉じるとギルドの画面になる */
+  /** ランクアップしてはじめてギルドへ行ったときの、うけつけのお祝い。閉じるとギルドの画面になる */
   private showCongrats() {
     const rank = this.game.data.rank;
     const r = rankDef(rank);
-    const now = FIELD_DUNGEONS.filter((x) => x.rank === rank).map((x) => `<li>${x.icon} <b>${x.name}</b>に挑める</li>`);
-    if (rank === RANK_B) now.push('<li>📜 <b>討伐依頼</b>を受けられる</li>');
+    const now = FIELD_DUNGEONS.filter((x) => x.rank === rank).map((x) => `<li>${x.icon} <b>${x.name}</b>に いける</li>`);
+    if (rank === RANK_B) now.push('<li>📜 <b>ボスたいじ</b>を うけられる</li>');
     this.open(
       'congrats',
       `<div class="bounty-fx"><div class="rays"></div></div>
       <div class="panel small-panel promo congrats" style="--rc:${r.color}" data-act="skip">
-        <h2>🎉 昇格おめでとう！</h2>
+        <h2>🎉 ランクアップ おめでとう！</h2>
         <div class="rank-badge big">${r.name}</div>
         <p class="crank">ランク <b>${r.name}</b>・${r.title}</p>
-        <p class="npc">${brLines(`受付嬢「${(r.praise ?? ['昇格、おめでとうございます！']).join('')}」`, 25)}</p>
+        <p class="npc">${brLines(`うけつけ「${(r.praise ?? ['ランクアップ、おめでとうございます！']).join('')}」`, 25)}</p>
         ${now.length ? `<ul class="cnew">${now.join('')}</ul>` : ''}
         <div class="btns"><button data-act="ok">ありがとう！</button></div>
       </div>
@@ -1935,9 +1929,9 @@ export class UI {
       'death',
       `<div class="panel small-panel death">
         <div class="logo">GAME OVER</div>
-        <h2>💀 力尽きた…</h2>
-        <p>前回のセーブからやりなおします。</p>
-        <p class="note">セーブのあとに手に入れたものや進めた時間は失われる。</p>
+        <h2>💀 たおれてしまった…</h2>
+        <p>まえの セーブから やりなおします。</p>
+        <p class="note">セーブのあとに 集めたものや 進めた時間は なくなります。</p>
         <div class="btns"><button data-act="ok">やりなおす</button></div>
       </div>`,
       () => {
@@ -1953,7 +1947,7 @@ export class UI {
     const g = this.game;
     const d = g.data;
     const c = codexCount(d);
-    const people = ['師匠', ...HEARTS.map((h) => REQUEST_NPC_NAME[h.npc]), 'シオリ'];
+    const people = ['ししょう', ...HEARTS.map((h) => REQUEST_NPC_NAME[h.npc]), 'シオリ'];
     const books = BOOKS.filter((b) => d.codex.includes(b.id))
       .map((b) => `<span style="--c:${b.color}">${b.name}</span>`)
       .join('');
@@ -1961,13 +1955,13 @@ export class UI {
       'clear',
       `<div class="panel small-panel clear ending">
         <div class="logo">📖 ${GAME_TITLE}</div>
-        <p class="end-title">最後の1ページ</p>
+        <p class="end-title">さいごの 1ページ</p>
         <div class="end-books">${books}</div>
-        <p class="note">技を渡してくれた人　${people.join('・')}</p>
-        <div class="end-stats"><span>冒険 <b>${g.day}</b> 日</span><span>写した本 <b>${c.n}</b> / ${c.all}</span><span>頼みごと <b>${d.requests.length}</b> / ${REQUESTS.length}</span><span>討伐依頼 <b>${d.bounties}</b> 件</span></div>
-        <p>これは、あなただけのスキルブック。</p>
-        <p class="note">——おしまい。そして、白い頁はまだつづく。</p>
-        <div class="btns"><button data-act="ok">冒険を続ける</button></div>
+        <p class="note">わざを わたしてくれた人　${people.join('・')}</p>
+        <div class="end-stats"><span>ぼうけん <b>${g.day}</b> 日</span><span>うつした本 <b>${c.n}</b> / ${c.all}</span><span>おねがい <b>${d.requests.length}</b> / ${REQUESTS.length}</span><span>ボスたいじ <b>${d.bounties}</b> 回</span></div>
+        <p>これは、あなただけの スキルブック。</p>
+        <p class="note">――おしまい。そして 白いページは まだつづく。</p>
+        <div class="btns"><button data-act="ok">ぼうけんを つづける</button></div>
       </div>`,
       () => this.close(),
     );
@@ -1978,11 +1972,11 @@ export class UI {
     this.open(
       'clear',
       `<div class="panel small-panel clear">
-        <div class="logo">📖 第2幕　終</div>
-        <p>まぼろしの本は、写本だった。世界じゅうの技が、どこかへ吸いあげられている。</p>
-        <p>答えは、「<b>沈める図書館</b>」に。</p>
-        <p class="note">物語は第3幕へつづく。<br>写した本 ${codexCount(this.game.data).n} / ${codexCount(this.game.data).all}　ランク ${rankDef(this.game.data.rank).name}</p>
-        <div class="btns"><button data-act="ok">冒険を続ける</button></div>
+        <div class="logo">📖 第2まく　おわり</div>
+        <p>まぼろしの本は ニセモノだった。世界じゅうの わざが どこかへ すいあげられている。</p>
+        <p>答えは「<b>しずむ図書館</b>」に。</p>
+        <p class="note">物語は 第3まくへ つづく。<br>うつした本 ${codexCount(this.game.data).n} / ${codexCount(this.game.data).all}　ランク ${rankDef(this.game.data.rank).name}</p>
+        <div class="btns"><button data-act="ok">ぼうけんを つづける</button></div>
       </div>`,
       () => this.close(),
     );
