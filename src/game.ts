@@ -26,6 +26,7 @@ import { Terrain, type Light, type Sortable, type View } from './terrain';
 import { menuTabKey } from './ui';
 import { UI } from './ui';
 import { HEARTS, LEGACY2_SKIP, LEGACY3_SKIP, SCENES, SEAL_FLOOR, canRead, codexCount, cultRoams, inPrologue, sealTalk, sealedBook, shioriSilent, shioriTalk, storyNow, townScene, type SceneId } from './story';
+import { TUTORIALS, TUTORIAL_IDS, type TutorialId } from './tutorial';
 import { REQUESTS, REQUEST_NPC_NAME, openRequest, requestById, requestReady, type RequestNpc } from './requests';
 import { playFootstep, setAcoustic } from './sound';
 import { playSe, type SeName } from './se';
@@ -159,6 +160,8 @@ export class Game {
   private bossEngaged = false;
   /** その日のセールを知らせた日 */
   private saleToldDay = 0;
+  /** 見終わった操作チュートリアル（セーブとあわせて重複表示を防ぐ） */
+  private seenTutorials = new Set<string>();
 
   // 画面（CSSピクセル）と拡大率
   private canvas: HTMLCanvasElement;
@@ -299,6 +302,7 @@ export class Game {
 
   newGame() {
     this.data = newSave();
+    this.seenTutorials.clear();
     this.cooldowns = {};
     this.started = true;
     this.player.hp = MAX_HP;
@@ -384,6 +388,87 @@ export class Game {
     this.ui.showTalk(SCENES[id], () => {
       this.endScene(id);
       after?.();
+    });
+  }
+
+  // ---------------------------------------------------------------- 操作チュートリアル（最初の洞窟）
+
+  private hasTutorial(id: TutorialId): boolean {
+    return this.seenTutorials.has(id) || (this.data.tutorials?.includes(id) ?? false);
+  }
+
+  private markTutorial(...ids: TutorialId[]) {
+    for (const id of ids) {
+      this.seenTutorials.add(id);
+      const list = (this.data.tutorials ??= []);
+      if (!list.includes(id)) list.push(id);
+    }
+    const saved = loadGame();
+    if (!saved) return;
+    const sl = (saved.tutorials ??= []);
+    let changed = false;
+    for (const id of ids) {
+      if (!sl.includes(id)) {
+        sl.push(id);
+        changed = true;
+      }
+    }
+    if (changed) saveGame(saved);
+  }
+
+  /** わすれられた書庫で、いま出すべき操作チュートリアル（なければ null） */
+  private pendingTutorial(): TutorialId | null {
+    if (this.scene !== 'dungeon' || this.dungeon?.id !== ARCHIVE_ID) return null;
+    if (!this.hasTutorial('move')) return 'move';
+    if (this.seen('awaken') && this.ambushed && !this.hasTutorial('skill')) return 'skill';
+    const p = this.player;
+    if (
+      !this.seen('awaken') &&
+      !this.hasTutorial('enemy') &&
+      this.enemies.some((e) => e.alive && (e.aggro || (dist(p.x, p.y, e.x, e.y) < NOTICE_R && this.clearPath(p.x, p.y, e.x, e.y))))
+    ) {
+      return 'enemy';
+    }
+    if (
+      !this.seen('awaken') &&
+      !this.hasTutorial('chest') &&
+      this.chests.some((c) => {
+        if (c.opened || !this.map.isExplored(c.tx, c.ty)) return false;
+        const cx = (c.tx + 0.5) * TILE;
+        const cy = (c.ty + 0.5) * TILE;
+        return dist(p.x, p.y, cx, cy) < 72 && this.clearPath(p.x, p.y, cx, cy);
+      })
+    ) {
+      return 'chest';
+    }
+    if (
+      !this.seen('awaken') &&
+      !this.hasTutorial('vein') &&
+      this.veins.some((v) => {
+        if (v.mined || !this.map.isExplored(v.tx, v.ty)) return false;
+        const vx = (v.tx + 0.5) * TILE;
+        const vy = (v.ty + 0.5) * TILE;
+        return dist(p.x, p.y, vx, vy) < 72 && this.clearPath(p.x, p.y, vx, vy);
+      })
+    ) {
+      return 'vein';
+    }
+    return null;
+  }
+
+  private playTutorial(id: TutorialId) {
+    this.player.moving = false;
+    this.player.sitting = false;
+    this.interact = null;
+    this.ui.showTutorial(TUTORIALS[id], (skipAll) => {
+      if (skipAll) {
+        this.markTutorial(...TUTORIAL_IDS);
+        this.ui.log('そうさガイドを スキップしたよ。（[Esc] で いつでも「あそび方」を見られるよ）', '#c8b89a');
+      } else if (id === 'skill') {
+        this.markTutorial('skill', 'enemy');
+      } else {
+        this.markTutorial(id);
+      }
     });
   }
 
@@ -813,6 +898,7 @@ export class Game {
     const d = loadGame();
     if (!d) return this.newGame();
     this.data = d;
+    this.seenTutorials = new Set(d.tutorials ?? []);
     this.cooldowns = {};
     this.started = true;
     this.blackout = null;
@@ -1706,6 +1792,11 @@ export class Game {
     const scene = this.pendingScene();
     if (scene) {
       this.playScene(scene);
+      return;
+    }
+    const tut = this.pendingTutorial();
+    if (tut) {
+      this.playTutorial(tut);
       return;
     }
     this.advanceClock(dt);

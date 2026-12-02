@@ -93,6 +93,8 @@ export interface SaveData {
   codex: string[];
   /** かなえた町の人の頼みごと（requests.ts の id） */
   requests: string[];
+  /** 見終わった操作チュートリアル（tutorial.ts の id） */
+  tutorials?: string[];
   /** 古いセーブから移行したときの知らせ（一度表示したら消す） */
   notice?: string;
 }
@@ -134,6 +136,7 @@ export function newSave(): SaveData {
     seen: [],
     codex: [],
     requests: [],
+    tutorials: [],
   };
 }
 
@@ -198,6 +201,7 @@ export function loadGame(): SaveData | null {
       d.carried = [START_BOOK];
     }
     d.requests = Array.isArray(raw.requests) ? raw.requests.filter((x) => typeof x === 'string') : [];
+    d.tutorials = Array.isArray(raw.tutorials) ? raw.tutorials.filter((x) => typeof x === 'string') : [];
     d.codex = [...new Set([...(Array.isArray(raw.codex) ? raw.codex.filter(isBook) : []), ...d.books])];
     d.spares = Object.fromEntries(Object.entries(d.spares ?? {}).filter(([id, n]) => d.books.includes(id) && n > 0));
     // 本のレベルで覚えるスキルをそろえる

@@ -9,6 +9,7 @@ import type { BookDef } from './skills';
 import { Enemy, enemyDef } from './entities';
 import { drawBook, drawEnemy, drawHunter, drawShiori } from './art';
 import { FRAGMENTS, GAME_TITLE, HEARTS, SPEAKERS, canRead, codexCount, inPrologue, sealedBook, shioriSilent, townLine, type SceneDef, type SpeakerDef } from './story';
+import type { TutorialDef } from './tutorial';
 import { REQUESTS, REQUEST_NPC_NAME, openRequest, requestNeeds, requestReady, type RequestNpc } from './requests';
 import { playBountyFanfare } from './sound';
 import { playSe } from './se';
@@ -41,9 +42,9 @@ const MENU_KEY: Record<MenuTab, { code: string; label: string }> = {
 export function menuTabKey(inp: Input): MenuTab | null {
   return MENU_TABS.find((t) => inp.pressed(MENU_KEY[t].code)) ?? null;
 }
-type ModalKind = 'title' | 'menu' | 'shop' | 'entrance' | 'help' | 'death' | 'clear' | 'shelf' | 'box' | 'smithy' | 'temple' | 'bank' | 'guild' | 'promo' | 'bounty' | 'congrats' | 'talk';
+type ModalKind = 'title' | 'menu' | 'shop' | 'entrance' | 'help' | 'death' | 'clear' | 'shelf' | 'box' | 'smithy' | 'temple' | 'bank' | 'guild' | 'promo' | 'bounty' | 'congrats' | 'talk' | 'tutorial';
 /** 外側のクリックでは閉じない画面（選ばないと進めない画面と、うっかり閉じたくない知らせ） */
-const KEEP_ON_OUTSIDE: ModalKind[] = ['title', 'death', 'promo', 'clear', 'bounty', 'congrats', 'talk'];
+const KEEP_ON_OUTSIDE: ModalKind[] = ['title', 'death', 'promo', 'clear', 'bounty', 'congrats', 'talk', 'tutorial'];
 /** 討伐完了の演出の時間（ミリ秒）：印が押される・報酬のゴールドを数え始める・数え終わる・終わり（style.css の .bounty-done と合わせる） */
 const BOUNTY_FX = { stamp: 750, gold: 1350, goldEnd: 2150, end: 2700 };
 /** 昇格のお祝いの時間（ミリ秒）：紋章が現れる・終わり（style.css の .congrats と合わせる） */
@@ -110,6 +111,8 @@ export class UI {
   private pageEl: HTMLElement;
   /** 会話の窓：文字を出しきる・次のせりふへ進む */
   private talkNext: (() => void) | null = null;
+  /** 操作チュートリアルを開いた時刻（直後のキー誤操作で閉じないように） */
+  private tutorialOpenAt = 0;
   private last = new WeakMap<HTMLElement, Record<string, string>>();
   private uiRoot: HTMLElement;
 
@@ -318,6 +321,8 @@ export class UI {
     if (this.kind === 'talk') {
       if (inp.pressed('Escape')) this.onAct?.('skip', '');
       else if (inp.pressed('Enter', 'KeyE', 'Space', 'KeyJ')) this.talkNext?.();
+    } else if (this.kind === 'tutorial') {
+      if (performance.now() - this.tutorialOpenAt > 250 && inp.pressed('Enter', 'KeyE', 'Space', 'Escape')) this.onAct?.('ok', '');
     } else if (this.closable && inp.pressed('Escape')) this.onAct?.('close', '');
     else if (this.kind === 'bounty' || this.kind === 'congrats') {
       // 演出の途中なら飛ばし、終わっていればギルドの画面に戻る
@@ -646,6 +651,32 @@ export class UI {
         this.close();
         onClose?.();
       },
+    );
+  }
+
+  showTutorial(def: TutorialDef, onDone: (skipAll: boolean) => void) {
+    this.tutorialOpenAt = performance.now();
+    const rows = def.rows
+      .map((r) => `<tr><td><span class="tkey">${r.keys}</span></td><td>${r.desc}</td></tr>`)
+      .join('');
+    this.open(
+      'tutorial',
+      `<div class="panel small-panel tut-panel">
+        <div class="tut-badge">⏸️ いちじていし中・そうさガイド</div>
+        <h2>${def.icon} ${def.title}</h2>
+        <p class="tut-lead">${brLines(def.lead, 26)}</p>
+        <table class="ctrl tut-ctrl">${rows}</table>
+        ${def.note ? `<p class="note tut-note">${brLines(def.note, 28)}</p>` : ''}
+        <div class="btns">
+          <button class="sub" data-act="skip">のこりを スキップ</button>
+          <button data-act="ok">わかった <small>[Enter / Space]</small></button>
+        </div>
+      </div>`,
+      (act) => {
+        this.close();
+        onDone(act === 'skip');
+      },
+      false,
     );
   }
 
