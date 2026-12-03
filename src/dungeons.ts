@@ -4,6 +4,7 @@
  * ダンジョンの各階には「危険度」がある。敵の強さ・出てくる敵・宝箱の中身・鉱石、
  * 店の入荷（SaveData.maxFloor = これまでに到達した最も高い危険度）はすべて危険度で決まる。
  */
+import { tr } from './i18n';
 import { enemyDef, type CultLook, type EnemyDef } from './entities';
 import type { SceneId } from './story';
 
@@ -17,23 +18,51 @@ export interface RankDef {
 }
 
 export const RANKS: RankDef[] = [
-  { name: 'E', title: 'みならいハンター', color: '#b8b0a0' },
-  { name: 'D', title: 'かけだしハンター', color: '#7ad07a', praise: [
-    'ランクD おめでとうございます！',
-    'もう りっぱな ハンターの なかま入りですね。わたしも うれしいです。',
-  ] },
-  { name: 'C', title: '一人前のハンター', color: '#6ab4f0', praise: [
-    'ランクC おめでとうございます！',
-    'もう 一人前の ハンターですね。町じゅうで あなたの うわさでもちきりですよ。',
-  ] },
-  { name: 'B', title: 'ベテランハンター', color: '#c890ff', praise: [
-    'ランクB おめでとうございます！',
-    'ここまで 来られる人は ほんのわずか。古いいせきへ 入れますよ。',
-  ] },
-  { name: 'S', title: 'でんせつのハンター', color: '#ffd84a', praise: [
-    'ランクS……！ でんせつの ハンターですね！',
-    'こんなときだからこそ、おいわい させてください。あなたは ギルドの ほこりです！',
-  ] },
+  { name: 'E', get title() { return tr('みならいハンター', 'Apprentice Hunter'); }, color: '#b8b0a0' },
+  {
+    name: 'D',
+    get title() { return tr('かけだしハンター', 'Novice Hunter'); },
+    color: '#7ad07a',
+    get praise() {
+      return [
+        tr('ランクD おめでとうございます！', 'Congratulations on reaching Rank D!'),
+        tr('もう りっぱな ハンターの なかま入りですね。わたしも うれしいです。', "You're officially a full-fledged Hunter now. I'm so happy for you!"),
+      ];
+    },
+  },
+  {
+    name: 'C',
+    get title() { return tr('一人前のハンター', 'Seasoned Hunter'); },
+    color: '#6ab4f0',
+    get praise() {
+      return [
+        tr('ランクC おめでとうございます！', 'Congratulations on reaching Rank C!'),
+        tr('もう 一人前の ハンターですね。町じゅうで あなたの うわさでもちきりですよ。', 'Everyone in town is talking about your exploits!'),
+      ];
+    },
+  },
+  {
+    name: 'B',
+    get title() { return tr('ベテランハンター', 'Veteran Hunter'); },
+    color: '#c890ff',
+    get praise() {
+      return [
+        tr('ランクB おめでとうございます！', 'Congratulations on reaching Rank B!'),
+        tr('ここまで 来られる人は ほんのわずか。古いいせきへ 入れますよ。', 'Very few ever make it this far. The Ancient Ruins are now open to you!'),
+      ];
+    },
+  },
+  {
+    name: 'S',
+    get title() { return tr('でんせつのハンター', 'Legendary Hunter'); },
+    color: '#ffd84a',
+    get praise() {
+      return [
+        tr('ランクS……！ でんせつの ハンターですね！', 'Rank S...! You are truly a Legendary Hunter!'),
+        tr('こんなときだからこそ、おいわい させてください。あなたは ギルドの ほこりです！', 'Even in times like these, please let us celebrate. You are the pride of the Guild!'),
+      ];
+    },
+  },
 ];
 
 /** 古代遺跡に入れるランク */
@@ -100,44 +129,44 @@ export interface DungeonDef {
 export const DUNGEONS: DungeonDef[] = [
   {
     id: 'forest',
-    name: '森のどうくつ',
+    get name() { return tr('森のどうくつ', 'Forest Cavern'); },
     icon: '🌲',
     rank: 0,
     depths: [1, 2, 3],
-    desc: '町はずれの 森に あいた どうくつ。さいしょの ぼうけんの 場所。',
+    get desc() { return tr('町はずれの 森に あいた どうくつ。さいしょの ぼうけんの 場所。', 'A cavern in the woods outside town. The first stop for any adventurer.'); },
     tint: '#b8dca4',
     from: 'guild',
     reward: 200,
   },
   {
     id: 'sewer',
-    name: '地下すいろ',
+    get name() { return tr('地下すいろ', 'Underground Canal'); },
     icon: '💧',
     rank: 1,
     depths: [3, 4, 5],
-    desc: '古い町の 下にある 石の水ろ。スケルトンが うろついている。',
+    get desc() { return tr('古い町の 下にある 石の水ろ。スケルトンが うろついている。', 'Stone waterways beneath the old town, prowled by skeletons.'); },
     tint: '#a4c4e0',
     from: 'guild',
     reward: 400,
   },
   {
     id: 'mine',
-    name: '火山のあな',
+    get name() { return tr('火山のあな', 'Volcanic Mine'); },
     icon: '🌋',
     rank: 2,
     depths: [5, 6, 7, 8],
-    desc: '火山の ふもとにある あな。奥では ゴーレムが こうせきを まもっている。',
+    get desc() { return tr('火山の ふもとにある あな。奥では ゴーレムが こうせきを まもっている。', 'Tunnels at the foot of a volcano, where golems guard rich ore.'); },
     tint: '#f2b890',
     from: 'guild',
     reward: 700,
   },
   {
     id: 'ruins',
-    name: '古いいせき',
+    get name() { return tr('古いいせき', 'Ancient Ruins'); },
     icon: '🏛️',
     rank: RANK_B,
     depths: [7, 7, 8, 8, 9, 9, 10, 10, 11, 11],
-    desc: 'まぼろしの本が ねむると いわれる いせき。ランクBから 入れる。',
+    get desc() { return tr('まぼろしの本が ねむると いわれる いせき。ランクBから 入れる。', 'Ruins rumored to hold the phantom tome. Requires Rank B.'); },
     from: 'ruin',
     final: true,
     checkpoints: [4, 7],
@@ -145,39 +174,39 @@ export const DUNGEONS: DungeonDef[] = [
   // ---- ランクアップテスト
   {
     id: 'trial1',
-    name: 'Dテスト・しれんの岩や',
+    get name() { return tr('Dテスト・しれんの岩や', 'Rank D Trial: Trial Grotto'); },
     icon: '📜',
     rank: 0,
     depths: [3, 4],
-    desc: 'Dランクへの テスト。奥にいる ゴブリンのおやぶんを たおせ！',
+    get desc() { return tr('Dランクへの テスト。奥にいる ゴブリンのおやぶんを たおせ！', 'Promotion trial for Rank D. Defeat the Goblin Chief in the depths!'); },
     tint: '#d8c4ec',
     from: 'guild',
     requires: 'forest',
-    trial: { base: 'goblin', name: 'ゴブリンのおやぶん', hp: 7, dmg: 1.3, scale: 1.6, minions: ['goblin', 'goblin'] },
+    trial: { base: 'goblin', get name() { return tr('ゴブリンのおやぶん', 'Goblin Chief'); }, hp: 7, dmg: 1.3, scale: 1.6, minions: ['goblin', 'goblin'] },
   },
   {
     id: 'trial2',
-    name: 'Cテスト・がいこつのへや',
+    get name() { return tr('Cテスト・がいこつのへや', 'Rank C Trial: Bone Sanctum'); },
     icon: '📜',
     rank: 1,
     depths: [5, 6],
-    desc: 'Cランクへの テスト。奥にいる がいこつのキシを たおせ！',
+    get desc() { return tr('Cランクへの テスト。奥にいる がいこつのキシを たおせ！', 'Promotion trial for Rank C. Defeat the Skeleton Knight!'); },
     tint: '#d8c4ec',
     from: 'guild',
     requires: 'sewer',
-    trial: { base: 'skeleton', name: 'がいこつのキシ', hp: 7, dmg: 1.3, scale: 1.6, minions: ['skeleton', 'ghost'] },
+    trial: { base: 'skeleton', get name() { return tr('がいこつのキシ', 'Skeleton Knight'); }, hp: 7, dmg: 1.3, scale: 1.6, minions: ['skeleton', 'ghost'] },
   },
   {
     id: 'trial3',
-    name: 'Bテスト・きょじんの間',
+    get name() { return tr('Bテスト・きょじんの間', 'Rank B Trial: Hall of Giants'); },
     icon: '📜',
     rank: 2,
     depths: [8, 9],
-    desc: 'Bランクへの テスト。ビッグゴーレムを たおせば 古いいせきに 入れる！',
+    get desc() { return tr('Bランクへの テスト。ビッグゴーレムを たおせば 古いいせきに 入れる！', 'Promotion trial for Rank B. Defeat the Giant Golem to unlock the Ancient Ruins!'); },
     tint: '#d8c4ec',
     from: 'guild',
     requires: 'mine',
-    trial: { base: 'golem', name: 'ビッグゴーレム', hp: 4, dmg: 1.25, scale: 1.35, minions: ['ghost', 'skeleton', 'ghost'] },
+    trial: { base: 'golem', get name() { return tr('ビッグゴーレム', 'Giant Golem'); }, hp: 4, dmg: 1.25, scale: 1.35, minions: ['ghost', 'skeleton', 'ghost'] },
   },
 ];
 
@@ -185,11 +214,11 @@ export const DUNGEONS: DungeonDef[] = [
 export const ARCHIVE_ID = 'archive';
 DUNGEONS.push({
   id: ARCHIVE_ID,
-  name: 'わすれられた書庫',
+  get name() { return tr('わすれられた書庫', 'Forgotten Archive'); },
   icon: '📚',
   rank: 0,
   depths: [1],
-  desc: '森の奥に うもれた 古い書庫。ししょうのメモに 書いてあった。',
+  get desc() { return tr('森の奥に うもれた 古い書庫。ししょうのメモに 書いてあった。', "An ancient archive buried deep in the woods, named in your Master's note."); },
   tint: '#d8c8a0',
   from: 'guild',
   story: true,
@@ -200,55 +229,55 @@ DUNGEONS.push({
 export const HIDEOUT_ID = 'hideout';
 DUNGEONS.push({
   id: HIDEOUT_ID,
-  name: 'きりの谷のやかた',
+  get name() { return tr('きりの谷のやかた', 'Misty Valley Manor'); },
   icon: '🏚️',
   rank: 2,
   depths: [5, 6, 7],
-  desc: 'きりに かくれた 古いやかた。コレクター団が うばった本を かくしている。',
+  get desc() { return tr('きりに かくれた 古いやかた。コレクター団が うばった本を かくしている。', 'An old manor hidden in the mist, where the Collectors stash stolen books.'); },
   tint: '#c0a8d8',
   from: 'guild',
   story: true,
   shelves: 12,
   foes: ['cultist', 'cultist', 'cultmage', 'bat'],
-  arena: { base: 'cultist', name: 'かんぶ ヴェルム', hp: 11, dmg: 1.3, scale: 1.25, minions: ['cultist', 'cultmage'], look: 'officer', intro: 'officerMeet', outro: 'officerWin' },
+  arena: { base: 'cultist', get name() { return tr('かんぶ ヴェルム', 'Executive Velm'); }, hp: 11, dmg: 1.3, scale: 1.25, minions: ['cultist', 'cultmage'], look: 'officer', intro: 'officerMeet', outro: 'officerWin' },
 });
 
 /** 第3幕のダンジョン：けんじゃたちがゼロの書を分けた図書館 */
 export const LIBRARY_ID = 'library';
 DUNGEONS.push({
   id: LIBRARY_ID,
-  name: 'しずむ図書館',
+  get name() { return tr('しずむ図書館', 'Sunken Library'); },
   icon: '🌊',
   rank: RANK_S,
   depths: [10, 10, 11, 11],
-  desc: '北の みずうみの底に しずんだ 図書館。昔、けんじゃたちが 本を分けた場所。',
+  get desc() { return tr('北の みずうみの底に しずんだ 図書館。昔、けんじゃたちが 本を分けた場所。', 'A library beneath the northern lake, where the sages once divided the Tome.'); },
   tint: '#8cc0e8',
   from: 'guild',
   story: true,
   shelves: 30,
   foes: ['ghost', 'golem', 'skeleton', 'cultmage', 'cultist'],
-  arena: { base: 'golem', name: '図書館のばんにん', hp: 5.5, dmg: 1.3, scale: 1.5, minions: ['ghost', 'ghost'], intro: 'libMeet', outro: 'truth' },
+  arena: { base: 'golem', get name() { return tr('図書館のばんにん', 'Library Guardian'); }, hp: 5.5, dmg: 1.3, scale: 1.5, minions: ['ghost', 'ghost'], intro: 'libMeet', outro: 'truth' },
 });
 
 /** 第4幕のダンジョン：オルドがゼロの書を作り直しているとう */
 export const TOWER_ID = 'tower';
 DUNGEONS.push({
   id: TOWER_ID,
-  name: '書のとう',
+  get name() { return tr('書のとう', 'Tower of Tomes'); },
   icon: '🗼',
   rank: RANK_S,
   depths: [11, 11, 12],
-  desc: 'コレクター団の 本きょち。世界じゅうの わざが てっぺんに 集まっている。',
+  get desc() { return tr('コレクター団の 本きょち。世界じゅうの わざが てっぺんに 集まっている。', "The Collectors' stronghold. Stolen skills from across the world gather at its peak."); },
   tint: '#d0a8f0',
   from: 'guild',
   story: true,
   shelves: 24,
   foes: ['cultist', 'cultmage', 'cultist', 'ghost'],
-  arena: { base: 'cultmage', name: '団長オルド', hp: 85, dmg: 1.2, scale: 1.35, minions: [], look: 'pope', intro: 'popeMeet', outro: 'popeFall' },
+  arena: { base: 'cultmage', get name() { return tr('団長オルド', 'Leader Ordo'); }, hp: 85, dmg: 1.2, scale: 1.35, minions: [], look: 'pope', intro: 'popeMeet', outro: 'popeFall' },
 });
 
 /** 古いいせきの最深部で待つ大コレクター */
-export const GRIEF: BossDef = { base: 'cultmage', name: '大コレクター グリーフ', hp: 20, dmg: 1.3, scale: 1.3, minions: ['cultist', 'cultist'], look: 'grief', intro: 'griefMeet', outro: 'griefWin' };
+export const GRIEF: BossDef = { base: 'cultmage', get name() { return tr('大コレクター グリーフ', 'Grand Collector Grief'); }, hp: 20, dmg: 1.3, scale: 1.3, minions: ['cultist', 'cultist'], look: 'grief', intro: 'griefMeet', outro: 'griefWin' };
 
 export const RUINS = DUNGEONS.find((d) => d.id === 'ruins')!;
 
@@ -281,8 +310,8 @@ export const RUIN_BOSSES: RuinBossDef[] = [
   {
     id: 'kingslime',
     icon: '🟢',
-    name: 'キングスライム',
-    desc: 'おうかんを かぶった 大きなスライム。おしつぶされると とてもいたい。',
+    get name() { return tr('キングスライム', 'King Slime'); },
+    get desc() { return tr('おうかんを かぶった 大きなスライム。おしつぶされると とてもいたい。', 'A giant crowned slime. Getting crushed by it hurts badly.'); },
     base: 'slime',
     hp: 30,
     dmg: 2.4,
@@ -293,8 +322,8 @@ export const RUIN_BOSSES: RuinBossDef[] = [
   {
     id: 'goblinking',
     icon: '👑',
-    name: 'ゴブリンの王',
-    desc: 'とりでを 作った ゴブリンの王。て下をつれて おそってくる。',
+    get name() { return tr('ゴブリンの王', 'Goblin King'); },
+    get desc() { return tr('とりでを 作った ゴブリンの王。て下をつれて おそってくる。', 'King of the goblins who built a fort in the ruins. Attacks with minions.'); },
     base: 'goblin',
     hp: 18,
     dmg: 1.6,
@@ -305,8 +334,8 @@ export const RUIN_BOSSES: RuinBossDef[] = [
   {
     id: 'bonelord',
     icon: '💀',
-    name: 'がいこつの王',
-    desc: 'ほろびた国の 王。がいこつの けらいを したがえている。',
+    get name() { return tr('がいこつの王', 'Skeleton King'); },
+    get desc() { return tr('ほろびた国の 王。がいこつの けらいを したがえている。', 'Monarch of a fallen kingdom, escorted by skeletal retainers.'); },
     base: 'skeleton',
     hp: 13,
     dmg: 1.5,
@@ -317,8 +346,8 @@ export const RUIN_BOSSES: RuinBossDef[] = [
   {
     id: 'wraith',
     icon: '👻',
-    name: 'ゴーストの王',
-    desc: 'いせきを さまよう ゴーストたちの王。火の玉を 3つ 同時に うつ。',
+    get name() { return tr('ゴーストの王', 'Wraith Lord'); },
+    get desc() { return tr('いせきを さまよう ゴーストたちの王。火の玉を 3つ 同時に うつ。', 'Lord of the spirits haunting the ruins. Fires three fireballs at once.'); },
     base: 'ghost',
     hp: 16,
     dmg: 1.3,
@@ -329,8 +358,8 @@ export const RUIN_BOSSES: RuinBossDef[] = [
   {
     id: 'colossus',
     icon: '🗿',
-    name: 'きょだいゴーレム',
-    desc: 'たからを まもる、大昔の きょだいゴーレム。道に 立ちはだかる。',
+    get name() { return tr('きょだいゴーレム', 'Colossal Golem'); },
+    get desc() { return tr('たからを まもる、大昔の きょだいゴーレム。道に 立ちはだかる。', 'An ancient stone colossus guarding the ruins, blocking the path ahead.'); },
     base: 'golem',
     hp: 5.5,
     dmg: 1.4,
@@ -357,7 +386,7 @@ export function bossEnemyDef(b: BossDef): EnemyDef {
   const base = enemyDef(b.base);
   return {
     ...base,
-    name: b.name,
+    get name() { return b.name; },
     hp: Math.round(base.hp * b.hp),
     dmg: Math.round(base.dmg * b.dmg),
     exp: base.exp * 8,

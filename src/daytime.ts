@@ -1,3 +1,5 @@
+import { tr } from './i18n';
+
 /**
  * 町の1日（時刻・明るさ）と、日替わりの割引セール。
  *
@@ -21,7 +23,12 @@ export const clockOf = (minutes: number) => ((minutes % DAY_MIN) + DAY_MIN) % DA
 export const dayOf = (minutes: number) => Math.floor((minutes - DAWN) / DAY_MIN) + 1;
 
 export type Phase = 'dawn' | 'day' | 'dusk' | 'night';
-export const PHASE_NAME: Record<Phase, string> = { dawn: '朝', day: '昼', dusk: '夕方', night: '夜' };
+export const PHASE_NAME: Record<Phase, string> = {
+  get dawn() { return tr('朝', 'Morning'); },
+  get day() { return tr('昼', 'Day'); },
+  get dusk() { return tr('夕方', 'Evening'); },
+  get night() { return tr('夜', 'Night'); },
+};
 export const PHASE_ICON: Record<Phase, string> = { dawn: '🌅', day: '☀️', dusk: '🌇', night: '🌙' };
 
 export function phaseOf(minutes: number): Phase {
@@ -104,12 +111,12 @@ export interface SaleDef {
 }
 
 export const SALES: SaleDef[] = [
-  { target: 'item', shop: 'shop', name: 'くすり・エーテル', off: 0.3 },
-  { target: 'book', shop: 'shop', name: 'スキルブック', off: 0.2 },
-  { target: 'weapon', shop: 'smithy', name: 'ぶき', off: 0.2 },
-  { target: 'armor', shop: 'smithy', name: 'ぼうぐ', off: 0.2 },
-  { target: 'forge', shop: 'smithy', name: 'きたえる代金', off: 0.3 },
-  { target: 'craft', shop: 'smithy', name: 'つくる代金', off: 0.3 },
+  { target: 'item', shop: 'shop', get name() { return tr('くすり・エーテル', 'Potions & Ethers'); }, off: 0.3 },
+  { target: 'book', shop: 'shop', get name() { return tr('スキルブック', 'Skillbooks'); }, off: 0.2 },
+  { target: 'weapon', shop: 'smithy', get name() { return tr('ぶき', 'Weapons'); }, off: 0.2 },
+  { target: 'armor', shop: 'smithy', get name() { return tr('ぼうぐ', 'Armor'); }, off: 0.2 },
+  { target: 'forge', shop: 'smithy', get name() { return tr('きたえる代金', 'Forging'); }, off: 0.3 },
+  { target: 'craft', shop: 'smithy', get name() { return tr('つくる代金', 'Crafting'); }, off: 0.3 },
 ];
 
 /** セールのある日の割合 */
@@ -130,7 +137,7 @@ export function saleOfDay(day: number): SaleDef | null {
   return SALES[Math.floor(hashDay(day, 91) * SALES.length)];
 }
 
-export const offText = (off: number) => `${Math.round(off * 10)}わりびき`;
+export const offText = (off: number) => tr(`${Math.round(off * 10)}わりびき`, `${Math.round(off * 100)}% OFF`);
 
 /** 割り引いた値段（5 G 単位に丸める。最低 1 G） */
 export function discount(price: number, off: number): number {

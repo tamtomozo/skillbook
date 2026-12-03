@@ -1,9 +1,14 @@
 /** 武器防具屋で買える装備。剣は攻撃力、杖は魔力、盾と防具は防御力を上げる */
+import { tr } from './i18n';
 import type { Stat } from './skills';
 
 /** 武器の種類。剣・魔術・盾の技は、それぞれ剣・杖・盾を装備しているときだけ使える */
 export type WeaponType = 'sword' | 'staff' | 'shield';
-export const WEAPON_TYPE_NAME: Record<WeaponType, string> = { sword: 'けん', staff: 'つえ', shield: 'たて' };
+export const WEAPON_TYPE_NAME: Record<WeaponType, string> = {
+  get sword() { return tr('けん', 'Sword'); },
+  get staff() { return tr('つえ', 'Staff'); },
+  get shield() { return tr('たて', 'Shield'); },
+};
 export const WEAPON_TYPE_ICON: Record<WeaponType, string> = { sword: '⚔️', staff: '🪄', shield: '🛡️' };
 /** ぶきごとの主なのうりょく */
 export const WEAPON_MAIN: Record<WeaponType, Stat> = { sword: 'atk', staff: 'mag', shield: 'def' };
@@ -24,9 +29,9 @@ export const VIGOR_RATE = 0.03;
 const pct = (r: number) => `${Math.round(r * 100)}%`;
 
 export const WEAPON_EFFECT_TEXT: Record<WeaponEffect, string> = {
-  drain: `あたえたダメージの ${pct(DRAIN_RATE)} だけ HPをかいふく`,
-  soul: `あたえたダメージの ${pct(SOUL_RATE)} だけ MPをかいふく`,
-  thorns: 'こうげきしてきた てきに ぼうぎょぶんの ダメージを返す',
+  get drain() { return tr(`あたえたダメージの ${pct(DRAIN_RATE)} だけ HPをかいふく`, `Restores HP equal to ${pct(DRAIN_RATE)} of damage dealt`); },
+  get soul() { return tr(`あたえたダメージの ${pct(SOUL_RATE)} だけ MPをかいふく`, `Restores MP equal to ${pct(SOUL_RATE)} of damage dealt`); },
+  get thorns() { return tr('こうげきしてきた てきに ぼうぎょぶんの ダメージを返す', 'Reflects DEF damage back to melee attackers'); },
 };
 
 /** 作成した防具の追加効果 */
@@ -41,10 +46,10 @@ export type ArmorEffect =
   | 'heavy';
 
 export const ARMOR_EFFECT_TEXT: Record<ArmorEffect, string> = {
-  swift: '歩くのが +15% 速くなる',
-  vigor: `あたえたダメージの ${pct(VIGOR_RATE)} だけ HPをかいふく`,
-  ward: 'てきの とびどうぐの ダメージが 半分',
-  heavy: 'ふきとばされず、受けるダメージ -10%',
+  get swift() { return tr('歩くのが +15% 速くなる', '+15% movement speed'); },
+  get vigor() { return tr(`あたえたダメージの ${pct(VIGOR_RATE)} だけ HPをかいふく`, `Restores HP equal to ${pct(VIGOR_RATE)} of damage dealt`); },
+  get ward() { return tr('てきの とびどうぐの ダメージが 半分', 'Halves damage from enemy projectiles'); },
+  get heavy() { return tr('ふきとばされず、受けるダメージ -10%', 'Knockback immunity, -10% damage taken'); },
 };
 
 /** 鍛冶場で武器・防具を作るのに要るもの */
@@ -95,32 +100,32 @@ export interface ArmorDef {
 }
 
 export const WEAPONS: WeaponDef[] = [
-  { id: 'dagger', name: 'たびのたんけん', type: 'sword', atk: 0, up: 1, price: 0, minFloor: 0, icon: '🗡️', desc: 'たびに出たときから 使っている 小さなけん。' },
-  { id: 'steel', name: 'はがねのけん', type: 'sword', atk: 4, up: 1, price: 180, minFloor: 0, icon: '⚔️', desc: '町のかじやが きたえた、よく切れる けん。' },
-  { id: 'mithril', name: 'ミスリルのけん', type: 'sword', atk: 9, up: 2, price: 550, minFloor: 3, icon: '✨', desc: '青白く光る、かるい まほうぎんの けん。' },
-  { id: 'dragon', name: 'りゅうのキバのけん', type: 'sword', atk: 15, up: 3, price: 1400, minFloor: 6, icon: '🐉', desc: 'ドラゴンの キバから作った、もえるような けん。' },
-  { id: 'oakstaff', name: 'かしのつえ', type: 'staff', atk: 0, mag: 4, up: 1, price: 150, minFloor: 0, icon: '🪄', desc: 'まほう学校の せいとが使う、みどりの石の つえ。' },
-  { id: 'magestaff', name: 'まどうしのつえ', type: 'staff', atk: 0, mag: 10, up: 2, price: 520, minFloor: 3, icon: '🔷', desc: '青い石が まりょくを高める、すごい つえ。' },
-  { id: 'sagestaff', name: 'けんじゃのつえ', type: 'staff', atk: 0, mag: 17, up: 3, price: 1350, minFloor: 6, icon: '🔮', desc: '大けんじゃが のこした、むらさきの玉が 光るつえ。' },
-  { id: 'woodshield', name: '木のたて', type: 'shield', atk: 2, def: 4, up: 1, price: 140, minFloor: 0, icon: '🪵', desc: '鉄で つよくした 丸い木のたて。なぐっても いたい。' },
-  { id: 'steelshield', name: 'はがねの大たて', type: 'shield', atk: 5, def: 10, up: 2, price: 500, minFloor: 3, icon: '🛡️', desc: 'ぶあつい はがねで 作った 大きなたて。' },
-  { id: 'dragonshield', name: 'りゅうのたて', type: 'shield', atk: 9, def: 18, up: 3, price: 1300, minFloor: 6, icon: '🐲', desc: 'ドラゴンの うろこをはった、ほのおも ふせぐたて。' },
+  { id: 'dagger', get name() { return tr('たびのたんけん', "Traveler's Dagger"); }, type: 'sword', atk: 0, up: 1, price: 0, minFloor: 0, icon: '🗡️', get desc() { return tr('たびに出たときから 使っている 小さなけん。', 'A small blade you have carried since setting out.'); } },
+  { id: 'steel', get name() { return tr('はがねのけん', 'Steel Sword'); }, type: 'sword', atk: 4, up: 1, price: 180, minFloor: 0, icon: '⚔️', get desc() { return tr('町のかじやが きたえた、よく切れる けん。', 'A sharp sword forged by the town blacksmith.'); } },
+  { id: 'mithril', get name() { return tr('ミスリルのけん', 'Mithril Sword'); }, type: 'sword', atk: 9, up: 2, price: 550, minFloor: 3, icon: '✨', get desc() { return tr('青白く光る、かるい まほうぎんの けん。', 'A light mithril blade with a pale blue gleam.'); } },
+  { id: 'dragon', get name() { return tr('りゅうのキバのけん', 'Dragonfang Sword'); }, type: 'sword', atk: 15, up: 3, price: 1400, minFloor: 6, icon: '🐉', get desc() { return tr('ドラゴンの キバから作った、もえるような けん。', 'A fiery sword carved from a dragon fang.'); } },
+  { id: 'oakstaff', get name() { return tr('かしのつえ', 'Oak Staff'); }, type: 'staff', atk: 0, mag: 4, up: 1, price: 150, minFloor: 0, icon: '🪄', get desc() { return tr('まほう学校の せいとが使う、みどりの石の つえ。', 'A green-gemmed staff used by magic academy apprentices.'); } },
+  { id: 'magestaff', get name() { return tr('まどうしのつえ', "Mage's Staff"); }, type: 'staff', atk: 0, mag: 10, up: 2, price: 520, minFloor: 3, icon: '🔷', get desc() { return tr('青い石が まりょくを高める、すごい つえ。', 'A fine staff whose blue gem amplifies magical power.'); } },
+  { id: 'sagestaff', get name() { return tr('けんじゃのつえ', "Sage's Staff"); }, type: 'staff', atk: 0, mag: 17, up: 3, price: 1350, minFloor: 6, icon: '🔮', get desc() { return tr('大けんじゃが のこした、むらさきの玉が 光るつえ。', 'A great sage’s staff crowned with a glowing violet orb.'); } },
+  { id: 'woodshield', get name() { return tr('木のたて', 'Wooden Shield'); }, type: 'shield', atk: 2, def: 4, up: 1, price: 140, minFloor: 0, icon: '🪵', get desc() { return tr('鉄で つよくした 丸い木のたて。なぐっても いたい。', 'An iron-rimmed round wooden shield. Packs a punch too.'); } },
+  { id: 'steelshield', get name() { return tr('はがねの大たて', 'Steel Tower Shield'); }, type: 'shield', atk: 5, def: 10, up: 2, price: 500, minFloor: 3, icon: '🛡️', get desc() { return tr('ぶあつい はがねで 作った 大きなたて。', 'A heavy, broad shield forged from thick steel.'); } },
+  { id: 'dragonshield', get name() { return tr('りゅうのたて', 'Dragon Shield'); }, type: 'shield', atk: 9, def: 18, up: 3, price: 1300, minFloor: 6, icon: '🐲', get desc() { return tr('ドラゴンの うろこをはった、ほのおも ふせぐたて。', 'A scale-clad shield capable of blocking dragonfire.'); } },
   // ---- 作成専用（鍛冶場で鉱石と魔物の素材から作る。minFloor はレシピを教えてもらえる危険度）
-  { id: 'vampblade', name: 'きゅうけつのけん', type: 'sword', atk: 11, up: 2, price: 900, minFloor: 3, icon: '🩸', desc: 'コウモリのはねを まいた 赤いけん。きると HPをすう。', effect: 'drain', craft: { gold: 300, ores: { iron: 4 }, mats: { wing: 6, bone: 3 } } },
-  { id: 'soulstaff', name: 'たましいのつえ', type: 'staff', atk: 0, mag: 14, up: 2, price: 950, minFloor: 4, icon: '👻', desc: 'ゴーストの玉を つけたつえ。打ったてきの力を MPにする。', effect: 'soul', craft: { gold: 350, ores: { silver: 2 }, mats: { ecto: 5, jelly: 6 } } },
-  { id: 'golemshield', name: 'ゴーレムのたて', type: 'shield', atk: 8, def: 16, up: 3, price: 1200, minFloor: 6, icon: '🗿', desc: 'ゴーレムのコアを うめこんだ、石の大きなたて。', effect: 'thorns', craft: { gold: 500, ores: { silver: 3 }, mats: { core: 3, fang: 5 } } },
+  { id: 'vampblade', get name() { return tr('きゅうけつのけん', 'Vampire Blade'); }, type: 'sword', atk: 11, up: 2, price: 900, minFloor: 3, icon: '🩸', get desc() { return tr('コウモリのはねを まいた 赤いけん。きると HPをすう。', 'A crimson blade wrapped in bat wings. Drains HP on hit.'); }, effect: 'drain', craft: { gold: 300, ores: { iron: 4 }, mats: { wing: 6, bone: 3 } } },
+  { id: 'soulstaff', get name() { return tr('たましいのつえ', 'Soul Staff'); }, type: 'staff', atk: 0, mag: 14, up: 2, price: 950, minFloor: 4, icon: '👻', get desc() { return tr('ゴーストの玉を つけたつえ。打ったてきの力を MPにする。', 'A staff set with a spirit orb that converts hits into MP.'); }, effect: 'soul', craft: { gold: 350, ores: { silver: 2 }, mats: { ecto: 5, jelly: 6 } } },
+  { id: 'golemshield', get name() { return tr('ゴーレムのたて', 'Golem Shield'); }, type: 'shield', atk: 8, def: 16, up: 3, price: 1200, minFloor: 6, icon: '🗿', get desc() { return tr('ゴーレムのコアを うめこんだ、石の大きなたて。', 'A massive stone shield inlaid with a golem core.'); }, effect: 'thorns', craft: { gold: 500, ores: { silver: 3 }, mats: { core: 3, fang: 5 } } },
 ];
 
 export const ARMORS: ArmorDef[] = [
-  { id: 'cloth', name: 'たび人のふく', def: 0, up: 1, price: 0, minFloor: 0, icon: '👕', desc: '動きやすいけど、まもる力は ない。' },
-  { id: 'leather', name: 'かわのよろい', def: 6, up: 1, price: 150, minFloor: 0, icon: '🦺', desc: 'かわを重ねて作った、かるい よろい。' },
-  { id: 'chain', name: 'くさりかたびら', def: 12, up: 2, price: 480, minFloor: 3, icon: '⛓️', desc: '細い鉄のわを あんだ よろい。きりつけに 強い。' },
-  { id: 'mithrilmail', name: 'ミスリルのよろい', def: 20, up: 3, price: 1300, minFloor: 6, icon: '🥋', desc: 'まほうぎんで 作った、はねのように かるいよろい。' },
+  { id: 'cloth', get name() { return tr('たび人のふく', "Traveler's Clothes"); }, def: 0, up: 1, price: 0, minFloor: 0, icon: '👕', get desc() { return tr('動きやすいけど、まもる力は ない。', 'Easy to move in, though it offers no protection.'); } },
+  { id: 'leather', get name() { return tr('かわのよろい', 'Leather Armor'); }, def: 6, up: 1, price: 150, minFloor: 0, icon: '🦺', get desc() { return tr('かわを重ねて作った、かるい よろい。', 'Light armor crafted from layered leather.'); } },
+  { id: 'chain', get name() { return tr('くさりかたびら', 'Chainmail'); }, def: 12, up: 2, price: 480, minFloor: 3, icon: '⛓️', get desc() { return tr('細い鉄のわを あんだ よろい。きりつけに 強い。', 'Armor woven from fine iron rings. Resists slashes.'); } },
+  { id: 'mithrilmail', get name() { return tr('ミスリルのよろい', 'Mithril Mail'); }, def: 20, up: 3, price: 1300, minFloor: 6, icon: '🥋', get desc() { return tr('まほうぎんで 作った、はねのように かるいよろい。', 'Featherlight armor forged from mithril silver.'); } },
   // ---- 作成専用（鍛冶場で鉱石と魔物の素材から作る。minFloor は作り方を教えてもらえる危険度）
-  { id: 'wingcloak', name: 'コウモリのマント', def: 8, up: 1, price: 600, minFloor: 2, icon: '🦇', desc: 'コウモリのはねで作った 黒いマント。風のように かるい。', effect: 'swift', craft: { gold: 250, ores: { iron: 3 }, mats: { wing: 5, jelly: 4 } } },
-  { id: 'bonemail', name: 'がいこつのよろい', def: 14, up: 2, price: 850, minFloor: 3, icon: '💀', desc: 'ふるいホネを 鉄でとめた よろい。てきから HPをすう。', effect: 'vigor', craft: { gold: 350, ores: { iron: 4 }, mats: { bone: 6, fang: 3 } } },
-  { id: 'spiritrobe', name: 'ゴーストのころも', def: 12, up: 2, price: 900, minFloor: 4, icon: '🫧', desc: 'ゴーストの玉を おりこんだ ふく。まほうの弾を よわめる。', effect: 'ward', craft: { gold: 400, ores: { silver: 2 }, mats: { ecto: 6, jelly: 5 } } },
-  { id: 'golemmail', name: 'ゴーレムのよろい', def: 24, up: 3, price: 1400, minFloor: 6, icon: '🗿', desc: 'ゴーレムのコアで 動く 石のよろい。とても がんじょう。', effect: 'heavy', craft: { gold: 600, ores: { silver: 3 }, mats: { core: 4, fang: 4 } } },
+  { id: 'wingcloak', get name() { return tr('コウモリのマント', 'Nightwing Cloak'); }, def: 8, up: 1, price: 600, minFloor: 2, icon: '🦇', get desc() { return tr('コウモリのはねで作った 黒いマント。風のように かるい。', 'A dark cloak stitched from bat wings. Light as the wind.'); }, effect: 'swift', craft: { gold: 250, ores: { iron: 3 }, mats: { wing: 5, jelly: 4 } } },
+  { id: 'bonemail', get name() { return tr('がいこつのよろい', 'Bone Armor'); }, def: 14, up: 2, price: 850, minFloor: 3, icon: '💀', get desc() { return tr('ふるいホネを 鉄でとめた よろい。てきから HPをすう。', 'Armor bound with ancient bones. Drains HP from foes.'); }, effect: 'vigor', craft: { gold: 350, ores: { iron: 4 }, mats: { bone: 6, fang: 3 } } },
+  { id: 'spiritrobe', get name() { return tr('ゴーストのころも', 'Spirit Robe'); }, def: 12, up: 2, price: 900, minFloor: 4, icon: '🫧', get desc() { return tr('ゴーストの玉を おりこんだ ふく。まほうの弾を よわめる。', 'A robe woven with spirit essence that weakens projectiles.'); }, effect: 'ward', craft: { gold: 400, ores: { silver: 2 }, mats: { ecto: 6, jelly: 5 } } },
+  { id: 'golemmail', get name() { return tr('ゴーレムのよろい', 'Golem Armor'); }, def: 24, up: 3, price: 1400, minFloor: 6, icon: '🗿', get desc() { return tr('ゴーレムのコアで 動く 石のよろい。とても がんじょう。', 'Stone armor powered by a golem core. Incredibly sturdy.'); }, effect: 'heavy', craft: { gold: 600, ores: { silver: 3 }, mats: { core: 4, fang: 4 } } },
 ];
 
 export function weaponById(id: string): WeaponDef {
@@ -140,7 +145,12 @@ export function weaponStat(w: WeaponDef, s: Stat, plus: number): number {
   return base + (WEAPON_MAIN[w.type] === s ? w.up * plus : 0);
 }
 
-const STAT_LABEL: Record<Stat, string> = { atk: 'こうげき', mag: 'まりょく', def: 'ぼうぎょ', luck: 'うん' };
+const STAT_LABEL: Record<Stat, string> = {
+  get atk() { return tr('こうげき', 'ATK'); },
+  get mag() { return tr('まりょく', 'MAG'); },
+  get def() { return tr('ぼうぎょ', 'DEF'); },
+  get luck() { return tr('うん', 'LCK'); },
+};
 
 /** 「盾・防御力 +10・攻撃力 +5」のような説明 */
 export function weaponStatText(w: WeaponDef, plus: number): string {
@@ -149,7 +159,7 @@ export function weaponStatText(w: WeaponDef, plus: number): string {
     .map((k) => ({ k, v: weaponStat(w, k, plus) }))
     .filter((x) => x.k === main || x.v > 0)
     .map((x) => `${STAT_LABEL[x.k]} +${x.v}`);
-  return `${WEAPON_TYPE_NAME[w.type]}・${parts.join('・')}`;
+  return `${WEAPON_TYPE_NAME[w.type]} · ${parts.join(' · ')}`;
 }
 
 /** +n の防具の防御力 */
@@ -194,9 +204,9 @@ export interface OreDef {
 }
 
 export const ORES: OreDef[] = [
-  { id: 'iron', name: 'てつこうせき', icon: '🪨', color: ['#d8dce8', '#6a7084'], minFloor: 1, desc: 'そうびづくりの きほんになる、重い石。' },
-  { id: 'silver', name: 'まほうぎん', icon: '💎', color: ['#c8f4ff', '#3a90d0'], minFloor: 3, desc: 'まりょくを まとって 青く光る ぎんの石。' },
-  { id: 'flame', name: 'ほのおの石', icon: '🔥', color: ['#ffd080', '#d03a20'], minFloor: 6, desc: 'ドラゴンの ほのおが かたまった、あつい石。' },
+  { id: 'iron', get name() { return tr('てつこうせき', 'Iron Ore'); }, icon: '🪨', color: ['#d8dce8', '#6a7084'], minFloor: 1, get desc() { return tr('そうびづくりの きほんになる、重い石。', 'Heavy ore used as the base for crafting gear.'); } },
+  { id: 'silver', get name() { return tr('まほうぎん', 'Mithril Silver'); }, icon: '💎', color: ['#c8f4ff', '#3a90d0'], minFloor: 3, get desc() { return tr('まりょくを まとって 青く光る ぎんの石。', 'Silver ore glowing blue with latent magic.'); } },
+  { id: 'flame', get name() { return tr('ほのおの石', 'Dragonfire Stone'); }, icon: '🔥', color: ['#ffd080', '#d03a20'], minFloor: 6, get desc() { return tr('ドラゴンの ほのおが かたまった、あつい石。', 'A scorching stone formed from dragonfire.'); } },
 ];
 
 export function oreById(id: string): OreDef {
@@ -224,12 +234,12 @@ export interface MatDef {
 }
 
 export const MATS: MatDef[] = [
-  { id: 'jelly', name: 'スライムゼリー', icon: '🟢', enemy: 'slime', color: ['#b8f0a0', '#3a9a3a'], desc: 'ぷるぷる した、スライムの 体のかけら。' },
-  { id: 'wing', name: 'コウモリのはね', icon: '🦇', enemy: 'bat', color: ['#c8a8e8', '#5a3a80'], desc: 'うすくて じょうぶな、コウモリの はね。' },
-  { id: 'fang', name: 'ゴブリンのキバ', icon: '🦷', enemy: 'goblin', color: ['#fff8e0', '#b0a070'], desc: 'するどく とがった、ゴブリンの 大きなキバ。' },
-  { id: 'bone', name: 'ふるいホネ', icon: '🦴', enemy: 'skeleton', color: ['#f4f0e0', '#a09880'], desc: '何年たっても くずれない、スケルトンの ホネ。' },
-  { id: 'ecto', name: 'ゴーストの玉', icon: '🫧', enemy: 'ghost', color: ['#e0f8ff', '#70b0e0'], desc: 'ゴーストを たおすと のこる、ひんやりした 玉。' },
-  { id: 'core', name: 'ゴーレムのコア', icon: '🔷', enemy: 'golem', color: ['#a0f0ff', '#2a80b0'], desc: 'ゴーレムを 動かしていた、青く光る コア。' },
+  { id: 'jelly', get name() { return tr('スライムゼリー', 'Slime Jelly'); }, icon: '🟢', enemy: 'slime', color: ['#b8f0a0', '#3a9a3a'], get desc() { return tr('ぷるぷる した、スライムの 体のかけら。', 'A wobbly piece of slime.'); } },
+  { id: 'wing', get name() { return tr('コウモリのはね', 'Bat Wing'); }, icon: '🦇', enemy: 'bat', color: ['#c8a8e8', '#5a3a80'], get desc() { return tr('うすくて じょうぶな、コウモリの はね。', 'A thin yet sturdy bat wing.'); } },
+  { id: 'fang', get name() { return tr('ゴブリンのキバ', 'Goblin Fang'); }, icon: '🦷', enemy: 'goblin', color: ['#fff8e0', '#b0a070'], get desc() { return tr('するどく とがった、ゴブリンの 大きなキバ。', 'A sharp, hefty goblin fang.'); } },
+  { id: 'bone', get name() { return tr('ふるいホネ', 'Ancient Bone'); }, icon: '🦴', enemy: 'skeleton', color: ['#f4f0e0', '#a09880'], get desc() { return tr('何年たっても くずれない、スケルトンの ホネ。', 'A skeleton bone that never crumbles with age.'); } },
+  { id: 'ecto', get name() { return tr('ゴーストの玉', 'Spirit Orb'); }, icon: '🫧', enemy: 'ghost', color: ['#e0f8ff', '#70b0e0'], get desc() { return tr('ゴーストを たおすと のこる、ひんやりした 玉。', 'A cool, misty orb left behind by a ghost.'); } },
+  { id: 'core', get name() { return tr('ゴーレムのコア', 'Golem Core'); }, icon: '🔷', enemy: 'golem', color: ['#a0f0ff', '#2a80b0'], get desc() { return tr('ゴーレムを 動かしていた、青く光る コア。', 'A glowing blue core that animated a golem.'); } },
 ];
 
 export function matById(id: string): MatDef {

@@ -1,6 +1,9 @@
 import './style.css';
+import { syncDocumentLang } from './i18n';
 import { Game } from './game';
 import { installClickSound } from './sound';
+
+syncDocumentLang();
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ui = document.getElementById('ui')!;

@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { TILE } from './constants';
 import { RNG } from './rng';
 import { ENEMIES, enemyDef, type Chest, type ChestContent, type EnemyDef, type Vein } from './entities';
@@ -103,6 +104,7 @@ export class TileMap {
 }
 
 export interface Label {
+  kind: Building['kind'];
   x: number;
   y: number;
   text: string;
@@ -216,13 +218,13 @@ export function buildTown() {
 
   // 看板の位置は建物の絵（屋根が上へはみ出す）に合わせている
   const labels: Label[] = [
-    { x: 12 * TILE, y: 2 * TILE - 52, text: '道具屋' },
-    { x: 19 * TILE, y: 2 * TILE - 52, text: 'ハンターギルド' },
-    { x: 18.5 * TILE, y: 14 * TILE - 46, text: '古いいせき' },
-    { x: 6 * TILE, y: 17 * TILE - 52, text: 'わが家' },
-    { x: 28 * TILE, y: 15 * TILE - 52, text: 'ぶき・ぼうぐ屋' },
-    { x: 5 * TILE, y: 2 * TILE - 52, text: 'しんでん' },
-    { x: 6 * TILE, y: 11 * TILE - 52, text: '銀行' },
+    { kind: 'shop', x: 12 * TILE, y: 2 * TILE - 52, get text() { return tr('道具屋', 'Item Shop'); } },
+    { kind: 'guild', x: 19 * TILE, y: 2 * TILE - 52, get text() { return tr('ハンターギルド', 'Hunter Guild'); } },
+    { kind: 'ruin', x: 18.5 * TILE, y: 14 * TILE - 46, get text() { return tr('古いいせき', 'Ancient Ruins'); } },
+    { kind: 'home', x: 6 * TILE, y: 17 * TILE - 52, get text() { return tr('わが家', 'Home'); } },
+    { kind: 'smithy', x: 28 * TILE, y: 15 * TILE - 52, get text() { return tr('ぶき・ぼうぐ屋', 'Smithy'); } },
+    { kind: 'temple', x: 5 * TILE, y: 2 * TILE - 52, get text() { return tr('しんでん', 'Temple'); } },
+    { kind: 'bank', x: 6 * TILE, y: 11 * TILE - 52, get text() { return tr('銀行', 'Bank'); } },
   ];
   const buildings: Building[] = [
     { kind: 'shop', x: 9, y: 2, w: 6, h: 3, doorX: 11 },

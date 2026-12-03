@@ -1,3 +1,5 @@
+import { isEn } from './i18n';
+
 /**
  * 文章を文の終わり（。！？）で改行する（「、」では改行しない）。
  * 全体はできるだけ 3 行以内に収める。
@@ -11,8 +13,28 @@ export function emWidth(s: string): number {
   return w;
 }
 
-/** 文の終わり（。！？）のうしろだけで区切る（閉じかっこと空白は前につける。「、」では区切らない） */
+/** 文の終わりのうしろだけで区切る（閉じかっこと空白は前につける。「、」では区切らない） */
 function phrases(text: string): string[] {
+  if (isEn()) {
+    const out: string[] = [];
+    let start = 0;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === '.' || ch === '!' || ch === '?') {
+        if (ch === '.' && (text[i + 1] === '.' || text[i - 1] === '.')) continue;
+        let end = i + 1;
+        while (end < text.length && /["”’')\]」』）】]/.test(text[end])) end++;
+        if (end < text.length && /\s/.test(text[end])) {
+          while (end < text.length && /\s/.test(text[end])) end++;
+          out.push(text.slice(start, end));
+          start = end;
+          i = end - 1;
+        }
+      }
+    }
+    if (start < text.length) out.push(text.slice(start));
+    return out.length ? out : [text];
+  }
   return text.match(/[^。！？]*[。！？]+[」』）】]*\s*|[^。！？]+$/g) ?? [text];
 }
 

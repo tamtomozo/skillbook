@@ -45,7 +45,8 @@ body {
   position: absolute;
   left: 10px;
   top: 10px;
-  width: 296px;
+  width: 316px;
+  max-width: calc(100vw - 20px);
   padding: 8px 11px;
   background: rgba(20, 14, 26, 0.8);
   border: 2px solid #8a6a3a;
@@ -402,6 +403,51 @@ button.x {
   display: block;
 }
 
+.title-topbar {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 3;
+}
+
+.phead-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  border: 1.5px solid #8a6a3a;
+  border-radius: 999px;
+  background: rgba(14, 10, 24, 0.86);
+  padding: 2px;
+  gap: 2px;
+}
+
+.lang-btn {
+  padding: 3px 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #d8ccb4;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.lang-btn:hover {
+  color: #fff4d8;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.lang-btn.on {
+  background: linear-gradient(#ffe8a8, #e0b860);
+  color: #2a1a0a;
+}
+
 .title-inner {
   position: relative;
   z-index: 1;
@@ -609,7 +655,7 @@ button.x {
   list-style: none;
   margin: 0;
   padding: 0;
-  width: 256px;
+  width: 274px;
   overflow-y: auto;
 }
 
@@ -1825,10 +1871,10 @@ button.danger {
 }
 .stamp {
   position: absolute;
-  left: 88%;
+  left: 84%;
   top: 54%;
   padding: 3px 10px;
-  font-size: 24px;
+  font-size: 21px;
   white-space: nowrap;
   color: #d01818;
   background: rgba(255, 236, 200, 0.75);

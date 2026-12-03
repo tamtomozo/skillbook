@@ -1,3 +1,4 @@
+import { isEn, tr } from './i18n';
 import { FONT, LIGHT_R, MAX_HP, MAX_MP, TILE } from './constants';
 import { Input } from './input';
 import { T, TileMap, buildHome, buildTown, generateArena, generateDungeon, type FloorGoal, type Furniture, type Label } from './map';
@@ -20,7 +21,7 @@ import {
   type Vein,
 } from './entities';
 import { ARMORS, DRAIN_RATE, MAX_PLUS, SOUL_RATE, VIGOR_RATE, WEAPONS, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matDropRate, matOfEnemy, oreById, rollOre, weaponById, weaponStat, type ArmorEffect, type MatDef, type Recipe, type WeaponEffect, type WeaponType } from './equipment';
-import { BOOKS, START_BOOK, UNIDENTIFIED_COLOR, SCHOOL_WEAPON, skillCast, STANCES, STANCE_BOOST, sellPrice, spSpent, SKILLS, TREASURE_NAME, bookById, bookMaxLv, bookOfSkill, critRate, dropMult, goldMult, isMagic, lvUpCost, appraisePrice, type Stat } from './skills';
+import { BOOKS, START_BOOK, UNIDENTIFIED_COLOR, SCHOOL_WEAPON, skillCast, STANCES, STANCE_BOOST, sellPrice, spSpent, SKILLS, treasureName, bookById, bookMaxLv, bookOfSkill, critRate, dropMult, goldMult, isMagic, lvUpCost, appraisePrice, type Stat } from './skills';
 import { HOTBAR_SIZE, MAX_CARRY, bankInterest, loadGame, newSave, saveGame, spCost, type SaveData } from './state';
 import { corpseDur, corpsePre, corpseReady, drawCorpse, makeCorpse, type Corpse } from './death';
 import { drawBook, drawBottle, drawOrb, drawBookshelf, drawChest, drawWhite, drawEmote, drawEnemy, drawFireball, drawHunter, drawOreVein, drawOrbitSword, drawPickup, drawShiori, drawSlashWave, ellipsePath, glow, groundShadow, hoverOf } from './art';
@@ -58,7 +59,7 @@ interface HitOnomatopoeia {
   color: string;
 }
 
-const COMIC_HITS: Record<HitKind, HitOnomatopoeia> = {
+const COMIC_HITS_JA: Record<HitKind, HitOnomatopoeia> = {
   slash: {
     light: ['シュッ', 'ザッ', 'サクッ'],
     mid: ['ザシュッ', 'スパッ', 'シュバッ'],
@@ -124,8 +125,74 @@ const COMIC_HITS: Record<HitKind, HitOnomatopoeia> = {
   },
 };
 
+const COMIC_HITS_EN: Record<HitKind, HitOnomatopoeia> = {
+  slash: {
+    light: ['SWISH', 'ZIP', 'SNICK'],
+    mid: ['SLASH!', 'SLICE!', 'CUT!'],
+    heavy: ['CLEAVE!', 'CRACK!', 'REND!'],
+    crit: ['CRIT!!', 'GLEAM!!', 'CRASH!!'],
+    color: '#fff6e8',
+  },
+  heavy: {
+    light: ['THWACK', 'THUD'],
+    mid: ['SMASH!', 'WHAM!', 'CLEAVE!'],
+    heavy: ['KABOOM!', 'CRUSH!', 'CLANG!'],
+    crit: ['MEGA SMASH!!', 'SHATTER!!', 'WHAMMO!!'],
+    color: '#ffe8a8',
+  },
+  multi: {
+    light: ['SWISH', 'SNIP', 'NICK'],
+    mid: ['SLICE!', 'CUT!', 'ZIP!'],
+    heavy: ['FLURRY!', 'SLASH!', 'SHRED!'],
+    crit: ['BLITZ!!', 'TORNADO!!', 'SLASH!!'],
+    color: '#fff8e0',
+  },
+  bash: {
+    light: ['BONK', 'TAP'],
+    mid: ['THUMP!', 'BASH!', 'POW!'],
+    heavy: ['SMASH!', 'CRUNCH!', 'WHACK!'],
+    crit: ['KRAKOW!!', 'SLAM!!', 'BOOM!!'],
+    color: '#ffebd0',
+  },
+  orb: {
+    light: ['PEW', 'POP'],
+    mid: ['ZAP!', 'POW!', 'SNAP!'],
+    heavy: ['BLAST!', 'BOOM!'],
+    crit: ['KABLAM!!', 'BLAST!!'],
+    color: '#e4c8ff',
+  },
+  fire: {
+    light: ['FWOOSH', 'POOF'],
+    mid: ['WHOOSH!', 'FLARE!', 'CRACKLE'],
+    heavy: ['BOOM!', 'BLAZE!', 'ROAR!'],
+    crit: ['INFERNO!!', 'KABOOM!!', 'ERUPT!!'],
+    color: '#ffb468',
+  },
+  bolt: {
+    light: ['ZAP', 'BZZT'],
+    mid: ['ZAP!', 'CRACKLE!', 'SNAP!'],
+    heavy: ['KRAKOOM!', 'ZAP!'],
+    crit: ['THUNDER!!', 'KRAKOW!!', 'SHOCK!!'],
+    color: '#b4ecff',
+  },
+  frost: {
+    light: ['CHILL', 'CRACK'],
+    mid: ['SHING!', 'CRUNCH'],
+    heavy: ['FREEZE!', 'SHATTER!'],
+    crit: ['FLASH FREEZE!!', 'SHATTER!!'],
+    color: '#d0f6ff',
+  },
+  counter: {
+    light: ['CLANG!', 'POW!'],
+    mid: ['CLANG!', 'BAM!'],
+    heavy: ['KABAM!', 'CLANG!'],
+    crit: ['DEFLECT!!', 'BOOM!!'],
+    color: '#a8f0ff',
+  },
+};
+
 function pickComicHit(kind: HitKind, dmg: number, crit: boolean): { text: string; color: string; scale: number; style: FloatStyle } {
-  const entry = COMIC_HITS[kind];
+  const entry = (isEn() ? COMIC_HITS_EN : COMIC_HITS_JA)[kind];
   if (crit) {
     return { text: pick(entry.crit), color: '#ffe040', scale: dmg >= 60 ? 1.38 : 1.26, style: 'crit' };
   }
@@ -135,9 +202,9 @@ function pickComicHit(kind: HitKind, dmg: number, crit: boolean): { text: string
 }
 
 function pickComicHurt(dmg: number): { text: string; color: string; scale: number } {
-  if (dmg < 12) return { text: pick(['イタッ', 'ウグッ', 'チクッ']), color: '#ff8a8a', scale: 0.96 };
-  if (dmg < 25) return { text: pick(['グハッ！', 'ドスッ！', 'ゴフッ！']), color: '#ff6060', scale: 1.1 };
-  return { text: pick(['ガハッ！！', 'ドゴォッ！！', 'ギャアッ！！']), color: '#ff4040', scale: 1.24 };
+  if (dmg < 12) return { text: pick(isEn() ? ['OW!', 'OUCH', 'UGH'] : ['イタッ', 'ウグッ', 'チクッ']), color: '#ff8a8a', scale: 0.96 };
+  if (dmg < 25) return { text: pick(isEn() ? ['OOF!', 'URK!', 'ARGH!'] : ['グハッ！', 'ドスッ！', 'ゴフッ！']), color: '#ff6060', scale: 1.1 };
+  return { text: pick(isEn() ? ['GAAAH!!', 'CRUSHED!!', 'NOOO!!'] : ['ガハッ！！', 'ドゴォッ！！', 'ギャアッ！！']), color: '#ff4040', scale: 1.24 };
 }
 /** 鉱脈をたたいたときに鉱脈が揺れる時間（秒） */
 const VEIN_SHAKE = 0.25;
@@ -344,7 +411,13 @@ export class Game {
     this.dprCap = next;
     this.resize(this.VW, this.VH);
     f.settle = 1;
-    this.ui.log(`動きが おもいので、がめんの こまかさを 少し下げました（${before}倍 → ${this.dpr}倍）`, '#a8a8b8');
+    this.ui.log(
+      tr(
+        `動きが おもいので、がめんの こまかさを 少し下げました（${before}倍 → ${this.dpr}倍）`,
+        `Lowered render resolution for smoother performance (${before}x -> ${this.dpr}x).`,
+      ),
+      '#a8a8b8',
+    );
   }
 
   private loop = (now: number) => {
@@ -556,7 +629,13 @@ export class Game {
     this.ui.showTutorial(TUTORIALS[id], (skipAll) => {
       if (skipAll) {
         this.markTutorial(...TUTORIAL_IDS);
-        this.ui.log('そうさガイドを スキップしたよ。（[Esc] で いつでも「あそび方」を見られるよ）', '#c8b89a');
+        this.ui.log(
+          tr(
+            'そうさガイドを スキップしたよ。（[Esc] で いつでも「あそび方」を見られるよ）',
+            'Skipped control guides. (Press [Esc] anytime to view How to Play.)',
+          ),
+          '#c8b89a',
+        );
       } else if (id === 'skill') {
         this.markTutorial('skill', 'enemy');
       } else {
@@ -579,12 +658,12 @@ export class Game {
     if (!d.seen.includes(id)) d.seen.push(id);
     switch (id) {
       case 'opening':
-        this.banner('プロローグ　白紙の本と さいしょの1ページ');
-        this.ui.log('家の 本だなを 調べよう。[E] で 調べられるよ。', '#ffd84a');
+        this.banner(tr('プロローグ　白紙の本と さいしょの1ページ', 'Prologue: Blank Book & First Page'));
+        this.ui.log(tr('家の 本だなを 調べよう。[E] で 調べられるよ。', 'Check the bookshelf at home. Press [E] to inspect.'), '#ffd84a');
         break;
       case 'blank':
         playSe('lootBook');
-        this.ui.log('『白紙のグリモア』を 手に入れた！ 町の ギルドで「わすれられた書庫」への 道を聞こう。', '#ffd84a');
+        this.ui.log(tr('『白紙のグリモア』を 手に入れた！ 町の ギルドで「わすれられた書庫」への 道を聞こう。', 'Obtained Blank Grimoire! Ask at the Hunter Guild about the Forgotten Archive.'), '#ffd84a');
         break;
       case 'awaken':
         this.awakenGrimoire();
@@ -592,25 +671,25 @@ export class Game {
         return;
       case 'meet':
         this.snapShiori();
-        this.banner('第1まく　消えた わざをもとめて');
-        this.ui.log('シオリが なかまになった！ [T] で いつでも そうだんできるよ。', '#8fd8ff');
-        this.ui.log('[K] で スキルブックを 開き、SPで レベルを 上げよう。EXPは しんでんで SPに かえられるよ。');
-        this.ui.log('本は 道具屋や たから箱で 見つかる。なぞの本は 道具屋で しらべてもらおう。');
+        this.banner(tr('第1まく　消えた わざをもとめて', 'Act 1: Seeking the Lost Skills'));
+        this.ui.log(tr('シオリが なかまになった！ [T] で いつでも そうだんできるよ。', 'Shiori joined you! Press [T] anytime to talk to her.'), '#8fd8ff');
+        this.ui.log(tr('[K] で スキルブックを 開き、SPで レベルを 上げよう。EXPは しんでんで SPに かえられるよ。', 'Press [K] to open Skillbooks and spend SP to level them up. Convert EXP to SP at the Temple.'));
+        this.ui.log(tr('本は 道具屋や たから箱で 見つかる。なぞの本は 道具屋で しらべてもらおう。', 'Find books in chests or the Item Shop. Appraise Mystery Books at the Item Shop.'));
         break;
       case 'legacy':
         this.snapShiori();
-        this.ui.log('シオリが なかまになった！ [T] で そうだんでき、集めた本は [B] の ずかんで 見られるよ。', '#8fd8ff');
+        this.ui.log(tr('シオリが なかまになった！ [T] で そうだんでき、集めた本は [B] の ずかんで 見られるよ。', 'Shiori joined you! Press [T] to talk, and [B] to view your Codex.'), '#8fd8ff');
         break;
       case 'mem1':
       case 'mem2':
       case 'mem3':
         playSe('blessing');
         this.ring(this.player.x, this.player.y, 8, 100, '#8fd8ff', 0.8);
-        this.ui.log('ずかんの「きおくのページ」に 新しい 文字が うかんだ！', '#8fd8ff');
+        this.ui.log(tr('ずかんの「きおくのページ」に 新しい 文字が うかんだ！', 'New text appeared in your Codex Memory Pages!'), '#8fd8ff');
         break;
       case 'cult1':
         this.spawnAmbush(['cultist', 'cultist', 'cultmage']);
-        this.banner('コレクター団が おそってきた！');
+        this.banner(tr('コレクター団が おそってきた！', 'Ambushed by the Collectors!'));
         // 戦いの最中なのでセーブはしない
         return;
       case 'cult1win':
@@ -622,29 +701,29 @@ export class Game {
         this.markSeenInSave(id);
         return;
       case 'officerWin': {
-        this.banner('第2まく　ひびきあう本と 世界のいへん');
+        this.banner(tr('第2まく　ひびきあう本と 世界のいへん', 'Act 2: Resonating Tomes & Crisis'));
         // 取り返した本：まだ写していない上級の技の書（いまの武器の系統を先に）。なければSP
         const prefer = ['sword3', 'magic3', 'shield3'].filter((b) => !d.codex.includes(b)).sort((a, b) => this.schoolFit(b) - this.schoolFit(a));
-        if (prefer.length) this.acquireBook(prefer[0], 'とりかえした');
+        if (prefer.length) this.acquireBook(prefer[0], tr('とりかえした', 'reclaimed'));
         else {
           d.sp += 4;
-          this.ui.log('とりかえした本から SP 4 を もらった！', '#ffd84a');
+          this.ui.log(tr('とりかえした本から SP 4 を もらった！', 'Gained 4 SP from the reclaimed books!'), '#ffd84a');
         }
         break;
       }
       case 'griefWin':
-        this.banner('グリーフを たおした！');
+        this.banner(tr('グリーフを たおした！', 'Defeated Grief!'));
         break;
       case 'fake':
         d.cleared = true;
         d.rank = RANK_S;
         if (!d.conquered.includes(RUINS.id)) d.conquered.push(RUINS.id);
-        this.banner(`ランク ${rankDef(d.rank).name} に なった！`);
-        this.ui.log('『ゼロの書・アカシャ』は ニセモノだった。町へ もどろう。', '#e0a0ff');
+        this.banner(tr(`ランク ${rankDef(d.rank).name} に なった！`, `Reached Rank ${rankDef(d.rank).name}!`));
+        this.ui.log(tr('『ゼロの書・アカシャ』は ニセモノだった。町へ もどろう。', 'The Tome of Zero: Akasha was a counterfeit! Return to town.'), '#e0a0ff');
         break;
       case 'legacy2':
         for (const s of LEGACY2_SKIP) if (!d.seen.includes(s)) d.seen.push(s);
-        this.banner('第2まく　ひびきあう本と 世界のいへん');
+        this.banner(tr('第2まく　ひびきあう本と 世界のいへん', 'Act 2: Resonating Tomes & Crisis'));
         break;
       case 'legacy3':
         for (const s of LEGACY3_SKIP) if (!d.seen.includes(s)) d.seen.push(s);
@@ -656,21 +735,21 @@ export class Game {
       case 'mem4':
         playSe('blessing');
         this.ring(this.player.x, this.player.y, 8, 100, '#8fd8ff', 0.8);
-        this.ui.log('ずかんの「きおくのページ」に 新しい 文字が うかんだ！', '#8fd8ff');
+        this.ui.log(tr('ずかんの「きおくのページ」に 新しい 文字が うかんだ！', 'New text appeared in your Codex Memory Pages!'), '#8fd8ff');
         break;
       case 'libMeet':
       case 'popeMeet':
         this.markSeenInSave(id);
         return;
       case 'truth':
-        this.banner('第4まく　集めた力の さいごの戦い');
+        this.banner(tr('第4まく　集めた力の さいごの戦い', 'Act 4: Final Battle of Gathered Bonds'));
         this.stances.clear();
-        this.ui.log('うつした本の 力が うばわれた……。かいだんから 町へ もどろう。', '#ff9090');
+        this.ui.log(tr('うつした本の 力が うばわれた……。かいだんから 町へ もどろう。', 'Your transcribed books were drained of power... Take the stairs back to town.'), '#ff9090');
         break;
       case 'heartShop':
         d.potions += 5;
         d.ethers += 5;
-        this.ui.log('てんしゅから かいふく薬 5こ、エーテル 5こを もらった！', '#ffd84a');
+        this.ui.log(tr('てんしゅから かいふく薬 5こ、エーテル 5こを もらった！', 'Received 5 Potions and 5 Ethers from the Shopkeeper!'), '#ffd84a');
         this.heartBack();
         break;
       case 'heartSmith':
@@ -683,7 +762,7 @@ export class Game {
         playSe('lootTreasure');
         this.ring(this.player.x, this.player.y, 8, 140, '#8fd8ff', 1);
         this.burst(this.player.x, this.player.y - 14, '#8fd8ff', 40, 150);
-        this.ui.log('シオリが 目をさました！ ギルドから「書のとう」へ 行こう。', '#8fd8ff');
+        this.ui.log(tr('シオリが 目をさました！ ギルドから「書のとう」へ 行こう。', 'Shiori woke up! Head to the Tower of Tomes from the Guild.'), '#8fd8ff');
         break;
       case 'void':
       case 'voices':
@@ -762,7 +841,12 @@ export class Game {
   private heartBack() {
     playSe('blessing');
     const n = HEARTS.filter((h) => !this.seen(h.scene)).length;
-    this.ui.log(n > 0 ? `本の力が 少し もどってきた！（あと ${n} 人）` : '本の力が ぜんぶ もどってきた！', '#8fd8ff');
+    this.ui.log(
+      n > 0
+        ? tr(`本の力が 少し もどってきた！（あと ${n} 人）`, `Part of your books' power returned! (${n} left)`)
+        : tr('本の力が ぜんぶ もどってきた！', 'All of your books have regained their power!'),
+      '#8fd8ff',
+    );
   }
 
   // ---------------------------------------------------------------- 最終戦
@@ -813,11 +897,11 @@ export class Game {
       this.resUsed.clear();
       this.resonance = true;
       this.cooldowns = {};
-      this.banner('きょうめい！');
-      this.ui.log('すべての本が きょうめいしている！ [G] で わざを きりかえて、いろいろ 使おう！', '#8fd8ff');
+      this.banner(tr('きょうめい！', 'Resonance!'));
+      this.ui.log(tr('すべての本が きょうめいしている！ [G] で わざを きりかえて、いろいろ 使おう！', 'All your books are resonating! Press [G] to switch skill sets and use them all!'), '#8fd8ff');
     } else {
-      this.banner('みんなの声が ひびきあう！');
-      this.ui.log(`町のみんなの 声が とどいた！ ダメージ ×${this.resMult.toFixed(2)}`, '#ffd84a');
+      this.banner(tr('みんなの声が ひびきあう！', 'Voices of the Town Resonate!'));
+      this.ui.log(tr(`町のみんなの 声が とどいた！ ダメージ ×${this.resMult.toFixed(2)}`, `The townsfolk's voices reached you! Damage x${this.resMult.toFixed(2)}`), '#ffd84a');
     }
     playSe('lootTreasure');
     this.shake = 0.5;
@@ -921,8 +1005,8 @@ export class Game {
     for (const [o, n] of Object.entries(r.ores ?? {})) d.ores[o] -= n;
     d.requests.push(r.id);
     playSe('lootBook');
-    this.ui.log(`${REQUEST_NPC_NAME[r.npc]}の おねがい「${r.title}」を かなえた！`, '#ffd84a');
-    this.acquireBook(r.book, 'もらった');
+    this.ui.log(tr(`${REQUEST_NPC_NAME[r.npc]}の おねがい「${r.title}」を かなえた！`, `Completed ${REQUEST_NPC_NAME[r.npc]}'s request: "${r.title}"!`), '#ffd84a');
+    this.acquireBook(r.book, tr('もらった', 'received'));
     saveGame(d);
     return r;
   }
@@ -931,7 +1015,7 @@ export class Game {
   private awakenGrimoire() {
     const d = this.data;
     const p = this.player;
-    if (!d.books.includes(START_BOOK)) this.acquireBook(START_BOOK, 'うつした');
+    if (!d.books.includes(START_BOOK)) this.acquireBook(START_BOOK, tr('うつした', 'transcribed'));
     d.bookLv[START_BOOK] = Math.max(1, this.bookLv(START_BOOK));
     this.learnFromBook(START_BOOK);
     p.mp = MAX_MP;
@@ -939,8 +1023,8 @@ export class Game {
     this.ring(p.x, p.y, 8, 110, '#8fd8ff', 0.8);
     this.burst(p.x, p.y - 14, '#8fd8ff', 30, 130);
     this.spawnAmbush(['slime', 'slime', 'slime']);
-    this.banner('まものが おそってきた！');
-    this.ui.log('おぼえた わざ「つよい一げき」を [1] で 使って、まものを たおせ！', '#ffb060');
+    this.banner(tr('まものが おそってきた！', 'Monsters Attacked!'));
+    this.ui.log(tr('おぼえた わざ「つよい一げき」を [1] で 使って、まものを たおせ！', 'Press [1] to use Power Slash and defeat the monsters!'), '#ffb060');
   }
 
   /** シオリをプレイヤーのそばへ移す */
@@ -999,7 +1083,13 @@ export class Game {
     this.player.hp = MAX_HP;
     this.player.mp = MAX_MP;
     this.goHome(false);
-    this.ui.log(`${retry ? 'まえの セーブから やりなおした' : 'ぼうけんを つづける'}。（${this.day}日目 ${clockText(d.minutes)}）`, '#ffd84a');
+    this.ui.log(
+      tr(
+        `${retry ? 'まえの セーブから やりなおした' : 'ぼうけんを つづける'}。（${this.day}日目 ${clockText(d.minutes)}）`,
+        `${retry ? 'Loaded from your last save.' : 'Resuming your adventure.'} (Day ${this.day}, ${clockText(d.minutes)})`,
+      ),
+      '#ffd84a',
+    );
     this.startClock();
     if (d.notice) {
       this.ui.log(d.notice, '#ffd84a');
@@ -1018,16 +1108,16 @@ export class Game {
     const b = bookOfSkill(id);
     // 共鳴のあいだは、持ち歩く本と武器を問わない
     if (this.resonance) {
-      if (!b || SKILLS[id].lv > this.resLv(b.id)) return 'まだ おぼえていない';
+      if (!b || SKILLS[id].lv > this.resLv(b.id)) return tr('まだ おぼえていない', 'Not learned yet');
       const need = SKILLS[id].needs;
-      return need && !this.stances.has(need) ? `「${STANCES[need].name}」の ときだけ使える` : null;
+      return need && !this.stances.has(need) ? tr(`「${STANCES[need].name}」の ときだけ使える`, `Requires ${STANCES[need].name}`) : null;
     }
-    if (!this.learned(id)) return 'まだ おぼえていない';
-    if (b && sealedBook(this.data, b.id)) return '本の力が うばわれて使えない';
-    if (!b || !this.isCarried(b.id)) return '本だなに あるので使えない';
-    if (b.school && this.weaponType !== SCHOOL_WEAPON[b.school]) return `${WEAPON_TYPE_NAME[SCHOOL_WEAPON[b.school]]}を そうびしていないと使えない`;
+    if (!this.learned(id)) return tr('まだ おぼえていない', 'Not learned yet');
+    if (b && sealedBook(this.data, b.id)) return tr('本の力が うばわれて使えない', 'Book power is sealed');
+    if (!b || !this.isCarried(b.id)) return tr('本だなに あるので使えない', 'Stored on bookshelf');
+    if (b.school && this.weaponType !== SCHOOL_WEAPON[b.school]) return tr(`${WEAPON_TYPE_NAME[SCHOOL_WEAPON[b.school]]}を そうびしていないと使えない`, `Requires ${WEAPON_TYPE_NAME[SCHOOL_WEAPON[b.school]]}`);
     const needs = SKILLS[id]?.needs;
-    if (needs && !this.stances.has(needs)) return `「${STANCES[needs].name}」の ときだけ使える`;
+    if (needs && !this.stances.has(needs)) return tr(`「${STANCES[needs].name}」の ときだけ使える`, `Requires ${STANCES[needs].name}`);
     return null;
   }
 
@@ -1071,20 +1161,26 @@ export class Game {
     if (!d.codex.includes(id)) {
       d.codex.push(id);
       const c = codexCount(d);
-      this.ui.log(`『${b.name}』が ずかんに のった！（${c.n} / ${c.all}）`, '#8fd8ff');
+      this.ui.log(tr(`『${b.name}』が ずかんに のった！（${c.n} / ${c.all}）`, `Registered ${b.name} in Codex! (${c.n} / ${c.all})`), '#8fd8ff');
     }
     if (d.books.includes(id)) {
       d.spares[id] = (d.spares[id] ?? 0) + 1;
-      this.ui.log(`『${b.name}』を ${verb}！ 持っている本なので スペアになった。道具屋で 売れるよ。`, '#ffd84a');
+      this.ui.log(
+        tr(
+          `『${b.name}』を ${verb}！ 持っている本なので スペアになった。道具屋で 売れるよ。`,
+          `You ${verb} ${b.name}! Added as a spare (sellable at the Item Shop).`,
+        ),
+        '#ffd84a',
+      );
       return;
     }
     d.books.push(id);
     d.bookLv[id] = 0;
     if (d.carried.length < MAX_CARRY) {
       d.carried.push(id);
-      this.ui.log(`『${b.name}』を ${verb}！ [K] で 開いて レベルを 上げよう。`, '#ffd84a');
+      this.ui.log(tr(`『${b.name}』を ${verb}！ [K] で 開いて レベルを 上げよう。`, `You ${verb} ${b.name}! Press [K] to level it up.`), '#ffd84a');
     } else {
-      this.ui.log(`『${b.name}』を ${verb}！ いっぱいなので 家の 本だなへ 送った。`, '#ffd84a');
+      this.ui.log(tr(`『${b.name}』を ${verb}！ いっぱいなので 家の 本だなへ 送った。`, `You ${verb} ${b.name}! Bag full—sent to your bookshelf at home.`), '#ffd84a');
     }
   }
 
@@ -1093,7 +1189,7 @@ export class Game {
     const d = this.data;
     d.curseSeq += 1;
     d.cursed.push({ no: d.curseSeq, book: id });
-    this.ui.log('「なぞの本」を 手に入れた！ 道具屋で しらべてもらおう。', '#c89cff');
+    this.ui.log(tr('「なぞの本」を 手に入れた！ 道具屋で しらべてもらおう。', 'Found a Mystery Book! Have it appraised at the Item Shop.'), '#c89cff');
   }
 
   /** 予備の冊数 */
@@ -1114,8 +1210,8 @@ export class Game {
     if (d.gold < price) return null;
     d.gold -= price;
     d.cursed.splice(i, 1);
-    this.ui.log(`しらべ終わった！ 『${bookById(id).name}』だった！`, '#fff4c0');
-    this.acquireBook(id, 'しらべた');
+    this.ui.log(tr(`しらべ終わった！ 『${bookById(id).name}』だった！`, `Appraisal complete! It was ${bookById(id).name}!`), '#fff4c0');
+    this.acquireBook(id, tr('しらべた', 'appraised'));
     saveGame(d);
     return id;
   }
@@ -1146,7 +1242,13 @@ export class Game {
       d.carried = d.carried.filter((x) => x !== id);
       delete d.bookLv[id];
     }
-    this.ui.log(`『${b.name}』を ${price} G で 売った。${sp > 0 ? `SP ${sp} が もどった。` : ''}`, '#ffd84a');
+    this.ui.log(
+      tr(
+        `『${b.name}』を ${price} G で 売った。${sp > 0 ? `SP ${sp} が もどった。` : ''}`,
+        `Sold ${b.name} for ${price} G.${sp > 0 ? ` Refunded ${sp} SP.` : ''}`,
+      ),
+      '#ffd84a',
+    );
     saveGame(d);
     return true;
   }
@@ -1160,7 +1262,7 @@ export class Game {
     d.spares[id] -= 1;
     if (d.spares[id] <= 0) delete d.spares[id];
     d.gold += price;
-    this.ui.log(`スペアの『${b.name}』を ${price} G で 売った。`, '#ffd84a');
+    this.ui.log(tr(`スペアの『${b.name}』を ${price} G で 売った。`, `Sold spare ${b.name} for ${price} G.`), '#ffd84a');
     saveGame(d);
     return true;
   }
@@ -1288,7 +1390,7 @@ export class Game {
     this.player.dir = 'down';
     this.snapCamera();
     this.terrain.lamps = t.lamps.map((l) => ({ x: (l.tx + 0.5) * TILE, y: (l.ty + 0.75) * TILE }));
-    this.banner('はじまりの町');
+    this.banner(tr('はじまりの町', 'Starting Town'));
     if (this.started) this.tellSale();
     if (save) saveGame(this.data);
   }
@@ -1309,7 +1411,7 @@ export class Game {
     this.player.y = pos.y;
     this.player.dir = save ? 'up' : 'down';
     this.snapCamera();
-    this.banner('わが家');
+    this.banner(tr('わが家', 'Home'));
     if (save) saveGame(this.data);
   }
 
@@ -1371,17 +1473,23 @@ export class Game {
     this.updateExplore();
     this.snapCamera();
     if (last && dg.trial) {
-      this.banner(`${dg.trial.name}が あらわれた！`);
-      this.ui.log(`テストの ボス、${dg.trial.name}が 待っている。たおせば ごうかく！（かいだんで やり直せる）`, '#ffb060');
+      this.banner(tr(`${dg.trial.name}が あらわれた！`, `${dg.trial.name} Appears!`));
+      this.ui.log(
+        tr(
+          `テストの ボス、${dg.trial.name}が 待っている。たおせば ごうかく！（かいだんで やり直せる）`,
+          `Trial boss ${dg.trial.name} awaits! Defeat it to pass. (Use the stairs to retry.)`,
+        ),
+        '#ffb060',
+      );
     } else if (last && dg.arena) {
       this.banner(dg.arena.name);
-      this.ui.log(`${dg.arena.name}が 待っている。（かいだんで やり直せる）`, '#ffb060');
+      this.ui.log(tr(`${dg.arena.name}が 待っている。（かいだんで やり直せる）`, `${dg.arena.name} awaits! (Use the stairs to retry.)`), '#ffb060');
     } else {
-      this.banner(`${dg.name}　地下 ${floor} かい`);
-      if (bounty) this.ui.log(`このかいに ボスたいじの ${bounty.name} が いるぞ……！`, '#ff9070');
-      if (last && dg.final && !d.cleared) this.ui.log('いちばん 奥だ……つよい たからの けはいがする！', '#e0a0ff');
-      else if (dg.id === ARCHIVE_ID) this.ui.log('この どこかに、ししょうの メモにあった 本が あるはず。', '#ffd88a');
-      else if (last) this.ui.log('さいごの かいだ。どこかに クリアの宝箱が あるはず。', '#ffd88a');
+      this.banner(tr(`${dg.name}　地下 ${floor} かい`, `${dg.name}  B${floor}F`));
+      if (bounty) this.ui.log(tr(`このかいに ボスたいじの ${bounty.name} が いるぞ……！`, `Bounty target ${bounty.name} lurks on this floor...!`), '#ff9070');
+      if (last && dg.final && !d.cleared) this.ui.log(tr('いちばん 奥だ……つよい たからの けはいがする！', 'The deepest floor... You sense a powerful treasure ahead!'), '#e0a0ff');
+      else if (dg.id === ARCHIVE_ID) this.ui.log(tr('この どこかに、ししょうの メモにあった 本が あるはず。', "Somewhere here lies the book from your Master's note."), '#ffd88a');
+      else if (last) this.ui.log(tr('さいごの かいだ。どこかに クリアの宝箱が あるはず。', 'Final floor! Look for the Clear Chest.'), '#ffd88a');
     }
   }
 
@@ -1410,7 +1518,13 @@ export class Game {
     const interest = bankInterest(d.bank);
     if (interest > 0) {
       d.bank += interest;
-      this.ui.log(`銀行の お金に りそく ${interest} G が ついた！（あずけたお金 ${d.bank} G）`, '#ffd84a');
+      this.ui.log(
+        tr(
+          `銀行の お金に りそく ${interest} G が ついた！（あずけたお金 ${d.bank} G）`,
+          `Earned ${interest} G bank interest! (Savings: ${d.bank} G)`,
+        ),
+        '#ffd84a',
+      );
     }
     if (this.dungeon) this.enterDungeon(this.dungeon.id, this.floor + 1);
   }
@@ -1443,7 +1557,13 @@ export class Game {
     const boss = b && ruinBossById(b.boss);
     if (!b || !boss || b.accepted) return;
     b.accepted = true;
-    this.ui.log(`ボスたいじを うけた：古いいせき 地下 ${b.floor} かいの ${boss.name} を たおせ！`, '#ff9070');
+    this.ui.log(
+      tr(
+        `ボスたいじを うけた：古いいせき 地下 ${b.floor} かいの ${boss.name} を たおせ！`,
+        `Accepted bounty: Defeat ${boss.name} on B${b.floor}F of Ancient Ruins!`,
+      ),
+      '#ff9070',
+    );
     saveGame(this.data);
   }
 
@@ -1456,8 +1576,14 @@ export class Game {
     const boss = this.bountyHere();
     if (!boss || !d.bounty) return;
     d.bounty.done = true;
-    this.banner(`${boss.name}を たおした！`);
-    this.ui.log(`${boss.name}を たおした！ ギルドに ほうこくすると お礼が もらえるよ。`, '#ffb060');
+    this.banner(tr(`${boss.name}を たおした！`, `Defeated ${boss.name}!`));
+    this.ui.log(
+      tr(
+        `${boss.name}を たおした！ ギルドに ほうこくすると お礼が もらえるよ。`,
+        `Defeated ${boss.name}! Report back to the Guild for your reward.`,
+      ),
+      '#ffb060',
+    );
     saveGame(d);
   }
 
@@ -1477,7 +1603,13 @@ export class Game {
     d.bounties++;
     d.bounty = null;
     this.lastBountyBoss = boss.id;
-    this.ui.log(`お礼に ${r.gold} G・ほのおの石 ${r.flame}こ${mat ? `・${mat.name} ${r.mats}こ` : ''}・かいふく薬 2こ・エーテル 1こを もらった！`, '#ffd84a');
+    this.ui.log(
+      tr(
+        `お礼に ${r.gold} G・ほのおの石 ${r.flame}こ${mat ? `・${mat.name} ${r.mats}こ` : ''}・かいふく薬 2こ・エーテル 1こを もらった！`,
+        `Rewarded ${r.gold} G, ${r.flame} Dragonfire Stone${r.flame > 1 ? 's' : ''}${mat ? `, ${r.mats} ${mat.name}` : ''}, 2 Potions, and 1 Ether!`,
+      ),
+      '#ffd84a',
+    );
     saveGame(d);
     return { ...r, boss, floor: b.floor, mat };
   }
@@ -1499,8 +1631,14 @@ export class Game {
     saveGame(d);
     // 昇格の画面は、ボスが倒れきってから
     this.showFinale(c, () => {
-      this.banner(`ランク ${r.name} に なった！`);
-      this.ui.log(`テストに ごうかく！ ランク ${r.name}（${r.title}）に なった！`, r.color);
+      this.banner(tr(`ランク ${r.name} に なった！`, `Promoted to Rank ${r.name}!`));
+      this.ui.log(
+        tr(
+          `テストに ごうかく！ ランク ${r.name}（${r.title}）に なった！`,
+          `Passed the trial! You are now Rank ${r.name} (${r.title})!`,
+        ),
+        r.color,
+      );
       this.ui.showPromotion(d.rank);
     });
   }
@@ -1567,7 +1705,7 @@ export class Game {
     if (lv >= bookMaxLv(b) || d.sp < cost) return false;
     d.sp -= cost;
     d.bookLv[bookId] = lv + 1;
-    this.ui.log(`『${b.name}』が Lv${lv + 1} になった！`, '#ffd84a');
+    this.ui.log(tr(`『${b.name}』が Lv${lv + 1} になった！`, `${b.name} reached Lv${lv + 1}!`), '#ffd84a');
     this.learnFromBook(bookId);
     return true;
   }
@@ -1584,7 +1722,7 @@ export class Game {
         const empty = d.hotbar.indexOf(null);
         if (empty >= 0) d.hotbar[empty] = id;
       }
-      this.ui.log(`わざ「${s.name}」を おぼえた！`, '#9fe870');
+      this.ui.log(tr(`わざ「${s.name}」を おぼえた！`, `Learned skill: ${s.name}!`), '#9fe870');
     }
   }
 
@@ -1614,7 +1752,7 @@ export class Game {
     const price = this.priceOf('book', b.price);
     if (!canRead(this.data) || b.source !== 'shop' || this.data.books.includes(id) || this.data.gold < price || this.data.maxFloor < b.minFloor) return;
     this.data.gold -= price;
-    this.acquireBook(id, 'かった');
+    this.acquireBook(id, tr('かった', 'bought'));
     saveGame(this.data);
   }
 
@@ -1627,7 +1765,7 @@ export class Game {
     if (!def || owned.includes(id) || d.gold < price || d.maxFloor < def.minFloor) return;
     d.gold -= price;
     owned.push(id);
-    this.ui.log(`${def.name}を かった！`, '#ffd84a');
+    this.ui.log(tr(`${def.name}を かった！`, `Bought ${def.name}!`), '#ffd84a');
     this.wearNew(kind, id);
   }
 
@@ -1636,7 +1774,12 @@ export class Game {
     const d = this.data;
     const prev = kind === 'weapon' ? weaponById(d.weapon) : armorById(d.armor);
     this.equip(kind, id);
-    this.ui.log(`はずした ${eqName(prev.name, this.plusOf(prev.id))} は、家の ボックスに しまった。`);
+    this.ui.log(
+      tr(
+        `はずした ${eqName(prev.name, this.plusOf(prev.id))} は、家の ボックスに しまった。`,
+        `Sent unequipped ${eqName(prev.name, this.plusOf(prev.id))} to your box at home.`,
+      ),
+    );
   }
 
   /** 武器防具屋に装備を売る。装備中の品と最初の装備は売れない。鍛えた分（+n）はなくなる */
@@ -1651,7 +1794,7 @@ export class Game {
     d.gold += price;
     owned.splice(owned.indexOf(id), 1);
     delete d.plus[id];
-    this.ui.log(`${eqName(def.name, plus)}を ${price} G で 売った。`, '#ffd84a');
+    this.ui.log(tr(`${eqName(def.name, plus)}を ${price} G で 売った。`, `Sold ${eqName(def.name, plus)} for ${price} G.`), '#ffd84a');
     saveGame(d);
     return true;
   }
@@ -1668,7 +1811,13 @@ export class Game {
     d.gold -= cost;
     d.ores[need.ore.id] -= need.n;
     d.plus[id] = plus + 1;
-    this.ui.log(`おやかたが ${def.name} を きたえた！ → ${eqName(def.name, plus + 1)}`, '#ffb060');
+    this.ui.log(
+      tr(
+        `おやかたが ${def.name} を きたえた！ → ${eqName(def.name, plus + 1)}`,
+        `Blacksmith forged ${def.name}! -> ${eqName(def.name, plus + 1)}`,
+      ),
+      '#ffb060',
+    );
     saveGame(d);
     return true;
   }
@@ -1700,7 +1849,7 @@ export class Game {
     for (const [k, n] of Object.entries(r.ores)) d.ores[k] -= n;
     for (const [k, n] of Object.entries(r.mats)) d.mats[k] -= n;
     owned.push(id);
-    this.ui.log(`おやかたが ${def.name} を 作った！`, '#ffb060');
+    this.ui.log(tr(`おやかたが ${def.name} を 作った！`, `Blacksmith crafted ${def.name}!`), '#ffb060');
     this.wearNew(kind, id);
     return true;
   }
@@ -1730,7 +1879,7 @@ export class Game {
     v.shake = VEIN_SHAKE;
     playSe('mine');
     if (v.hits > 0) {
-      this.comicFloat(vx, vy - 34, 'カン！', '#e8e0d0', 'comic', 0.96);
+      this.comicFloat(vx, vy - 34, tr('カン！', 'CLINK!'), '#e8e0d0', 'comic', 0.96);
       return;
     }
     v.mined = true;
@@ -1740,7 +1889,7 @@ export class Game {
       this.pickups.push({ x: vx + rand(-12, 12), y: vy + rand(4, 14), kind: 'ore', ore: ore.id, amount: 1, t: 0 });
     }
     this.burst(vx, vy - 10, ore.color[0], 16, 120);
-    this.ui.log(`${ore.name}を ほりだした！`, ore.color[0]);
+    this.ui.log(tr(`${ore.name}を ほりだした！`, `Mined ${ore.name}!`), ore.color[0]);
   }
 
   /** 持っている武器・防具に持ち替える（ふだんはわが家のボックスから） */
@@ -1787,14 +1936,14 @@ export class Game {
     if (ph === this.phase) return;
     this.phase = ph;
     if (this.scene !== 'town') return;
-    if (ph === 'dusk') this.ui.log('日が かたむいてきた。町が 夕やけ色になる。', '#ffb070');
-    else if (ph === 'night') this.ui.log('夜になった。あかりが ともる。', '#a8b8ff');
+    if (ph === 'dusk') this.ui.log(tr('日が かたむいてきた。町が 夕やけ色になる。', 'The sun is setting, painting the town in twilight.'), '#ffb070');
+    else if (ph === 'night') this.ui.log(tr('夜になった。あかりが ともる。', 'Night has fallen. Town lamps light up.'), '#a8b8ff');
   }
 
   /** 夜が明けて新しい日になった */
   private newDay() {
-    if (this.scene === 'town') this.banner(`${this.day}日目の朝`);
-    this.ui.log(`朝になった。${this.day}日目の 朝だ。`, '#ffe0a0');
+    if (this.scene === 'town') this.banner(tr(`${this.day}日目の朝`, `Day ${this.day} Morning`));
+    this.ui.log(tr(`朝になった。${this.day}日目の 朝だ。`, `Dawn breaks. Day ${this.day} begins.`), '#ffe0a0');
     this.phase = phaseOf(this.data.minutes);
     this.tellSale();
   }
@@ -1806,8 +1955,14 @@ export class Game {
     this.saleToldDay = day;
     const s = this.todaySale();
     if (!s) return;
-    const shop = s.shop === 'shop' ? '道具屋' : 'ぶき・ぼうぐ屋';
-    this.ui.log(`🏷️ きょうは ${shop}で ${s.name}が ${offText(s.off)}の セール中！`, '#ff8a8a');
+    const shop = s.shop === 'shop' ? tr('道具屋', 'Item Shop') : tr('ぶき・ぼうぐ屋', 'Smithy');
+    this.ui.log(
+      tr(
+        `🏷️ きょうは ${shop}で ${s.name}が ${offText(s.off)}の セール中！`,
+        `🏷️ Today's Sale at ${shop}: ${s.name} ${offText(s.off)}!`,
+      ),
+      '#ff8a8a',
+    );
   }
 
   /** 暗転を始める。暗くなりきったところで mid を呼ぶ（そのあいだ時間も操作も止まる） */
@@ -1829,19 +1984,29 @@ export class Game {
   private doSleep() {
     const before = this.day;
     this.data.minutes = sleepUntil(this.data.minutes);
-    this.rest(this.day !== before ? 'ぐっすり ねむって 朝になった。' : 'ベッドで 3時間 休んだ。');
+    this.rest(
+      this.day !== before
+        ? tr('ぐっすり ねむって 朝になった。', 'Slept soundly until morning.')
+        : tr('ベッドで 3時間 休んだ。', 'Rested in bed for 3 hours.'),
+    );
     this.phase = phaseOf(this.data.minutes);
     if (this.day !== before) {
-      this.banner(`${this.day}日目の朝`);
+      this.banner(tr(`${this.day}日目の朝`, `Day ${this.day} Morning`));
       this.tellSale();
     }
   }
 
-  rest(msg = 'ぐっすり 休んだ。') {
+  rest(msg = tr('ぐっすり 休んだ。', 'Rested well.')) {
     this.player.hp = MAX_HP;
     this.player.mp = MAX_MP;
     const saved = saveGame(this.data);
-    this.ui.log(`${msg} HPと MPが ぜんかいふく！（${saved ? 'セーブしました' : 'このブラウザでは 保存できません'}）`, '#9fe870');
+    this.ui.log(
+      tr(
+        `${msg} HPと MPが ぜんかいふく！（${saved ? 'セーブしました' : 'このブラウザでは 保存できません'}）`,
+        `${msg} HP & MP fully restored! (${saved ? 'Saved' : 'Unable to save in this browser'})`,
+      ),
+      '#9fe870',
+    );
   }
 
   // ================================================================ 更新
@@ -2185,21 +2350,21 @@ export class Game {
 
   usePotion() {
     const p = this.player;
-    if (this.data.potions <= 0) return this.float(p.x, p.y - 34, 'かいふく薬がない', '#ff9090');
-    if (p.hp >= MAX_HP) return this.float(p.x, p.y - 34, 'HPは まんたん', '#cccccc');
+    if (this.data.potions <= 0) return this.float(p.x, p.y - 34, tr('かいふく薬がない', 'No Potions'), '#ff9090');
+    if (p.hp >= MAX_HP) return this.float(p.x, p.y - 34, tr('HPは まんたん', 'HP Full'), '#cccccc');
     this.data.potions--;
     p.hp = Math.min(MAX_HP, p.hp + 50);
-    this.comicFloat(p.x, p.y - 34, 'シャララーン', '#7af07a', 'heal', 1.0);
+    this.comicFloat(p.x, p.y - 34, tr('シャララーン', 'SPARKLE!'), '#7af07a', 'heal', 1.0);
     this.burst(p.x, p.y - 12, '#7af07a', 12, 60);
   }
 
   useEther() {
     const p = this.player;
-    if (this.data.ethers <= 0) return this.float(p.x, p.y - 34, 'エーテルがない', '#ff9090');
-    if (p.mp >= MAX_MP) return this.float(p.x, p.y - 34, 'MPは まんたん', '#cccccc');
+    if (this.data.ethers <= 0) return this.float(p.x, p.y - 34, tr('エーテルがない', 'No Ethers'), '#ff9090');
+    if (p.mp >= MAX_MP) return this.float(p.x, p.y - 34, tr('MPは まんたん', 'MP Full'), '#cccccc');
     this.data.ethers--;
     p.mp = Math.min(MAX_MP, p.mp + 50);
-    this.comicFloat(p.x, p.y - 34, 'シュワ〜ン', '#7ab8ff', 'heal', 1.0);
+    this.comicFloat(p.x, p.y - 34, tr('シュワ〜ン', 'REFRESH!'), '#7ab8ff', 'heal', 1.0);
     this.burst(p.x, p.y - 12, '#7ab8ff', 12, 60);
   }
 
@@ -2261,7 +2426,7 @@ export class Game {
     if (p.castId) return;
     const mp = this.mpCost(id);
     if (p.mp < mp) {
-      this.float(p.x, p.y - 34, 'MPが たりない', '#7ab8ff');
+      this.float(p.x, p.y - 34, tr('MPが たりない', 'Not enough MP'), '#7ab8ff');
       return;
     }
     if (!this.canCast(id)) return;
@@ -2285,7 +2450,7 @@ export class Game {
     // 共鳴：ちがう技を使うほど高まる
     if (this.resonance && !this.resUsed.has(id)) {
       this.resUsed.add(id);
-      this.comicFloat(p.x, p.y - 48, 'カッ！！', '#8fd8ff', 'buff', 1.08);
+      this.comicFloat(p.x, p.y - 48, tr('カッ！！', 'FLASH!!'), '#8fd8ff', 'buff', 1.08);
       this.ring(p.x, p.y, 8, 50 + this.resUsed.size * 4, '#8fd8ff', 0.5);
     }
   }
@@ -2301,22 +2466,22 @@ export class Game {
       return false;
     };
     const stance = SKILLS[id].stance;
-    if (stance && this.stances.has(stance)) return no(`もう ${STANCES[stance].name} だ`);
+    if (stance && this.stances.has(stance)) return no(tr(`もう ${STANCES[stance].name} だ`, `${STANCES[stance].name} active`));
     switch (id) {
       case 'heal':
-        if (p.hp >= MAX_HP) return no('HPは まんたん');
+        if (p.hp >= MAX_HP) return no(tr('HPは まんたん', 'HP Full'));
         break;
       case 'bolt':
-        if (this.visibleEnemies(LIGHT_R + 10).length === 0) return no('近くに てきがいない');
+        if (this.visibleEnemies(LIGHT_R + 10).length === 0) return no(tr('近くに てきがいない', 'No foes nearby'));
         break;
       case 'meteor':
-        if (this.visibleEnemies(LIGHT_R + 60).length === 0) return no('近くに てきがいない');
+        if (this.visibleEnemies(LIGHT_R + 60).length === 0) return no(tr('近くに てきがいない', 'No foes nearby'));
         break;
       case 'storm':
-        if (this.visibleEnemies(LIGHT_R + 120).length === 0) return no('近くに てきがいない');
+        if (this.visibleEnemies(LIGHT_R + 120).length === 0) return no(tr('近くに てきがいない', 'No foes nearby'));
         break;
       case 'zantetsu':
-        if (this.orbit.length >= ORBIT_MAX) return no(`けんは もう ${ORBIT_MAX}本 ある`);
+        if (this.orbit.length >= ORBIT_MAX) return no(tr(`けんは もう ${ORBIT_MAX}本 ある`, `Already ${ORBIT_MAX} blades`));
         break;
     }
     return true;
@@ -2338,14 +2503,20 @@ export class Game {
     if (stance) {
       const st = STANCES[stance];
       if (this.stances.has(stance)) {
-        this.float(p.x, p.y - 34, `もう ${st.name} だ`, '#cccccc');
+        this.float(p.x, p.y - 34, tr(`もう ${st.name} だ`, `${st.name} active`), '#cccccc');
         return false;
       }
       this.stances.add(stance);
       this.ring(p.x, p.y, 10, 60, st.color, 0.5);
       this.burst(p.x, p.y - 14, st.color, 20, 90);
-      this.comicFloat(p.x, p.y - 48, 'ゴゴゴ…', st.color, 'buff', 1.12);
-      this.ui.log(`${st.icon} ${st.name}になった！ このかいでは 2だん目の わざが 使える。`, st.color);
+      this.comicFloat(p.x, p.y - 48, tr('ゴゴゴ…', 'SURGE!'), st.color, 'buff', 1.12);
+      this.ui.log(
+        tr(
+          `${st.icon} ${st.name}になった！ このかいでは 2だん目の わざが 使える。`,
+          `${st.icon} ${st.name} activated! Stage 2 skill unlocked for this floor.`,
+        ),
+        st.color,
+      );
       return true;
     }
     switch (id) {
@@ -2423,12 +2594,12 @@ export class Game {
         return true;
       case 'heal': {
         if (p.hp >= MAX_HP) {
-          this.float(p.x, p.y - 34, 'HPは まんたん', '#cccccc');
+          this.float(p.x, p.y - 34, tr('HPは まんたん', 'HP Full'), '#cccccc');
           return false;
         }
         const amount = Math.round(25 + this.mag);
         p.hp = Math.min(MAX_HP, p.hp + amount);
-        this.comicFloat(p.x, p.y - 34, amount >= 45 ? 'キラララーン✨' : 'シャララーン', '#7af07a', 'heal', amount >= 45 ? 1.12 : 1.0);
+        this.comicFloat(p.x, p.y - 34, amount >= 45 ? tr('キラララーン✨', 'RADIANT✨') : tr('シャララーン', 'SPARKLE!'), '#7af07a', 'heal', amount >= 45 ? 1.12 : 1.0);
         this.burst(p.x, p.y - 12, '#7af07a', 18, 70);
         this.ring(p.x, p.y, 8, 36, '#7af07a', 0.4);
         return true;
@@ -2440,7 +2611,7 @@ export class Game {
       case 'bolt': {
         const targets = this.visibleEnemies(LIGHT_R + 10);
         if (targets.length === 0) {
-          this.float(p.x, p.y - 34, '近くに てきがいない', '#cccccc');
+          this.float(p.x, p.y - 34, tr('近くに てきがいない', 'No foes nearby'), '#cccccc');
           return false;
         }
         let from = { x: p.x, y: p.y - 14 };
@@ -2490,7 +2661,7 @@ export class Game {
       case 'ironwall':
         this.ironwallT = 5;
         this.ring(p.x, p.y, 10, 40, '#a8c8f0', 0.35);
-        this.comicFloat(p.x, p.y - 48, 'ガッチリ！', '#a8c8f0', 'buff', 1.05);
+        this.comicFloat(p.x, p.y - 48, tr('ガッチリ！', 'FORTIFY!'), '#a8c8f0', 'buff', 1.05);
         return true;
       case 'charge': {
         const ox = p.x;
@@ -2529,12 +2700,12 @@ export class Game {
         this.bulwarkT = 2.5;
         p.barrier = Math.max(p.barrier, 2.5);
         this.ring(p.x, p.y, 10, 44, '#ffe080', 0.4);
-        this.comicFloat(p.x, p.y - 48, 'ドォォン！！', '#ffe080', 'buff', 1.18);
+        this.comicFloat(p.x, p.y - 48, tr('ドォォン！！', 'AEGIS!!'), '#ffe080', 'buff', 1.18);
         return true;
       // ---------------------------------------------------------------- 2段階の書の2段目
       case 'zantetsu': // 旋舞剣（セーブとの互換のため id はそのまま）
         if (this.orbit.length >= ORBIT_MAX) {
-          this.float(p.x, p.y - 34, `けんは もう ${ORBIT_MAX}本 ある`, '#cccccc');
+          this.float(p.x, p.y - 34, tr(`けんは もう ${ORBIT_MAX}本 ある`, `Already ${ORBIT_MAX} blades`), '#cccccc');
           return false;
         }
         this.addOrbit(3);
@@ -2544,7 +2715,7 @@ export class Game {
       case 'meteor': {
         const targets = this.visibleEnemies(LIGHT_R + 60).slice(0, 3);
         if (targets.length === 0) {
-          this.float(p.x, p.y - 34, '近くに てきがいない', '#cccccc');
+          this.float(p.x, p.y - 34, tr('近くに てきがいない', 'No foes nearby'), '#cccccc');
           return false;
         }
         this.swing(0.3);
@@ -2571,7 +2742,7 @@ export class Game {
       case 'storm': {
         const targets = this.visibleEnemies(LIGHT_R + 120);
         if (targets.length === 0) {
-          this.float(p.x, p.y - 34, '近くに てきがいない', '#cccccc');
+          this.float(p.x, p.y - 34, tr('近くに てきがいない', 'No foes nearby'), '#cccccc');
           return false;
         }
         for (const e of targets) {
@@ -2720,7 +2891,7 @@ export class Game {
     }
     const cost = spCost(this.data.spBought);
     if (this.data.exp >= cost && this.data.exp - e.exp < cost) {
-      this.ui.log('EXPが たまった！ 町の しんでんで SPに かえてもらえるよ。', '#9fe870');
+      this.ui.log(tr('EXPが たまった！ 町の しんでんで SPに かえてもらえるよ。', 'EXP ready! Convert it to SP at the Temple in town.'), '#9fe870');
     }
   }
 
@@ -2730,13 +2901,13 @@ export class Game {
     if (p.invuln > 0) return;
     p.sitting = false;
     if (p.barrier > 0) {
-      this.comicFloat(p.x, p.y - 34, 'ガキィン！', '#c8a0ff', 'comic', 1.04);
+      this.comicFloat(p.x, p.y - 34, tr('ガキィン！', 'BLOCKED!'), '#c8a0ff', 'comic', 1.04);
       playSe('block');
       p.invuln = 0.3;
       return;
     }
     if (this.has('evade') && Math.random() < 0.2) {
-      this.comicFloat(p.x, p.y - 34, 'ヒュッ！', '#e8f4ff', 'comic', 1.0);
+      this.comicFloat(p.x, p.y - 34, tr('ヒュッ！', 'DODGE!'), '#e8f4ff', 'comic', 1.0);
       playSe('dodge');
       this.effects.push({ type: 'after', x: p.x, y: p.y, t: 0, dur: 0.3, facing: p.facing, dir: p.dir });
       p.invuln = 0.4;
@@ -3048,7 +3219,7 @@ export class Game {
             pr.dmg *= 2;
             pr.life = pr.maxLife;
             this.ring(p.x, p.y, 6, 26, '#ffe080', 0.2);
-            this.comicFloat(p.x, p.y - 34, 'キィィン！！', '#ffe080', 'buff', 1.14);
+            this.comicFloat(p.x, p.y - 34, tr('キィィン！！', 'REFLECT!!'), '#ffe080', 'buff', 1.14);
             playSe('reflected');
           } else {
             // 霊布の衣：飛び道具のダメージが半分
@@ -3087,18 +3258,18 @@ export class Game {
           const ore = oreById(it.ore ?? 'iron');
           this.gainOre(ore.id, it.amount);
           this.float(p.x, p.y - 34, `+${it.amount} ${ore.name}`, ore.color[0]);
-          this.ui.log(`${ore.name}を ひろった！（${this.oreOf(ore.id)}こ）`, ore.color[0]);
+          this.ui.log(tr(`${ore.name}を ひろった！（${this.oreOf(ore.id)}こ）`, `Picked up ${ore.name}! (${this.oreOf(ore.id)})`), ore.color[0]);
         } else if (it.kind === 'mat') {
           const m = matById(it.mat ?? 'jelly');
           this.data.mats[m.id] = this.matOf(m.id) + it.amount;
           this.float(p.x, p.y - 34, `+${it.amount} ${m.name}`, m.color[0]);
-          this.ui.log(`${m.icon} ${m.name}を ひろった！（${this.matOf(m.id)}こ）`, m.color[0]);
+          this.ui.log(tr(`${m.icon} ${m.name}を ひろった！（${this.matOf(m.id)}こ）`, `Picked up ${m.icon} ${m.name}! (${this.matOf(m.id)})`), m.color[0]);
         } else if (it.kind === 'potion') {
           this.data.potions += it.amount;
-          this.ui.log('かいふく薬を ひろった！');
+          this.ui.log(tr('かいふく薬を ひろった！', 'Picked up a Potion!'));
         } else {
           this.data.ethers += it.amount;
-          this.ui.log('エーテルを ひろった！');
+          this.ui.log(tr('エーテルを ひろった！', 'Picked up an Ether!'));
         }
       }
     }
@@ -3155,7 +3326,7 @@ export class Game {
     if (!this.map.traps.has(k)) return;
     this.map.traps.delete(k);
     this.map.sprung.add(k);
-    this.ui.log('わなを ふんでしまった！', '#ff8080');
+    this.ui.log(tr('わなを ふんでしまった！', 'Stepped on a trap!'), '#ff8080');
     this.damagePlayer(10 + this.depth * 2, p.x, p.y - 1);
   }
 
@@ -3172,13 +3343,24 @@ export class Game {
       // 物語のボスが立ちはだかっているあいだは開けられない
       if (c.legendary && this.enemies.some((e) => e.alive && e.def.outro)) continue;
       bestD = d;
-      best = { label: c.legendary ? 'たからの箱を開ける' : c.content.kind === 'conquer' ? 'クリアの宝箱を開ける' : c.content.kind === 'first' ? '古い宝箱を開ける' : c.locked ? 'カギ付き宝箱を開ける' : '宝箱を開ける', act: () => this.openChest(c) };
+      best = {
+        label: c.legendary
+          ? tr('たからの箱を開ける', 'Open Treasure Chest')
+          : c.content.kind === 'conquer'
+            ? tr('クリアの宝箱を開ける', 'Open Clear Chest')
+            : c.content.kind === 'first'
+              ? tr('古い宝箱を開ける', 'Open Old Chest')
+              : c.locked
+                ? tr('カギ付き宝箱を開ける', 'Open Locked Chest')
+                : tr('宝箱を開ける', 'Open Chest'),
+        act: () => this.openChest(c),
+      };
     }
     for (const v of this.veins) {
       const d = dist(p.x, p.y, (v.tx + 0.5) * TILE, (v.ty + 0.5) * TILE);
       if (v.mined || d >= bestD) continue;
       bestD = d;
-      best = { label: `${oreById(v.ore).name}を ほる`, act: () => this.mineVein(v) };
+      best = { label: tr(`${oreById(v.ore).name}を ほる`, `Mine ${oreById(v.ore).name}`), act: () => this.mineVein(v) };
     }
     if (best) return best;
     // わが家の家具：家具の一番近い所までの距離で判定
@@ -3188,10 +3370,10 @@ export class Game {
         const nx = Math.max(f.x * TILE, Math.min((f.x + f.w) * TILE, p.x));
         const ny = Math.max(f.y * TILE, Math.min((f.y + f.h) * TILE, p.y));
         if (dist(p.x, p.y, nx, ny) < 22) {
-          if (f.kind === 'shelf' && !this.seen('blank')) return { label: 'ししょうの本だなを 調べる', act: () => this.playScene('blank') };
-          if (f.kind === 'shelf') return { label: '本だなを見る', act: () => this.ui.showShelf() };
-          if (f.kind === 'box') return { label: 'ボックスを開ける', act: () => this.ui.showBox() };
-          return { label: 'ベッドで休む（3時間）', act: () => this.sleep() };
+          if (f.kind === 'shelf' && !this.seen('blank')) return { label: tr('ししょうの本だなを 調べる', "Inspect Master's Bookshelf"), act: () => this.playScene('blank') };
+          if (f.kind === 'shelf') return { label: tr('本だなを見る', 'Open Bookshelf'), act: () => this.ui.showShelf() };
+          if (f.kind === 'box') return { label: tr('ボックスを開ける', 'Open Storage Box'), act: () => this.ui.showBox() };
+          return { label: tr('ベッドで休む（3時間）', 'Rest in Bed (3 hrs)'), act: () => this.sleep() };
         }
       }
     }
@@ -3204,28 +3386,28 @@ export class Game {
         if (dist(p.x, p.y, (tx + 0.5) * TILE, (ty + 0.5) * TILE) > 44) continue;
         switch (this.map.get(tx, ty)) {
           case T.SHOP_DOOR:
-            return { label: '道具屋に入る', act: () => this.ui.showShop() };
+            return { label: tr('道具屋に入る', 'Enter Item Shop'), act: () => this.ui.showShop() };
           case T.SMITHY_DOOR:
-            return { label: 'ぶき・ぼうぐ屋に入る', act: () => this.ui.showSmithy() };
+            return { label: tr('ぶき・ぼうぐ屋に入る', 'Enter Smithy'), act: () => this.ui.showSmithy() };
           case T.HOME_DOOR:
-            return { label: '家に入る', act: () => this.startBlackout(BLACKOUT_MOVE, () => this.goHome(true)) };
+            return { label: tr('家に入る', 'Enter Home'), act: () => this.startBlackout(BLACKOUT_MOVE, () => this.goHome(true)) };
           case T.HOME_EXIT:
-            return { label: '外に出る', act: () => this.startBlackout(BLACKOUT_MOVE, () => this.goTown(true, 'home')) };
+            return { label: tr('外に出る', 'Go Outside'), act: () => this.startBlackout(BLACKOUT_MOVE, () => this.goTown(true, 'home')) };
           case T.TEMPLE_DOOR:
-            return { label: 'しんでんに入る', act: () => this.ui.showTemple() };
+            return { label: tr('しんでんに入る', 'Enter Temple'), act: () => this.ui.showTemple() };
           case T.BANK_DOOR:
-            return { label: '銀行に入る', act: () => this.ui.showBank() };
+            return { label: tr('銀行に入る', 'Enter Bank'), act: () => this.ui.showBank() };
           case T.GUILD_DOOR:
-            return { label: 'ギルドに入る', act: () => this.ui.showGuild() };
+            return { label: tr('ギルドに入る', 'Enter Hunter Guild'), act: () => this.ui.showGuild() };
           case T.ENTRANCE:
-            return { label: 'いせきに入る', act: () => this.ui.showEntrance() };
+            return { label: tr('いせきに入る', 'Enter Ancient Ruins'), act: () => this.ui.showEntrance() };
           case T.STAIRS_DOWN:
-            if (this.surrounded) return { label: '団員に かこまれている！', act: () => {} };
-            if (this.dungeon?.id === RUINS.id && this.floor === SEAL_FLOOR && !this.data.cleared && !this.seen('mem3')) return { label: 'ふういんの かいだんを 調べる', act: () => this.ui.showTalk(sealTalk(this.data)) };
-            return { label: 'かいだんを おりる', act: () => this.takeStairs('stairsDown', () => this.descend()) };
+            if (this.surrounded) return { label: tr('団員に かこまれている！', 'Surrounded by Collectors!'), act: () => {} };
+            if (this.dungeon?.id === RUINS.id && this.floor === SEAL_FLOOR && !this.data.cleared && !this.seen('mem3')) return { label: tr('ふういんの かいだんを 調べる', 'Inspect Sealed Stairs'), act: () => this.ui.showTalk(sealTalk(this.data)) };
+            return { label: tr('かいだんを おりる', 'Go Downstairs'), act: () => this.takeStairs('stairsDown', () => this.descend()) };
           case T.STAIRS_UP:
-            if (this.surrounded) return { label: '団員に かこまれている！', act: () => {} };
-            return { label: '町へ もどる', act: () => this.takeStairs('stairsUp', () => this.goTown(true)) };
+            if (this.surrounded) return { label: tr('団員に かこまれている！', 'Surrounded by Collectors!'), act: () => {} };
+            return { label: tr('町へ もどる', 'Return to Town'), act: () => this.takeStairs('stairsUp', () => this.goTown(true)) };
         }
       }
     }
@@ -3244,7 +3426,7 @@ export class Game {
       case 'gold': {
         const g = ct.amount;
         this.data.gold += g;
-        this.ui.log(`${g} ゴールドを 手に入れた！`, '#ffd84a');
+        this.ui.log(tr(`${g} ゴールドを 手に入れた！`, `Found ${g} Gold!`), '#ffd84a');
         this.float(cx, cy - 30, `+${g} G`, '#ffd84a');
         break;
       }
@@ -3253,19 +3435,19 @@ export class Game {
         this.effects.push({ type: 'icon', icon: 'potion', x: cx, y: cy, t: 0, dur: 1.6 });
         this.ring(cx, cy, 6, 48, '#ff7070', 0.5);
         this.burst(cx, cy - 10, '#ff8a80', 12, 70);
-        this.ui.log(`かいふく薬を ${ct.amount}こ 手に入れた！`);
+        this.ui.log(tr(`かいふく薬を ${ct.amount}こ 手に入れた！`, `Found ${ct.amount} Potion${ct.amount > 1 ? 's' : ''}!`));
         break;
       case 'ether':
         this.data.ethers += ct.amount;
         this.effects.push({ type: 'icon', icon: 'ether', x: cx, y: cy, t: 0, dur: 1.6 });
         this.ring(cx, cy, 6, 48, '#60a8ff', 0.5);
         this.burst(cx, cy - 10, '#8ac8ff', 12, 70);
-        this.ui.log(`エーテルを ${ct.amount}こ 手に入れた！`);
+        this.ui.log(tr(`エーテルを ${ct.amount}こ 手に入れた！`, `Found ${ct.amount} Ether${ct.amount > 1 ? 's' : ''}!`));
         break;
       case 'ore': {
         const ore = oreById(ct.ore);
         this.gainOre(ore.id, ct.amount);
-        this.ui.log(`${ore.name}を ${ct.amount}こ 手に入れた！（${this.oreOf(ore.id)}こ）`, ore.color[0]);
+        this.ui.log(tr(`${ore.name}を ${ct.amount}こ 手に入れた！（${this.oreOf(ore.id)}こ）`, `Found ${ct.amount} ${ore.name}! (${this.oreOf(ore.id)})`), ore.color[0]);
         this.float(cx, cy - 30, `+${ct.amount} ${ore.name}`, ore.color[0]);
         break;
       }
@@ -3290,10 +3472,22 @@ export class Game {
         this.ring(cx, cy, 6, 90, '#ffd84a', 0.8);
         this.burst(cx, cy - 10, '#ffd84a', 30, 130);
         this.float(cx, cy - 30, `+${ct.gold} G`, '#ffd84a');
-        this.ui.log(`クリアの宝箱から ${ct.gold} G・${ore.name} ${ct.ores}こ・かいふく薬を 手に入れた！`, '#ffd84a');
+        this.ui.log(
+          tr(
+            `クリアの宝箱から ${ct.gold} G・${ore.name} ${ct.ores}こ・かいふく薬を 手に入れた！`,
+            `Clear Chest: ${ct.gold} G, ${ct.ores} ${ore.name}, and 1 Potion!`,
+          ),
+          '#ffd84a',
+        );
         if (dg && first) {
-          this.banner(`${dg.name} クリア！`);
-          this.ui.log(`${dg.name}を クリアした！ ギルドで ランクアップテストが うけられるよ。`, '#ffe8a0');
+          this.banner(tr(`${dg.name} クリア！`, `${dg.name} Cleared!`));
+          this.ui.log(
+            tr(
+              `${dg.name}を クリアした！ ギルドで ランクアップテストが うけられるよ。`,
+              `Cleared ${dg.name}! You can take the promotion trial at the Guild.`,
+            ),
+            '#ffe8a0',
+          );
         }
         saveGame(d);
         // 地下水路か灼熱の坑道の奥で、蒐集教団が待ち伏せている
@@ -3306,7 +3500,7 @@ export class Game {
       case 'treasure': {
         this.ring(cx, cy, 6, 120, '#e0a0ff', 1);
         this.burst(cx, cy - 10, '#e0a0ff', 40, 160);
-        this.ui.log(`まぼろしの本『${TREASURE_NAME}』を 手に入れた……？`, '#e0a0ff');
+        this.ui.log(tr(`まぼろしの本『${treasureName()}』を 手に入れた……？`, `Obtained the phantom ${treasureName()}...?`), '#e0a0ff');
         this.playScene('fake');
         break;
       }
@@ -3486,7 +3680,10 @@ export class Game {
     // 共鳴の高まり
     if (this.resonance) {
       ctx.font = `bold 15px ${FONT}`;
-      const txt = `きょうめい　${this.resUsed.size} / ${this.resSkills.length} の わざ　ダメージ ×${this.resMult.toFixed(2)}`;
+      const txt = tr(
+        `きょうめい　${this.resUsed.size} / ${this.resSkills.length} の わざ　ダメージ ×${this.resMult.toFixed(2)}`,
+        `Resonance  ${this.resUsed.size} / ${this.resSkills.length} Skills  Damage x${this.resMult.toFixed(2)}`,
+      );
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#0a1420';
       ctx.strokeText(txt, this.VW / 2, y + 30);
@@ -3933,7 +4130,7 @@ export class Game {
     }
     // セールをしている店の看板に札を下げる
     const sale = this.todaySale();
-    const shopLabel = sale && this.labels.find((l) => l.text === (sale.shop === 'shop' ? '道具屋' : 'ぶき・ぼうぐ屋'));
+    const shopLabel = sale && this.labels.find((l) => l.kind === sale.shop);
     if (sale && shopLabel) {
       const { sx, sy } = this.toScreen(shopLabel.x, shopLabel.y, camX, camY);
       const text = `SALE ${offText(sale.off)}`;
@@ -4118,7 +4315,14 @@ export class Game {
     if (this.bannerT <= 0 || !this.started) return;
     const ctx = this.ctx;
     ctx.globalAlpha = Math.min(1, this.bannerT);
-    ctx.font = `bold 44px ${FONT}`;
+    let size = 44;
+    ctx.font = `bold ${size}px ${FONT}`;
+    const maxW = this.VW - 48;
+    const tw = ctx.measureText(this.bannerText).width;
+    if (tw > maxW && maxW > 0) {
+      size = Math.max(22, Math.floor((size * maxW) / tw));
+      ctx.font = `bold ${size}px ${FONT}`;
+    }
     ctx.textAlign = 'center';
     ctx.lineWidth = 6;
     ctx.lineJoin = 'round';

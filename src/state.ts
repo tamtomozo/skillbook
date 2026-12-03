@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { BOOKS, SKILLS, START_BOOK, isBook, lvUpCost, spSpent } from './skills';
 import { eqSellPrice } from './equipment';
 import { BOUNTY_FLOORS, DUNGEONS, FIELD_DUNGEONS, RANK_B, RANK_S, RUINS, rankDef, ruinBossById } from './dungeons';
@@ -259,7 +260,12 @@ function migrateGuild(d: SaveData) {
   if (d.rank >= RANK_B) d.reached[RUINS.id] = Math.min(RUINS.depths.length, m);
   if (m > 0) {
     const r = rankDef(d.rank);
-    d.notice = (d.notice ? d.notice + ' ' : '') + `町に ハンターギルドが できた！ ランク ${r.name}（${r.title}）に なったよ。ギルドから いろんな場所へ 出発できる。`;
+    d.notice =
+      (d.notice ? d.notice + ' ' : '') +
+      tr(
+        `町に ハンターギルドが できた！ ランク ${r.name}（${r.title}）に なったよ。ギルドから いろんな場所へ 出発できる。`,
+        `The Hunter Guild has opened in town! You are Rank ${r.name} (${r.title}). You can depart to dungeons from the Guild.`,
+      );
   }
 }
 
@@ -268,22 +274,22 @@ function migrateGuild(d: SaveData) {
  * 本のレベル上げに使った SP を返す。未鑑定のままの本は消える。
  */
 const CUT_BOOKS: Record<string, { name: string; gold: number }> = {
-  bow1: { name: '弓術の書・初級', gold: 150 },
-  bow2: { name: '弓術の書・中級', gold: 325 },
-  bow3: { name: '弓術の書・上級', gold: 500 },
-  bow4: { name: '弓術の書・二段', gold: 500 },
-  rage: { name: '背水の書', gold: 400 },
-  endure: { name: '不屈の書', gold: 400 },
-  awaken: { name: '覚醒の書', gold: 400 },
-  reckless: { name: '捨て身の書', gold: 400 },
-  aegis: { name: '魔盾の書', gold: 400 },
-  fortune: { name: '起死回生の書', gold: 400 },
+  bow1: { get name() { return tr('弓術の書・初級', 'Tome of Archery: Novice'); }, gold: 150 },
+  bow2: { get name() { return tr('弓術の書・中級', 'Tome of Archery: Adept'); }, gold: 325 },
+  bow3: { get name() { return tr('弓術の書・上級', 'Tome of Archery: Master'); }, gold: 500 },
+  bow4: { get name() { return tr('弓術の書・二段', 'Tome of Archery: Twin'); }, gold: 500 },
+  rage: { get name() { return tr('背水の書', 'Tome of Desperation'); }, gold: 400 },
+  endure: { get name() { return tr('不屈の書', 'Tome of Endurance'); }, gold: 400 },
+  awaken: { get name() { return tr('覚醒の書', 'Tome of Awakening'); }, gold: 400 },
+  reckless: { get name() { return tr('捨て身の書', 'Tome of Recklessness'); }, gold: 400 },
+  aegis: { get name() { return tr('魔盾の書', 'Tome of Aegis'); }, gold: 400 },
+  fortune: { get name() { return tr('起死回生の書', 'Tome of Revival'); }, gold: 400 },
 };
 const CUT_WEAPONS: Record<string, { name: string; price: number }> = {
-  shortbow: { name: '狩人の弓', price: 160 },
-  longbow: { name: 'イチイの長弓', price: 520 },
-  spiritbow: { name: '精霊樹の弓', price: 1350 },
-  bonebow: { name: '白骨の弓', price: 880 },
+  shortbow: { get name() { return tr('狩人の弓', "Hunter's Bow"); }, price: 160 },
+  longbow: { get name() { return tr('イチイの長弓', 'Yew Longbow'); }, price: 520 },
+  spiritbow: { get name() { return tr('精霊樹の弓', 'Spiritwood Bow'); }, price: 1350 },
+  bonebow: { get name() { return tr('白骨の弓', 'Bone Bow'); }, price: 880 },
 };
 
 function migrateCut(d: SaveData) {
@@ -320,9 +326,14 @@ function migrateCut(d: SaveData) {
   if (names.length === 0 && lostCursed === 0) return;
   d.gold += gold;
   d.sp += sp;
-  let msg = 'ゆみと ピンチの書は この世界から なくなったよ。';
-  if (names.length) msg += `${names.join('・')}のお金 ${gold} G${sp > 0 ? ` と SP ${sp}` : ''} が もどってきた。`;
-  if (lostCursed) msg += `なぞの本のうち ${lostCursed} さつは 消えてしまった。`;
+  let msg = tr('ゆみと ピンチの書は この世界から なくなったよ。', 'Bows and crisis tomes have been removed from the game.');
+  if (names.length) {
+    msg += tr(
+      `${names.join('・')}のお金 ${gold} G${sp > 0 ? ` と SP ${sp}` : ''} が もどってきた。`,
+      ` Refunded ${gold} G${sp > 0 ? ` and ${sp} SP` : ''} for ${names.join(', ')}.`,
+    );
+  }
+  if (lostCursed) msg += tr(`なぞの本のうち ${lostCursed} さつは 消えてしまった。`, ` ${lostCursed} Mystery Book(s) vanished.`);
   d.notice = (d.notice ? d.notice + ' ' : '') + msg;
 }
 
@@ -351,7 +362,10 @@ function migrateV1(d: SaveData, raw: Partial<SaveData>) {
   d.hotbar = ['smash', ...Array(HOTBAR_SIZE - 1).fill(null)];
   d.sp += sp;
   d.gold += gold;
-  d.notice = `スキルブックが「のうりょく・わざ」の 2しゅるいに なった！ 『けんの書・初級』を うけとり、SP ${sp} と ${gold} G が もどってきた。`;
+  d.notice = tr(
+    `スキルブックが「のうりょく・わざ」の 2しゅるいに なった！ 『けんの書・初級』を うけとり、SP ${sp} と ${gold} G が もどってきた。`,
+    `Skillbooks now come in Stat & Skill types! Received Tome of the Sword: Novice and refunded ${sp} SP and ${gold} G.`,
+  );
 }
 
 export function hasSave(): boolean {
