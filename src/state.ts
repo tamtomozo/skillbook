@@ -155,6 +155,7 @@ export function spCost(n: number): number {
 }
 
 const KEY = 'skillbook-hunter-save-v1';
+const CLEAR_KEY = 'skillbook-hunter-cleared';
 
 /** ストレージに書けなかったときのセーブ。ページを閉じるまで、倒れたときのやりなおしに使う */
 let memory: string | null = null;
@@ -370,4 +371,23 @@ function migrateV1(d: SaveData, raw: Partial<SaveData>) {
 
 export function hasSave(): boolean {
   return loadGame() !== null;
+}
+
+/** ゲームクリア済み（終章 epilogue 到達済み）かを返す */
+export function isGameCleared(save: SaveData | null = loadGame()): boolean {
+  if (save?.seen.includes('epilogue')) return true;
+  try {
+    return localStorage.getItem(CLEAR_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** ゲームクリア済みを記録する（タイトル画面のクレジット解禁用） */
+export function markGameCleared(): void {
+  try {
+    localStorage.setItem(CLEAR_KEY, '1');
+  } catch {
+    // ignore
+  }
 }

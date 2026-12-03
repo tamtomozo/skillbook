@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>白紙のグリモアと消えたスキルブック | 見下ろし型アクションRPG</title>
+    <meta
+      name="description"
+      content="「スキルゼロ」の冒険者が白紙の本と仲間シオリを連れ、失われたスキルブックを集めてまぼろしの書を追う、ブラウザで遊べる見下ろし型2DアクションRPG。"
+    />
+    <meta property="og:title" content="白紙のグリモアと消えたスキルブック" />
+    <meta
+      property="og:description"
+      content="読めないなら、写せばいい。画像・音声ファイル不使用、TypeScript + Canvas 2D + WebAudio 製ブラウザアクションRPG。"
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <!-- ============================================================ Header -->
+    <header class="site-header" id="top">
+      <div class="container header-inner">
+        <a href="#top" class="brand" aria-label="白紙のグリモアと消えたスキルブック">
+          <span class="brand-icon" aria-hidden="true">📖</span>
+          <span class="brand-name" data-i18n="brand">白紙のグリモア</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="#story" data-i18n="nav.story">物語</a>
+          <a href="#system" data-i18n="nav.system">システム</a>
+          <a href="#dungeons" data-i18n="nav.dungeons">ダンジョン</a>
+          <a href="#town" data-i18n="nav.town">町と育成</a>
+          <a href="#controls" data-i18n="nav.controls">あそび方</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="lang-switch" role="group" aria-label="Language switcher">
+            <button type="button" class="lang-btn on" data-lang="ja">日本語</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+          <a href="https://tamtomozo.github.io/skillbook/" class="btn btn-gold btn-sm play-link">
+            <span aria-hidden="true">▶</span>
+            <span data-i18n="cta.playShort">あそぶ</span>
+          </a>
+          <button type="button" class="nav-toggle" aria-label="メニューを開く" aria-expanded="false">☰</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- ============================================================ Hero -->
+      <section class="hero" aria-labelledby="hero-title">
+        <canvas id="hero-canvas" class="hero-canvas" aria-hidden="true"></canvas>
+        <div class="hero-vignette" aria-hidden="true"></div>
+
+        <div class="container hero-content">
+          <div class="hero-kicker" data-i18n="hero.prehead">「才能がない」と言われても、強くなることをあきらめないRPGファンへ</div>
+          <h1 id="hero-title" class="hero-title" data-i18n-html="hero.title">
+            白紙のグリモアと<wbr />消えたスキルブック
+          </h1>
+          <p class="hero-catch" data-i18n="hero.catch">
+            どんな本も読めない。だから、どんな技でも使える。
+          </p>
+          <p class="hero-deck" data-i18n-html="hero.deck">
+            技をひとつも覚えられない「スキルゼロ」の冒険者が手にしたのは、まっ白な一冊の本。<br />
+            集めたスキルブックを書き写せば、その技はあなたのものになる。
+          </p>
+          <p class="hero-lead" data-i18n-html="hero.lead">
+            生まれつきの力に頼らず、自分で技を集めて組み上げる成長の手応えを味わいたいあなたへ。<br />
+            しおりの精霊シオリと共に、幻の書を追う冒険がブラウザですぐに始まります。
+          </p>
+
+          <div class="hero-cta-row">
+            <a href="https://tamtomozo.github.io/skillbook/" class="btn btn-gold btn-lg play-link">
+              <span aria-hidden="true">▶</span>
+              <span data-i18n="cta.playNow">今すぐ冒険をはじめる</span>
+            </a>
+            <a href="#system" class="btn btn-outline btn-lg" data-i18n="cta.explore">
+              📖 システムを見る
+            </a>
+          </div>
+
+          <div class="hero-stage-bar" role="region" aria-label="装備プレビュー">
+            <span class="stage-label" data-i18n="hero.previewLabel">武器の切り替えプレビュー:</span>
+            <div class="weapon-pills" role="tablist">
+              <button type="button" class="pill on" data-hero-weapon="sword" role="tab" aria-selected="true">
+                ⚔️ <span data-i18n="weapon.sword">剣</span>
+              </button>
+              <button type="button" class="pill" data-hero-weapon="staff" role="tab" aria-selected="false">
+                🔮 <span data-i18n="weapon.staff">杖</span>
+              </button>
+              <button type="button" class="pill" data-hero-weapon="shield" role="tab" aria-selected="false">
+                🛡️ <span data-i18n="weapon.shield">盾</span>
+              </button>
+            </div>
+          </div>
+
+          <ul class="hero-badges">
+            <li><span class="badge-dot"></span><span data-i18n="badge.free">インストール不要・無料プレイ</span></li>
+            <li><span class="badge-dot"></span><span data-i18n="badge.canvas">画像/音声ファイル不使用のCanvas描画</span></li>
+            <li><span class="badge-dot"></span><span data-i18n="badge.story">序章〜第4幕＋終章の長編ストーリー</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ============================================================ Story & World -->
+      <section class="section" id="story">
+        <div class="container">
+          <div class="section-head reveal">
+            <span class="section-tag" data-i18n="story.tag">STORY &amp; WORLD</span>
+            <h2 class="section-title" data-i18n="story.title">「スキルゼロ」から始まる、本をめぐる冒険</h2>
+            <p class="section-desc" data-i18n-html="story.desc">
+              スキルブックを読めば剣も魔法も使える世界で、ただひとり文字が頭に入らなかったあなた。<br />
+              師匠を救うため、白紙のグリモアに技を「写し」、失われた書を巡る壮大な旅が始まる。
+            </p>
+          </div>
+
+          <div class="story-grid">
+            <div class="story-acts reveal">
+              <div class="act-card">
+                <div class="act-num">PROLOGUE</div>
+                <h3 data-i18n="story.p1Title">白紙の本とシオリとの出会い</h3>
+                <p data-i18n-html="story.p1Desc">
+                  家の本棚の奥で見つけた白紙の本『白紙のグリモア』。<br />
+                  忘却の書庫で目覚めた力と、しおりの精霊「シオリ」を相棒にハンター生活が始まる。
+                </p>
+              </div>
+              <div class="act-card">
+                <div class="act-num">ACT I - II</div>
+                <h3 data-i18n="story.p2Title">蒐集教団と、古代遺跡の最深部</h3>
+                <p data-i18n-html="story.p2Desc">
+                  スキルブックを独占しようとする「蒐集教団」の妨害を退け、ギルドランクを E → D → C → B へ。<br />
+                  地下10階の秘宝『ゼロの書・アカシャ』に迫る。
+                </p>
+              </div>
+              <div class="act-card">
+                <div class="act-num">ACT III - IV</div>
+                <h3 data-i18n="story.p3Title">沈める図書館、そして「共鳴」</h3>
+                <p data-i18n-html="story.p3Desc">
+                  明かされるゼロの書の真実と、本の力を奪う教主オルドの脅威。<br />
+                  町の人々との絆で力を取り戻し、写したすべての技が共鳴する最終決戦へ。
+                </p>
+              </div>
+            </div>
+
+            <div class="dialogue-showcase reveal">
+              <div class="talk-tabs" role="tablist" aria-label="シーン選択">
+                <button type="button" class="talk-tab on" data-scene="blank" role="tab" aria-selected="true" data-i18n="scene.tab1">序章: 白紙の本</button>
+                <button type="button" class="talk-tab" data-scene="shiori" role="tab" aria-selected="false" data-i18n="scene.tab2">出会い: シオリ</button>
+                <button type="button" class="talk-tab" data-scene="cult" role="tab" aria-selected="false" data-i18n="scene.tab3">第1幕: 蒐集教団</button>
+                <button type="button" class="talk-tab" data-scene="resonance" role="tab" aria-selected="false" data-i18n="scene.tab4">第4幕: 共鳴</button>
+              </div>
+
+              <div class="talk-box">
+                <div class="talk-portrait">
+                  <canvas id="portrait-canvas" width="120" height="120" aria-hidden="true"></canvas>
+                </div>
+                <div class="talk-body">
+                  <div class="talk-speaker" id="talk-speaker">あなた</div>
+                  <p class="talk-text" id="talk-text">
+                    「どの本を読んでも技が使えなかった……。<br />でもこの白紙の本なら、スキルブックを写して自分の力にできる！」
+                  </p>
+                  <div class="talk-meta" id="talk-meta">序章 — わが家の本棚にて</div>
+                </div>
+              </div>
+
+              <div class="shiori-tip">
+                <span class="tip-badge">TIP</span>
+                <span data-i18n-html="story.shioriTip">
+                  冒険中に迷ったら [T] キーでいつでもシオリに相談できます。<br />
+                  次の目的や未鑑定の本、余っているSPも教えてくれます！
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ Skillbook & Combat System -->
+      <section class="section section-alt" id="system">
+        <div class="container">
+          <div class="section-head reveal">
+            <span class="section-tag" data-i18n="sys.tag">GRIMOIRE &amp; COMBAT</span>
+            <h2 class="section-title" data-i18n="sys.title">3冊のスキルブックで戦うアクション</h2>
+            <p class="section-desc" data-i18n-html="sys.desc">
+              持ち歩けるスキルブックは3冊まで。<br />
+              剣・魔法・盾の技書と、攻撃・魔力・防御・運を伸ばす能力書の組み合わせで自分だけのビルドを組もう。
+            </p>
+          </div>
+
+          <div class="combat-panel reveal">
+            <div class="combat-demo-wrap">
+              <div class="combat-hud-mini">
+                <span class="hud-chip hp">HP 100 / 100</span>
+                <span class="hud-chip mp">MP 100 / 100</span>
+                <span class="hud-chip stance" id="demo-stance">⚜️ けんき +15%</span>
+              </div>
+              <canvas id="combat-canvas" width="440" height="260" aria-label="戦闘アクションプレビュー"></canvas>
+              <div class="combat-controls-mini">
+                <button type="button" class="btn btn-gold btn-sm" id="demo-trigger-btn">
+                  ⚡ <span data-i18n="sys.triggerSkill">スキルを発動</span>
+                </button>
+                <span class="combat-caption" id="demo-caption" data-i18n="sys.caption">
+                  武器と技の系統を切り替えてアクションを確認
+                </span>
+              </div>
+            </div>
+
+            <div class="school-panel">
+              <div class="school-tabs" role="tablist">
+                <button type="button" class="school-tab on" data-school="sword" role="tab" aria-selected="true">
+                  ⚔️ <span data-i18n="school.sword">剣技の書</span>
+                </button>
+                <button type="button" class="school-tab" data-school="magic" role="tab" aria-selected="false">
+                  🔮 <span data-i18n="school.magic">魔術の書</span>
+                </button>
+                <button type="button" class="school-tab" data-school="shield" role="tab" aria-selected="false">
+                  🛡️ <span data-i18n="school.shield">盾術の書</span>
+                </button>
+                <button type="button" class="school-tab" data-school="twin" role="tab" aria-selected="false">
+                  ✨ <span data-i18n="school.twin">二段技の書</span>
+                </button>
+              </div>
+
+              <div class="school-details" id="school-details">
+                <!-- Populated dynamically by main.js -->
+              </div>
+            </div>
+          </div>
+
+          <div class="grimoire-flow reveal">
+            <div class="flow-card">
+              <div class="flow-icon">📕</div>
+              <h3 data-i18n="flow.1title">1. 本を集める・鑑定する</h3>
+              <p data-i18n-html="flow.1desc">
+                道具屋での購入やダンジョンの宝箱から「なぞの本」を入手。<br />
+                道具屋で鑑定して正体を解き明かそう。
+              </p>
+            </div>
+            <div class="flow-card">
+              <div class="flow-icon">⛪</div>
+              <h3 data-i18n="flow.2title">2. EXPをSPに変えて成長</h3>
+              <p data-i18n-html="flow.2desc">
+                敵を倒して得た経験値を神殿でSPに変換。<br />
+                本のレベルを上げるほど新しい技や高いステータスが解放される。
+              </p>
+            </div>
+            <div class="flow-card">
+              <div class="flow-icon">📚</div>
+              <h3 data-i18n="flow.3title">3. 3冊を自由に組み替え</h3>
+              <p data-i18n-html="flow.3desc">
+                手持ちは最大3冊。<br />
+                余った本はわが家の本棚にしまい、挑むダンジョンやボスに合わせていつでも入れ替え可能。
+              </p>
+            </div>
+            <div class="flow-card">
+              <div class="flow-icon">🌀</div>
+              <h3 data-i18n="flow.4title">4. 予備動作を見切る駆け引き</h3>
+              <p data-i18n="flow.4desc">
+                敵は予備動作のあとに攻撃！横へ避けるか、盾スタンや無敵突進で切り返すか、見下ろしならではの緊張感。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ Dungeons & Monsters -->
+      <section class="section" id="dungeons">
+        <div class="container">
+          <div class="section-head reveal">
+            <span class="section-tag" data-i18n="dung.tag">DUNGEONS &amp; BESTIARY</span>
+            <h2 class="section-title" data-i18n="dung.title">自動生成ダンジョンと個性豊かな魔物たち</h2>
+            <p class="section-desc" data-i18n="dung.desc">
+              入るたびに地形が変わるダンジョンに挑み、鉱脈を掘り、鍵付き宝箱や最深部のボスを攻略して高いハンターランクを目指そう。
+            </p>
+          </div>
+
+          <div class="dungeon-grid reveal">
+            <article class="dungeon-card" style="--tint: #b8dca4">
+              <div class="dungeon-top">
+                <span class="dungeon-icon">🌲</span>
+                <span class="rank-pill rank-e">Rank E</span>
+              </div>
+              <h3 data-i18n="dung.forestName">森のどうくつ</h3>
+              <p class="dungeon-floors" data-i18n="dung.forestMeta">全3階・危険度 1〜3</p>
+              <p data-i18n-html="dung.forestDesc">
+                町はずれの森に口を開けた最初の冒険地。<br />
+                スライムやコウモリが棲み、基礎を学ぶのに最適。
+              </p>
+            </article>
+
+            <article class="dungeon-card" style="--tint: #a4c4e0">
+              <div class="dungeon-top">
+                <span class="dungeon-icon">💧</span>
+                <span class="rank-pill rank-d">Rank D</span>
+              </div>
+              <h3 data-i18n="dung.sewerName">地下すいろ</h3>
+              <p class="dungeon-floors" data-i18n="dung.sewerMeta">全3階・危険度 3〜5</p>
+              <p data-i18n-html="dung.sewerDesc">
+                古い町の下に広がる石造りの水路。<br />
+                スケルトンやゴーストが出現し、中級の書や魔法銀鉱が手に入る。
+              </p>
+            </article>
+
+            <article class="dungeon-card" style="--tint: #f2b890">
+              <div class="dungeon-top">
+                <span class="dungeon-icon">🌋</span>
+                <span class="rank-pill rank-c">Rank C</span>
+              </div>
+              <h3 data-i18n="dung.mineName">火山のあな</h3>
+              <p class="dungeon-floors" data-i18n="dung.mineMeta">全4階・危険度 5〜8</p>
+              <p data-i18n-html="dung.mineDesc">
+                灼熱の坑道。<br />
+                強力なゴーレムが竜炎石を守り、希少な「二段技の書」や上級の書が眠る。
+              </p>
+            </article>
+
+            <article class="dungeon-card" style="--tint: #d8c4ec">
+              <div class="dungeon-top">
+                <span class="dungeon-icon">🏛️</span>
+                <span class="rank-pill rank-b">Rank B</span>
+              </div>
+              <h3 data-i18n="dung.ruinsName">古いいせき</h3>
+              <p class="dungeon-floors" data-i18n="dung.ruinsMeta">全10階・危険度 7〜11</p>
+              <p data-i18n-html="dung.ruinsDesc">
+                まぼろしの本が眠ると伝わる古代遺跡。<br />
+                討伐依頼の巨大ボスや地下10階の秘宝が待ち受ける。
+              </p>
+            </article>
+          </div>
+
+          <div class="story-dungeons reveal">
+            <span class="sd-label" data-i18n="dung.storyLabel">さらに物語専用ダンジョン＆昇格試験も収録：</span>
+            <div class="sd-chips">
+              <span class="sd-chip" data-i18n="dung.sd1">📚 わすれられた書庫</span>
+              <span class="sd-chip" data-i18n="dung.sd2">🏚️ きりの谷のやかた</span>
+              <span class="sd-chip" data-i18n="dung.sd3">🌊 しずむ図書館</span>
+              <span class="sd-chip" data-i18n="dung.sd4">🗼 書のとう</span>
+              <span class="sd-chip" data-i18n="dung.sd5">📜 昇格試験（試練の岩屋・骸骨の聖堂・巨像の間）</span>
+            </div>
+          </div>
+
+          <div class="bestiary-wrap reveal">
+            <h3 class="sub-heading" data-i18n="bestiary.title">魔物とお宝</h3>
+            <div class="bestiary-grid">
+              <div class="monster-card">
+                <canvas class="sprite-cv" data-sprite="slime" width="110" height="96"></canvas>
+                <div class="monster-name" data-i18n="mob.slime">スライム</div>
+                <div class="monster-note" data-i18n="mob.slimeNote">ぷるぷる跳びかかる</div>
+              </div>
+              <div class="monster-card">
+                <canvas class="sprite-cv" data-sprite="bat" width="110" height="96"></canvas>
+                <div class="monster-name" data-i18n="mob.bat">コウモリ</div>
+                <div class="monster-note" data-i18n="mob.batNote">素早い急降下攻撃</div>
+              </div>
+              <div class="monster-card">
+                <canvas class="sprite-cv" data-sprite="goblin" width="110" height="96"></canvas>
+                <div class="monster-name" data-i18n="mob.goblin">ゴブリン</div>
+                <div class="monster-note" data-i18n="mob.goblinNote">牙とこん棒の戦士</div>
+              </div>
+              <div class="monster-card">
+                <canvas class="sprite-cv" data-sprite="skeleton" width="110" height="96"></canvas>
+                <div class="monster-name" data-i18n="mob.skeleton">スケルトン</div>
+                <div class="monster-note" data-i18n="mob.skeletonNote">青い炎を宿す剣士</div>
+              </div>
+              <div class="monster-card">
+                <canvas class="sprite-cv" data-sprite="ghost" width="110" height="96"></canvas>
+                <div class="monster-name" data-i18n="mob.ghost">ゴースト</div>
+                <div class="monster-note" data-i18n="mob.ghostNote">火の玉を放つ幽霊</div>
+              </div>
+              <div class="monster-card">
+                <canvas class="sprite-cv" data-sprite="golem" width="110" height="96"></canvas>
+                <div class="monster-name" data-i18n="mob.golem">ゴーレム</div>
+                <div class="monster-note" data-i18n="mob.golemNote">結晶を纏う岩石の巨人</div>
+              </div>
+              <div class="monster-card">
+                <canvas class="sprite-cv" data-sprite="pope" width="110" height="96"></canvas>
+                <div class="monster-name" data-i18n="mob.pope">教主オルド</div>
+                <div class="monster-note" data-i18n="mob.popeNote">奪った本を従える黒幕</div>
+              </div>
+              <div class="monster-card">
+                <canvas class="sprite-cv" data-sprite="chest" width="110" height="96"></canvas>
+                <div class="monster-name" data-i18n="mob.chest">伝説の宝箱</div>
+                <div class="monster-note" data-i18n="mob.chestNote">希少な上級・二段の書</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ Town Life & Features -->
+      <section class="section section-alt" id="town">
+        <div class="container">
+          <div class="section-head reveal">
+            <span class="section-tag" data-i18n="town.tag">TOWN &amp; CRAFTING</span>
+            <h2 class="section-title" data-i18n="town.title">息づく町の暮らしと、奥深い育成要素</h2>
+            <p class="section-desc" data-i18n="town.desc">
+              朝焼け・夕暮れ・夜へと移り変わる町には、冒険を支えるお店や施設がそろっている。
+            </p>
+          </div>
+
+          <div class="feature-grid reveal">
+            <article class="feature-card">
+              <div class="feature-icon">🔨</div>
+              <h3 data-i18n="feat.smithTitle">鍛冶 +10 ＆ 特殊装備作成</h3>
+              <p data-i18n-html="feat.smithDesc">
+                ダンジョンで掘った鉄鉱石・魔法銀鉱・竜炎石で装備を最大+10まで強化。<br />
+                魔物素材を集めれば「吸血の剣」「霊魂の杖」「巨像の盾」など特殊効果付きの装備も作成可能！
+              </p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon">🏪</div>
+              <h3 data-i18n="feat.shopTitle">鑑定 ＆ 日替わり割引セール</h3>
+              <p data-i18n-html="feat.shopDesc">
+                未鑑定の本を鑑定し、不要な本やダブった「予備」を売却すれば使ったSPが全額還元。<br />
+                日ごとに35%の確率で道具屋や鍛冶屋のセールも開催。
+              </p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon">🎖️</div>
+              <h3 data-i18n="feat.guildTitle">ハンターギルド ＆ 討伐依頼</h3>
+              <p data-i18n="feat.guildDesc">
+                昇格試験を突破してランクアップ！ランクB以上では古代遺跡のランダム階に棲みつく強力ボスの「討伐依頼（バウンティ）」にも挑戦できる。
+              </p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon">🏦</div>
+              <h3 data-i18n="feat.bankTitle">銀行の利息 ＆ 町の人の頼みごと</h3>
+              <p data-i18n-html="feat.bankDesc">
+                銀行にお金を預けるとダンジョンを1階降りるたびに2%の利息が発生。<br />
+                町の人5人の頼みごとを叶えれば、特別なスキルブックのお礼と最終戦の援護も！
+              </p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon">🌅</div>
+              <h3 data-i18n="feat.dayTitle">町の1日とホタルの夜</h3>
+              <p data-i18n-html="feat.dayDesc">
+                ゲーム内時間で朝・昼・夕方・夜が巡り、夜は街灯やお店の灯り、池のホタルが幻想的に輝く。<br />
+                わが家のベッドで休めば全回復＆セーブ。
+              </p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon">🧘</div>
+              <h3 data-i18n="feat.craftTitle">座って回復 ＆ ゼロアセット技術</h3>
+              <p data-i18n-html="feat.craftDesc">
+                [X] キーでどこでも座ってHP自然回復。<br />
+                画像ファイルも音声ファイルも一切使わず、すべてCanvasパスとWebAudioシンセサイザーで軽快に動作！
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ Controls & Specs -->
+      <section class="section" id="controls">
+        <div class="container">
+          <div class="specs-layout reveal">
+            <div class="controls-card">
+              <h2 class="card-heading" data-i18n="ctrl.title">🎮 基本操作</h2>
+              <table class="ctrl-table">
+                <tbody>
+                  <tr>
+                    <th><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></th>
+                    <td data-i18n="ctrl.move">移動（Shift押下で向き固定ストレイフ）</td>
+                  </tr>
+                  <tr>
+                    <th><kbd>Space</kbd> / <kbd>J</kbd></th>
+                    <td data-i18n="ctrl.atk">通常攻撃（長押しで連続攻撃）</td>
+                  </tr>
+                  <tr>
+                    <th><kbd>1</kbd> 〜 <kbd>5</kbd> / Click</th>
+                    <td data-i18n="ctrl.skill">セットしたスキル発動</td>
+                  </tr>
+                  <tr>
+                    <th><kbd>E</kbd> / <kbd>Enter</kbd></th>
+                    <td data-i18n="ctrl.act">調べる・宝箱・鉱脈・階段・お店</td>
+                  </tr>
+                  <tr>
+                    <th><kbd>K</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>I</kbd> / <kbd>Tab</kbd></th>
+                    <td data-i18n="ctrl.menu">スキルブック / 索引 / 装備 / アイテム</td>
+                  </tr>
+                  <tr>
+                    <th><kbd>Q</kbd> / <kbd>R</kbd> / <kbd>X</kbd> / <kbd>T</kbd></th>
+                    <td data-i18n="ctrl.sub">回復薬 / エーテル / 座る回復 / シオリに相談</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="info-card">
+              <h2 class="card-heading" data-i18n="spec.title">📋 作品概要・動作環境</h2>
+              <dl class="spec-list">
+                <div>
+                  <dt data-i18n="spec.genreLabel">ジャンル</dt>
+                  <dd data-i18n="spec.genreVal">見下ろし型2DアクションRPG</dd>
+                </div>
+                <div>
+                  <dt data-i18n="spec.platformLabel">対応環境</dt>
+                  <dd data-i18n="spec.platformVal">PCモダンブラウザ（Chrome / Edge / Firefox / Safari）</dd>
+                </div>
+                <div>
+                  <dt data-i18n="spec.techLabel">開発技術</dt>
+                  <dd>TypeScript + Vite / HTML5 Canvas 2D / WebAudio API</dd>
+                </div>
+                <div>
+                  <dt data-i18n="spec.langLabel">対応言語</dt>
+                  <dd data-i18n="spec.langVal">日本語 / English（ゲーム内でリアルタイム切替）</dd>
+                </div>
+                <div>
+                  <dt data-i18n="spec.saveLabel">セーブ方式</dt>
+                  <dd data-i18n="spec.saveVal">ブラウザ自動保存（localStorage）</dd>
+                </div>
+                <div>
+                  <dt data-i18n="spec.priceLabel">プレイ料金</dt>
+                  <dd data-i18n="spec.priceVal">完全無料・インストール不要</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ Final CTA -->
+      <section class="cta-banner">
+        <div class="container cta-inner reveal">
+          <canvas id="cta-grimoire" width="120" height="90" aria-hidden="true"></canvas>
+          <h2 class="cta-title" data-i18n="final.title">まっ白な1ページに、あなたの技を刻もう。</h2>
+          <p class="cta-sub" data-i18n-html="final.sub">
+            ダウンロード不要。<br />
+            ブラウザを開いたその瞬間から、失われたスキルブックをめぐる冒険が始まります。
+          </p>
+          <div class="hero-cta-row">
+            <a href="https://tamtomozo.github.io/skillbook/" class="btn btn-gold btn-lg play-link">
+              <span aria-hidden="true">▶</span>
+              <span data-i18n="cta.playNow">今すぐ冒険をはじめる</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============================================================ Footer -->
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <span>📖</span>
+          <span data-i18n="footer.title">白紙のグリモアと消えたスキルブック</span>
+        </div>
+        <div class="footer-credits" data-i18n="footer.credits">
+          企画・開発: タムゾウ ／ 開発パートナー: Claude, Gemini
+        </div>
+        <div class="footer-links">
+          <a href="#top" data-i18n="footer.top">トップへ戻る</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="./art.js"></script>
+    <script src="./main.js"></script>
+  </body>
+</html>

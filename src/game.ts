@@ -22,7 +22,7 @@ import {
 } from './entities';
 import { ARMORS, DRAIN_RATE, MAX_PLUS, SOUL_RATE, VIGOR_RATE, WEAPONS, WEAPON_TYPE_NAME, armorById, armorDef, damageRate, eqName, eqSellPrice, forgeCost, forgeOre, matById, matDropRate, matOfEnemy, oreById, rollOre, weaponById, weaponStat, type ArmorEffect, type MatDef, type Recipe, type WeaponEffect, type WeaponType } from './equipment';
 import { BOOKS, START_BOOK, UNIDENTIFIED_COLOR, SCHOOL_WEAPON, skillCast, STANCES, STANCE_BOOST, sellPrice, spSpent, SKILLS, treasureName, bookById, bookMaxLv, bookOfSkill, critRate, dropMult, goldMult, isMagic, lvUpCost, appraisePrice, type Stat } from './skills';
-import { HOTBAR_SIZE, MAX_CARRY, bankInterest, loadGame, newSave, saveGame, spCost, type SaveData } from './state';
+import { HOTBAR_SIZE, MAX_CARRY, bankInterest, loadGame, markGameCleared, newSave, saveGame, spCost, type SaveData } from './state';
 import { corpseDur, corpsePre, corpseReady, drawCorpse, makeCorpse, type Corpse } from './death';
 import { drawBook, drawBottle, drawOrb, drawBookshelf, drawChest, drawWhite, drawEmote, drawEnemy, drawFireball, drawHunter, drawOreVein, drawOrbitSword, drawPickup, drawShiori, drawSlashWave, ellipsePath, glow, groundShadow, hoverOf } from './art';
 import { Terrain, type Light, type Sortable, type View } from './terrain';
@@ -783,6 +783,7 @@ export class Game {
         });
         return;
       case 'epilogue':
+        markGameCleared();
         saveGame(d);
         this.ui.showEnding();
         return;

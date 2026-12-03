@@ -4,7 +4,7 @@ import type { Input } from './input';
 import { MAX_HP, MAX_MP } from './constants';
 import { ARCHIVE_ID, DUNGEONS, FIELD_DUNGEONS, RANKS, RANK_B, RUINS, bossEnemyDef, bountyReward, dungeonById, rankDef, ruinBossById, trialFor, type DungeonDef } from './dungeons';
 import { BOOKS, BOOK_KIND_NAME, SCHOOL_NAME, SCHOOL_WEAPON, SKILLS, STANCES, STATS, stanceText, STAT_ICON, STAT_NAME, TIER_NAME, bookById, bookMaxLv, bookSummary, bookTag, luckText, lvUpCost, appraiseHint, appraisePrice, sellPrice, UNIDENTIFIED_COLOR, unidentifiedName, spSpent, type BookKind, type School, type Stat } from './skills';
-import { BANK_INTEREST_CAP, BANK_RATE, HOTBAR_SIZE, MAX_CARRY, bankInterest, hasSave, loadGame, spCost } from './state';
+import { BANK_INTEREST_CAP, BANK_RATE, HOTBAR_SIZE, MAX_CARRY, bankInterest, hasSave, isGameCleared, loadGame, spCost } from './state';
 import { PHASE_ICON, PHASE_NAME, clockText, dayOf, offText, phaseOf, type SaleTarget } from './daytime';
 import type { BookDef } from './skills';
 import { Enemy, enemyDef } from './entities';
@@ -567,6 +567,7 @@ export class UI {
       ? tr(`${dayOf(save.minutes)}日目・ランク${rankDef(save.rank).name}`, `Day ${dayOf(save.minutes)} · Rank ${rankDef(save.rank).name}`)
       : tr('セーブなし', 'No Save');
     const has = save !== null;
+    const canShowCredits = isGameCleared(save);
     this.logEl.replaceChildren();
     this.uiRoot.classList.add('on-title');
     const titleHtml = tr(gameTitle().replace('と', 'と<wbr>'), 'The Blank Grimoire &amp;<wbr> the Lost Skillbooks');
@@ -593,10 +594,14 @@ export class UI {
             </button>
             <button class="title-btn" data-act="help">
               <span class="tcur">▶</span><span class="tlbl">${tr('あそび方', 'How to Play')}</span>
-            </button>
+            </button>${
+              canShowCredits
+                ? `
             <button class="title-btn" data-act="credits">
               <span class="tcur">▶</span><span class="tlbl">${tr('クレジット', 'Credits')}</span>
-            </button>
+            </button>`
+                : ''
+            }
           </div>
           <div class="title-hint">${tr('クリック または [↑↓]＋[Enter] で えらぶ', 'Click or press [↑↓] + [Enter] to select')}</div>
         </div>
@@ -618,7 +623,7 @@ export class UI {
           this.uiRoot.classList.remove('on-title');
         } else if (act === 'help') {
           this.showHelp(() => this.showTitle());
-        } else if (act === 'credits') {
+        } else if (act === 'credits' && canShowCredits) {
           this.showCredits(() => this.showTitle());
         }
       },
@@ -2758,11 +2763,10 @@ export class UI {
           `物語は 第3まくへ つづく。<br>うつした本 ${codexCount(this.game.data).n} / ${codexCount(this.game.data).all}　ランク ${rankDef(this.game.data.rank).name}`,
           `To be continued in Act 3...<br>Books ${codexCount(this.game.data).n} / ${codexCount(this.game.data).all} · Rank ${rankDef(this.game.data.rank).name}`,
         )}</p>
-        <div class="btns"><button class="sub" data-act="credits">🎬 ${tr('エンドロール', 'Credits')}</button><button data-act="ok">${tr('ぼうけんを つづける', 'Continue')}</button></div>
+        <div class="btns"><button data-act="ok">${tr('ぼうけんを つづける', 'Continue')}</button></div>
       </div>`,
-      (act) => {
-        if (act === 'credits') this.showCredits(() => this.showEnding());
-        else this.close();
+      () => {
+        this.close();
       },
     );
   }
