@@ -323,6 +323,11 @@ export function installClickSound() {
     (e) => {
       const target = e.target as Element | null;
       const el = target?.closest?.('button, [role="button"]');
+      // ウィンドウを閉じるボタン（✕・とじる・もどる・やめる）は、書を選ぶときと同じ控えめな音
+      if (el?.getAttribute('data-act') === 'close') {
+        setTimeout(playTick, 0);
+        return;
+      }
       if (el) {
         const kind = el.classList.contains('tab') || el.getAttribute('role') === 'tab' ? 'tab' : 'button';
         setTimeout(() => playClick(kind), 0);

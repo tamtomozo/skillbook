@@ -575,7 +575,7 @@ export class UI {
       'title',
       `<div class="title-screen">
         <canvas class="title-bg"></canvas>
-        <div class="title-topbar">${langSwitchHtml()}</div>
+        <div class="title-topbar">${langSwitchHtml()}<a class="title-lp" href="./lp/index.html?lang=${getLang()}">${tr('ゲームの しょうかい', 'About this game')}</a></div>
         <div class="title-inner">
           <div class="title-hero">
             <div class="title-kicker">${tr('📖 消えた本をめぐる ぼうけん', '📖 An Adventure of Lost Tomes')}</div>
