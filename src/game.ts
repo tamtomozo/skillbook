@@ -11,8 +11,10 @@ import {
   type Box,
   type Chest,
   type Effect,
+  type FloatStyle,
   type FloatText,
   type Hazard,
+  type HitKind,
   type Pickup,
   type Projectile,
   type Vein,
@@ -21,7 +23,7 @@ import { ARMORS, DRAIN_RATE, MAX_PLUS, SOUL_RATE, VIGOR_RATE, WEAPONS, WEAPON_TY
 import { BOOKS, START_BOOK, UNIDENTIFIED_COLOR, SCHOOL_WEAPON, skillCast, STANCES, STANCE_BOOST, sellPrice, spSpent, SKILLS, TREASURE_NAME, bookById, bookMaxLv, bookOfSkill, critRate, dropMult, goldMult, isMagic, lvUpCost, appraisePrice, type Stat } from './skills';
 import { HOTBAR_SIZE, MAX_CARRY, bankInterest, loadGame, newSave, saveGame, spCost, type SaveData } from './state';
 import { corpseDur, corpsePre, corpseReady, drawCorpse, makeCorpse, type Corpse } from './death';
-import { drawBook, drawOrb, drawBookshelf, drawChest, drawWhite, drawEmote, drawEnemy, drawFireball, drawHunter, drawOreVein, drawOrbitSword, drawPickup, drawShiori, drawSlashWave, ellipsePath, glow, groundShadow, hoverOf } from './art';
+import { drawBook, drawBottle, drawOrb, drawBookshelf, drawChest, drawWhite, drawEmote, drawEnemy, drawFireball, drawHunter, drawOreVein, drawOrbitSword, drawPickup, drawShiori, drawSlashWave, ellipsePath, glow, groundShadow, hoverOf } from './art';
 import { Terrain, type Light, type Sortable, type View } from './terrain';
 import { menuTabKey } from './ui';
 import { UI } from './ui';
@@ -46,6 +48,97 @@ interface Interact {
 
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
+
+interface HitOnomatopoeia {
+  light: readonly string[];
+  mid: readonly string[];
+  heavy: readonly string[];
+  crit: readonly string[];
+  color: string;
+}
+
+const COMIC_HITS: Record<HitKind, HitOnomatopoeia> = {
+  slash: {
+    light: ['シュッ', 'ザッ', 'サクッ'],
+    mid: ['ザシュッ', 'スパッ', 'シュバッ'],
+    heavy: ['ズバッ！', 'ドガッ！', 'ザクッ！'],
+    crit: ['ズバッ！！', 'ギラァッ！！', 'ズガァァン！！'],
+    color: '#fff6e8',
+  },
+  heavy: {
+    light: ['ザクッ', 'ガツッ'],
+    mid: ['ドガッ！', 'ズバッ！', 'ガツン！'],
+    heavy: ['ドゴォン！', 'ズドォン！', 'ガガァン！'],
+    crit: ['ドゴォォン！！', 'ズガァァン！！', 'メギャァッ！！'],
+    color: '#ffe8a8',
+  },
+  multi: {
+    light: ['シュッ', 'ザッ', 'チクッ'],
+    mid: ['スパッ', 'サクッ', 'シュバッ'],
+    heavy: ['ザシュッ！', 'ズバッ！', 'バシッ！'],
+    crit: ['シュバッ！！', 'ザシュッ！！', 'バシィッ！！'],
+    color: '#fff8e0',
+  },
+  bash: {
+    light: ['コツン', 'ポコッ'],
+    mid: ['ゴツン！', 'ボコッ！', 'ドゴッ'],
+    heavy: ['ドガッ！', 'ゴガッ！', 'バキィ！'],
+    crit: ['ドガァッ！！', 'メギャッ！！', 'ゴガァン！！'],
+    color: '#ffebd0',
+  },
+  orb: {
+    light: ['ピュッ', 'ポンッ'],
+    mid: ['ピュン！', 'バシッ', 'パシッ'],
+    heavy: ['ドバン！', 'バシィッ！'],
+    crit: ['ドバァン！！', 'バギィッ！！'],
+    color: '#e4c8ff',
+  },
+  fire: {
+    light: ['メラッ', 'ボッ'],
+    mid: ['ボォッ！', 'メラメラ', 'バチッ'],
+    heavy: ['ドゴォン！', 'ボカン！', 'ゴォォッ！'],
+    crit: ['ドゴォォン！！', 'チュドーン！！', 'ボガァン！！'],
+    color: '#ffb468',
+  },
+  bolt: {
+    light: ['ビリッ', 'チリッ'],
+    mid: ['バチィッ！', 'ビリビリ', 'ビシッ！'],
+    heavy: ['バリバリッ！', 'ガシャン！'],
+    crit: ['バリバリィッ！！', 'ガシャーン！！', 'ズバチィッ！！'],
+    color: '#b4ecff',
+  },
+  frost: {
+    light: ['ヒヤッ', 'パキッ'],
+    mid: ['カキーン！', 'パキパキ'],
+    heavy: ['ガチィン！', 'バキィッ！'],
+    crit: ['カキィィン！！', 'バキィィッ！！'],
+    color: '#d0f6ff',
+  },
+  counter: {
+    light: ['ガキン！', 'バシッ！'],
+    mid: ['ガキィン！', 'ズドン！'],
+    heavy: ['ドガァン！', 'ガギィン！'],
+    crit: ['ガギィン！！', 'ズドォン！！'],
+    color: '#a8f0ff',
+  },
+};
+
+function pickComicHit(kind: HitKind, dmg: number, crit: boolean): { text: string; color: string; scale: number; style: FloatStyle } {
+  const entry = COMIC_HITS[kind];
+  if (crit) {
+    return { text: pick(entry.crit), color: '#ffe040', scale: dmg >= 60 ? 1.38 : 1.26, style: 'crit' };
+  }
+  if (dmg < 16) return { text: pick(entry.light), color: entry.color, scale: 0.9, style: 'comic' };
+  if (dmg < 36) return { text: pick(entry.mid), color: entry.color, scale: 1.02, style: 'comic' };
+  return { text: pick(entry.heavy), color: entry.color, scale: 1.15, style: 'comic' };
+}
+
+function pickComicHurt(dmg: number): { text: string; color: string; scale: number } {
+  if (dmg < 12) return { text: pick(['イタッ', 'ウグッ', 'チクッ']), color: '#ff8a8a', scale: 0.96 };
+  if (dmg < 25) return { text: pick(['グハッ！', 'ドスッ！', 'ゴフッ！']), color: '#ff6060', scale: 1.1 };
+  return { text: pick(['ガハッ！！', 'ドゴォッ！！', 'ギャアッ！！']), color: '#ff4040', scale: 1.24 };
+}
 /** 鉱脈をたたいたときに鉱脈が揺れる時間（秒） */
 const VEIN_SHAKE = 0.25;
 /** 敵がプレイヤーに気づく距離・見失う距離 */
@@ -1637,7 +1730,7 @@ export class Game {
     v.shake = VEIN_SHAKE;
     playSe('mine');
     if (v.hits > 0) {
-      this.float(vx, vy - 34, 'カン！', '#e8e0d0');
+      this.comicFloat(vx, vy - 34, 'カン！', '#e8e0d0', 'comic', 0.96);
       return;
     }
     v.mined = true;
@@ -1925,7 +2018,7 @@ export class Game {
       if (this.flameTick <= 0) {
         this.flameTick = 0.3;
         for (const e of this.enemies) {
-          if (e.alive && dist(p.x, p.y, e.x, e.y) < 74 + e.w / 2) this.hitEnemy(e, 8 + this.atk * 0.4, p.x, p.y, 60);
+          if (e.alive && dist(p.x, p.y, e.x, e.y) < 74 + e.w / 2) this.hitEnemy(e, 8 + this.atk * 0.4, p.x, p.y, 60, 'fire');
         }
       }
     }
@@ -1938,7 +2031,7 @@ export class Game {
         const r = rand(20, 60);
         this.effects.push({ type: 'slash', x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r * 0.75, ang: a + rand(-1, 1), t: 0, dur: 0.2, size: rand(0.9, 1.3) });
         for (const e of this.enemies) {
-          if (e.alive && dist(p.x, p.y, e.x, e.y) < 85 + e.w / 2) this.hitEnemy(e, 10 + this.atk * 0.6, p.x, p.y, 70);
+          if (e.alive && dist(p.x, p.y, e.x, e.y) < 85 + e.w / 2) this.hitEnemy(e, 10 + this.atk * 0.6, p.x, p.y, 70, 'multi');
         }
       }
     }
@@ -2048,7 +2141,7 @@ export class Game {
       const e = this.enemies.find((e) => e.alive && dist(b.x, b.y, e.x, e.y) < 10 + e.w / 2);
       if (!e) continue;
       this.orbit.splice(i, 1);
-      this.hitEnemy(e, 30 + this.atk * 1.6, p.x, p.y, 280);
+      this.hitEnemy(e, 30 + this.atk * 1.6, p.x, p.y, 280, 'multi');
       this.effects.push({ type: 'slash', x: b.x, y: b.y, ang: b.a + Math.PI / 2, t: 0, dur: 0.2, size: 1.1 });
       this.burst(b.x, b.y - 16, '#ff9a70', 10, 90);
     }
@@ -2084,7 +2177,7 @@ export class Game {
         this.burst(p.x, p.y - 14, '#ffe080', 24, 160);
         this.shake = 0.3;
         for (const e of this.enemies) {
-          if (e.alive && dist(p.x, p.y, e.x, e.y) < 130 + e.w / 2) this.hitEnemy(e, 40 + this.stat('def') * 2, p.x, p.y, 420);
+          if (e.alive && dist(p.x, p.y, e.x, e.y) < 130 + e.w / 2) this.hitEnemy(e, 40 + this.stat('def') * 2, p.x, p.y, 420, 'heavy');
         }
       }
     }
@@ -2096,7 +2189,7 @@ export class Game {
     if (p.hp >= MAX_HP) return this.float(p.x, p.y - 34, 'HPは まんたん', '#cccccc');
     this.data.potions--;
     p.hp = Math.min(MAX_HP, p.hp + 50);
-    this.float(p.x, p.y - 34, '+50 HP', '#7af07a');
+    this.comicFloat(p.x, p.y - 34, 'シャララーン', '#7af07a', 'heal', 1.0);
     this.burst(p.x, p.y - 12, '#7af07a', 12, 60);
   }
 
@@ -2106,7 +2199,7 @@ export class Game {
     if (p.mp >= MAX_MP) return this.float(p.x, p.y - 34, 'MPは まんたん', '#cccccc');
     this.data.ethers--;
     p.mp = Math.min(MAX_MP, p.mp + 50);
-    this.float(p.x, p.y - 34, '+50 MP', '#7ab8ff');
+    this.comicFloat(p.x, p.y - 34, 'シュワ〜ン', '#7ab8ff', 'heal', 1.0);
     this.burst(p.x, p.y - 12, '#7ab8ff', 12, 60);
   }
 
@@ -2137,7 +2230,7 @@ export class Game {
       const by = p.y + p.aimY * 16;
       this.ring(bx, by, 4, 20, '#f0e8d8', 0.18);
       for (const e of this.enemies) {
-        if (e.alive && dist(bx, by, e.x, e.y) < 20 + e.w / 2) this.hitEnemy(e, 8 + this.atk * 0.8 + this.stat('def') * 0.3, p.x, p.y, 510);
+        if (e.alive && dist(bx, by, e.x, e.y) < 20 + e.w / 2) this.hitEnemy(e, 8 + this.atk * 0.8 + this.stat('def') * 0.3, p.x, p.y, 510, 'bash');
       }
       return;
     }
@@ -2147,7 +2240,7 @@ export class Game {
     this.effects.push({ type: 'slash', x: ax, y: ay, ang: Math.atan2(p.aimY, p.aimX), t: 0, dur: 0.18 });
     const dmg = 10 + this.atk;
     for (const e of this.enemies) {
-      if (e.alive && dist(ax, ay, e.x, e.y) < 22 + e.w / 2) this.hitEnemy(e, dmg, p.x, p.y, 220);
+      if (e.alive && dist(ax, ay, e.x, e.y) < 22 + e.w / 2) this.hitEnemy(e, dmg, p.x, p.y, 220, 'slash');
     }
   }
 
@@ -2192,7 +2285,7 @@ export class Game {
     // 共鳴：ちがう技を使うほど高まる
     if (this.resonance && !this.resUsed.has(id)) {
       this.resUsed.add(id);
-      this.float(p.x, p.y - 48, `きょうめい ×${this.resMult.toFixed(2)}`, '#8fd8ff');
+      this.comicFloat(p.x, p.y - 48, 'カッ！！', '#8fd8ff', 'buff', 1.08);
       this.ring(p.x, p.y, 8, 50 + this.resUsed.size * 4, '#8fd8ff', 0.5);
     }
   }
@@ -2251,7 +2344,7 @@ export class Game {
       this.stances.add(stance);
       this.ring(p.x, p.y, 10, 60, st.color, 0.5);
       this.burst(p.x, p.y - 14, st.color, 20, 90);
-      this.float(p.x, p.y - 48, `${st.name}！`, st.color);
+      this.comicFloat(p.x, p.y - 48, 'ゴゴゴ…', st.color, 'buff', 1.12);
       this.ui.log(`${st.icon} ${st.name}になった！ このかいでは 2だん目の わざが 使える。`, st.color);
       return true;
     }
@@ -2265,7 +2358,7 @@ export class Game {
         this.burst(ax, ay - 12, '#ffe0a0', 8, 90);
         this.shake = Math.max(this.shake, 0.12);
         for (const e of this.enemies) {
-          if (e.alive && dist(ax, ay, e.x, e.y) < 34 + e.w / 2) this.hitEnemy(e, 16 + this.atk * 1.5, p.x, p.y, 360);
+          if (e.alive && dist(ax, ay, e.x, e.y) < 34 + e.w / 2) this.hitEnemy(e, 16 + this.atk * 1.5, p.x, p.y, 360, 'heavy');
         }
         return true;
       }
@@ -2277,7 +2370,7 @@ export class Game {
           this.effects.push({ type: 'slash', x: p.x + Math.cos(a) * 30, y: p.y + Math.sin(a) * 24, ang: a, t: 0, dur: 0.22 });
         }
         for (const e of this.enemies) {
-          if (e.alive && dist(p.x, p.y, e.x, e.y) < 64 + e.w / 2) this.hitEnemy(e, 18 + this.atk, p.x, p.y, 320);
+          if (e.alive && dist(p.x, p.y, e.x, e.y) < 64 + e.w / 2) this.hitEnemy(e, 18 + this.atk, p.x, p.y, 320, 'multi');
         }
         return true;
       }
@@ -2303,7 +2396,7 @@ export class Game {
           for (const e of this.enemies) {
             if (!e.alive || hit.has(e) || dist(p.x, p.y, e.x, e.y) >= 26 + e.w / 2) continue;
             hit.add(e);
-            this.hitEnemy(e, 20 + this.atk * 1.2, p.x - p.aimX * 30, p.y - p.aimY * 30, 300);
+            this.hitEnemy(e, 20 + this.atk * 1.2, p.x - p.aimX * 30, p.y - p.aimY * 30, 300, 'slash');
           }
         }
         this.effects.push({ type: 'after', x: ox, y: oy, t: 0, dur: 0.4, facing: p.facing, dir: p.dir });
@@ -2335,7 +2428,7 @@ export class Game {
         }
         const amount = Math.round(25 + this.mag);
         p.hp = Math.min(MAX_HP, p.hp + amount);
-        this.float(p.x, p.y - 34, `+${amount} HP`, '#7af07a');
+        this.comicFloat(p.x, p.y - 34, amount >= 45 ? 'キラララーン✨' : 'シャララーン', '#7af07a', 'heal', amount >= 45 ? 1.12 : 1.0);
         this.burst(p.x, p.y - 12, '#7af07a', 18, 70);
         this.ring(p.x, p.y, 8, 36, '#7af07a', 0.4);
         return true;
@@ -2356,7 +2449,7 @@ export class Game {
         for (let i = 0; i < 3 && cur; i++) {
           hit.add(cur);
           this.lightning(from.x, from.y, cur.x, cur.y - 10);
-          this.hitEnemy(cur, 28 + this.mag, from.x, from.y, 120);
+          this.hitEnemy(cur, 28 + this.mag, from.x, from.y, 120, 'bolt');
           from = { x: cur.x, y: cur.y - 10 };
           const c: Enemy = cur;
           cur = this.enemies
@@ -2374,7 +2467,7 @@ export class Game {
         }
         for (const e of this.enemies) {
           if (!e.alive || dist(p.x, p.y, e.x, e.y) >= 120 + e.w / 2) continue;
-          this.hitEnemy(e, 20 + this.mag * 0.8, p.x, p.y, 40);
+          this.hitEnemy(e, 20 + this.mag * 0.8, p.x, p.y, 40, 'frost');
           e.stun = Math.max(e.stun, 2.5);
         }
         return true;
@@ -2389,7 +2482,7 @@ export class Game {
         this.shake = Math.max(this.shake, 0.14);
         for (const e of this.enemies) {
           if (!e.alive || dist(bx, by, e.x, e.y) >= 30 + e.w / 2) continue;
-          this.hitEnemy(e, 14 + this.atk * 0.6 + this.stat('def') * 0.8, p.x, p.y, 450);
+          this.hitEnemy(e, 14 + this.atk * 0.6 + this.stat('def') * 0.8, p.x, p.y, 450, 'bash');
           e.stun = Math.max(e.stun, 1.5);
         }
         return true;
@@ -2397,7 +2490,7 @@ export class Game {
       case 'ironwall':
         this.ironwallT = 5;
         this.ring(p.x, p.y, 10, 40, '#a8c8f0', 0.35);
-        this.float(p.x, p.y - 48, 'ぼうぎょ 2倍！', '#a8c8f0');
+        this.comicFloat(p.x, p.y - 48, 'ガッチリ！', '#a8c8f0', 'buff', 1.05);
         return true;
       case 'charge': {
         const ox = p.x;
@@ -2414,7 +2507,7 @@ export class Game {
           for (const e of this.enemies) {
             if (!e.alive || hit.has(e) || dist(p.x, p.y, e.x, e.y) >= 28 + e.w / 2) continue;
             hit.add(e);
-            this.hitEnemy(e, pow, p.x - p.aimX * 10, p.y - p.aimY * 10, 420);
+            this.hitEnemy(e, pow, p.x - p.aimX * 10, p.y - p.aimY * 10, 420, 'bash');
             e.stun = Math.max(e.stun, 1.2);
           }
         }
@@ -2436,7 +2529,7 @@ export class Game {
         this.bulwarkT = 2.5;
         p.barrier = Math.max(p.barrier, 2.5);
         this.ring(p.x, p.y, 10, 44, '#ffe080', 0.4);
-        this.float(p.x, p.y - 48, 'むてきの たて！', '#ffe080');
+        this.comicFloat(p.x, p.y - 48, 'ドォォン！！', '#ffe080', 'buff', 1.18);
         return true;
       // ---------------------------------------------------------------- 2段階の書の2段目
       case 'zantetsu': // 旋舞剣（セーブとの互換のため id はそのまま）
@@ -2470,7 +2563,7 @@ export class Game {
         this.shake = 0.25;
         for (const e of this.enemies) {
           if (!e.alive || dist(p.x, p.y, e.x, e.y) >= 180 + e.w / 2) continue;
-          this.hitEnemy(e, 25 + this.stat('def') * 1.4 + this.atk * 0.5, p.x, p.y, 400);
+          this.hitEnemy(e, 25 + this.stat('def') * 1.4 + this.atk * 0.5, p.x, p.y, 400, 'heavy');
           e.stun = Math.max(e.stun, 2);
         }
         return true;
@@ -2483,7 +2576,7 @@ export class Game {
         }
         for (const e of targets) {
           this.lightning(e.x + rand(-20, 20), e.y - 220, e.x, e.y - 10);
-          this.hitEnemy(e, 40 + this.mag * 1.5, e.x, e.y - 1, 80);
+          this.hitEnemy(e, 40 + this.mag * 1.5, e.x, e.y - 1, 80, 'bolt');
         }
         this.shake = 0.3;
         return true;
@@ -2510,7 +2603,7 @@ export class Game {
     this.burst(x, y - 8, '#ffe060', 10, 90);
     this.shake = 0.18;
     for (const e of this.enemies) {
-      if (e.alive && dist(x, y, e.x, e.y) < 60 + e.w / 2) this.hitEnemy(e, dmg, x, y, 280);
+      if (e.alive && dist(x, y, e.x, e.y) < 60 + e.w / 2) this.hitEnemy(e, dmg, x, y, 280, 'fire');
     }
   }
 
@@ -2521,7 +2614,7 @@ export class Game {
     playSe(name, 1 - dist(x, y, this.player.x, this.player.y) / SE_RANGE);
   }
 
-  hitEnemy(e: Enemy, base: number, fx: number, fy: number, kb: number) {
+  hitEnemy(e: Enemy, base: number, fx: number, fy: number, kb: number, kind: HitKind = 'slash') {
     if (!e.alive) return;
     // 運が高いほど会心の一撃（1.5倍）が出やすい
     const crit = Math.random() < critRate(this.stat('luck'));
@@ -2535,9 +2628,11 @@ export class Game {
     if (!e.aggro) this.notice(e);
     const d = Math.max(1, dist(fx, fy, e.x, e.y));
     const k = e.def.id === 'golem' || e.def.boss ? kb * 0.25 : kb;
-    e.kbx += ((e.x - fx) / d) * k;
+    const dx = (e.x - fx) / d;
+    e.kbx += dx * k;
     e.kby += ((e.y - fy) / d) * k;
-    this.float(e.x + rand(-6, 6), e.y + e.h / 2 - e.def.height - hoverOf(e, this.time) - 4, crit ? `かいしん ${dmg}` : String(dmg), crit ? '#ffe040' : '#ffffff');
+    const hit = pickComicHit(kind, dmg, crit);
+    this.comicFloat(e.x + rand(-8, 8), e.y + e.h / 2 - e.def.height - hoverOf(e, this.time) - 6, hit.text, hit.color, hit.style, hit.scale, dx);
     // 実際に減らした体力のぶんだけ吸収する（倒したときの余りは数えない）
     this.absorb(e, hpBefore - Math.max(0, e.hp));
     if (e.hp <= 0) this.killEnemy(e);
@@ -2635,13 +2730,13 @@ export class Game {
     if (p.invuln > 0) return;
     p.sitting = false;
     if (p.barrier > 0) {
-      this.float(p.x, p.y - 34, 'ブロック', '#c8a0ff');
+      this.comicFloat(p.x, p.y - 34, 'ガキィン！', '#c8a0ff', 'comic', 1.04);
       playSe('block');
       p.invuln = 0.3;
       return;
     }
     if (this.has('evade') && Math.random() < 0.2) {
-      this.float(p.x, p.y - 34, 'よけた！', '#e8f4ff');
+      this.comicFloat(p.x, p.y - 34, 'ヒュッ！', '#e8f4ff', 'comic', 1.0);
       playSe('dodge');
       this.effects.push({ type: 'after', x: p.x, y: p.y, t: 0, dur: 0.3, facing: p.facing, dir: p.dir });
       p.invuln = 0.4;
@@ -2654,22 +2749,24 @@ export class Game {
     playSe('hurt');
     const sturdy = this.has('sturdy');
     p.invuln = sturdy ? 1.3 : 0.8;
+    const d = Math.max(1, dist(sx, sy, p.x, p.y));
+    const dx = (p.x - sx) / d;
     if (!sturdy && !heavy) {
-      const d = Math.max(1, dist(sx, sy, p.x, p.y));
-      p.kbx = ((p.x - sx) / d) * 260;
+      p.kbx = dx * 260;
       p.kby = ((p.y - sy) / d) * 260;
     }
     this.shake = 0.2;
-    this.float(p.x, p.y - 34, `-${dmg}`, '#ff6060');
+    const hurt = pickComicHurt(dmg);
+    this.comicFloat(p.x, p.y - 34, hurt.text, hurt.color, 'hurt', hurt.scale, dx);
     if (p.hp <= 0) return this.die();
     if (from && from.alive && this.weaponEffect === 'thorns') {
       this.burst(from.x, from.y - 10, '#60e0ff', 8, 80);
-      this.hitEnemy(from, this.stat('def'), p.x, p.y, 240);
+      this.hitEnemy(from, this.stat('def'), p.x, p.y, 240, 'counter');
     }
     if (this.has('counter')) {
       this.ring(p.x, p.y, 8, 56, '#f0e8d8', 0.25);
       for (const e of this.enemies) {
-        if (e.alive && dist(p.x, p.y, e.x, e.y) < 56 + e.w / 2) this.hitEnemy(e, 6 + this.stat('def') * 0.6, p.x, p.y, 260);
+        if (e.alive && dist(p.x, p.y, e.x, e.y) < 56 + e.w / 2) this.hitEnemy(e, 6 + this.stat('def') * 0.6, p.x, p.y, 260, 'counter');
       }
     }
   }
@@ -2929,14 +3026,15 @@ export class Game {
       if (!dead && pr.from === 'player') {
         for (const e of this.enemies) {
           if (!e.alive || Math.abs(pr.x - e.x) >= e.w / 2 + pr.r || Math.abs(pr.y - e.y) >= e.h / 2 + pr.r + 4) continue;
+          const hitKind: HitKind = pr.kind === 'fireball' ? 'fire' : pr.kind === 'orb' ? 'orb' : 'slash';
           if (pr.hits) {
             // 貫通：同じ敵には一度だけ当たり、そのまま飛び続ける
             if (pr.hits.includes(e)) continue;
             pr.hits.push(e);
-            this.hitEnemy(e, pr.dmg, pr.x - pr.vx, pr.y - pr.vy, 160);
+            this.hitEnemy(e, pr.dmg, pr.x - pr.vx, pr.y - pr.vy, 160, hitKind);
             continue;
           }
-          this.hitEnemy(e, pr.dmg, pr.x - pr.vx, pr.y - pr.vy, 160);
+          this.hitEnemy(e, pr.dmg, pr.x - pr.vx, pr.y - pr.vy, 160, hitKind);
           dead = true;
           break;
         }
@@ -2950,7 +3048,7 @@ export class Game {
             pr.dmg *= 2;
             pr.life = pr.maxLife;
             this.ring(p.x, p.y, 6, 26, '#ffe080', 0.2);
-            this.float(p.x, p.y - 34, 'はねかえした！', '#ffe080');
+            this.comicFloat(p.x, p.y - 34, 'キィィン！！', '#ffe080', 'buff', 1.14);
             playSe('reflected');
           } else {
             // 霊布の衣：飛び道具のダメージが半分
@@ -3024,7 +3122,17 @@ export class Game {
     }
     for (const f of this.floats) {
       f.t += dt;
-      f.y -= 28 * dt;
+      if (f.style && f.style !== 'normal') {
+        f.x += (f.vx ?? 0) * dt;
+        f.y += (f.vy ?? 0) * dt;
+        if (f.style !== 'heal') {
+          const decay = Math.exp(-6.5 * dt);
+          if (f.vx !== undefined) f.vx *= decay;
+          if (f.vy !== undefined) f.vy *= decay;
+        }
+      } else {
+        f.y -= 28 * dt;
+      }
     }
     this.floats = this.floats.filter((f) => f.t < f.dur);
   }
@@ -3142,10 +3250,16 @@ export class Game {
       }
       case 'potion':
         this.data.potions += ct.amount;
+        this.effects.push({ type: 'icon', icon: 'potion', x: cx, y: cy, t: 0, dur: 1.6 });
+        this.ring(cx, cy, 6, 48, '#ff7070', 0.5);
+        this.burst(cx, cy - 10, '#ff8a80', 12, 70);
         this.ui.log(`かいふく薬を ${ct.amount}こ 手に入れた！`);
         break;
       case 'ether':
         this.data.ethers += ct.amount;
+        this.effects.push({ type: 'icon', icon: 'ether', x: cx, y: cy, t: 0, dur: 1.6 });
+        this.ring(cx, cy, 6, 48, '#60a8ff', 0.5);
+        this.burst(cx, cy - 10, '#8ac8ff', 12, 70);
         this.ui.log(`エーテルを ${ct.amount}こ 手に入れた！`);
         break;
       case 'ore': {
@@ -3202,7 +3316,25 @@ export class Game {
   // ================================================================ エフェクト補助
 
   private float(x: number, y: number, text: string, color: string) {
-    this.floats.push({ x, y, text, color, t: 0, dur: 0.9 });
+    if (this.floats.length >= 24) this.floats.shift();
+    this.floats.push({ x, y, text, color, t: 0, dur: 0.9, style: 'normal' });
+  }
+
+  /** 漫画調オノマトペのフローティング文字（傾き・飛び出し弾け演出つき） */
+  private comicFloat(x: number, y: number, text: string, color: string, style: FloatStyle, scale = 1, dx = 0) {
+    if (this.floats.length >= 24) this.floats.shift();
+    const dur = style === 'crit' ? 0.95 : style === 'heal' ? 1.0 : style === 'buff' ? 0.9 : style === 'hurt' ? 0.85 : 0.78;
+    const rot = style === 'heal' ? rand(-0.1, 0.1) : rand(-0.24, 0.24);
+    const vx =
+      style === 'heal' ? 0
+      : style === 'buff' ? rand(-12, 12)
+      : dx * 28 + rand(-24, 24);
+    const vy =
+      style === 'heal' ? -32
+      : style === 'buff' ? -54
+      : style === 'crit' ? rand(-86, -60)
+      : rand(-76, -50);
+    this.floats.push({ x, y, text, color, t: 0, dur, style, rot, scale, vx, vy });
   }
 
   private burst(x: number, y: number, color: string, n: number, speed: number) {
@@ -3668,10 +3800,13 @@ export class Game {
           if (k > 0.8) glow(ctx, ef.x, ef.y - 6, 10, '#ffffff', 0.4);
           break;
         }
-        case 'icon':
+        case 'icon': {
           ctx.globalAlpha = Math.min(1, (1 - k) * 2);
-          drawBook(ctx, ef.x, ef.y - 40 - k * 30, ef.color ?? '#c8a030', 18);
+          const iy = ef.y - 40 - k * 30;
+          if (ef.icon === 'potion' || ef.icon === 'ether') drawBottle(ctx, ef.x, iy, ef.icon, 18);
+          else drawBook(ctx, ef.x, iy, ef.color ?? '#c8a030', 18);
           break;
+        }
       }
       ctx.restore();
     }
@@ -3824,18 +3959,94 @@ export class Game {
 
   private drawFloats(camX: number, camY: number) {
     const ctx = this.ctx;
-    ctx.font = `bold 19px ${FONT}`;
     ctx.textAlign = 'center';
-    ctx.lineWidth = 3.5;
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
     for (const f of this.floats) {
       const { sx, sy } = this.toScreen(f.x, f.y, camX, camY);
-      ctx.globalAlpha = Math.min(1, (1 - f.t / f.dur) * 2);
-      ctx.strokeText(f.text, sx, sy);
-      ctx.fillStyle = f.color;
-      ctx.fillText(f.text, sx, sy);
+      const alpha = Math.min(1, (1 - f.t / f.dur) * 2.2);
+      if (alpha <= 0) continue;
+      const style = f.style ?? 'normal';
+      if (style === 'normal') {
+        ctx.globalAlpha = alpha;
+        ctx.font = `bold 19px ${FONT}`;
+        ctx.textBaseline = 'alphabetic';
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.strokeText(f.text, sx, sy);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, sx, sy);
+        continue;
+      }
+
+      // 漫画調：飛び出しオーバーシュート拡大 + 傾き + シアー変形 + 影・太フチ
+      const baseScale = f.scale ?? 1;
+      const peak = style === 'crit' ? 1.48 : style === 'heal' ? 1.2 : 1.35;
+      const t0 = style === 'crit' ? 0.08 : style === 'heal' ? 0.12 : 0.07;
+      const t1 = style === 'crit' ? 0.18 : style === 'heal' ? 0.24 : 0.16;
+      const pop =
+        f.t < t0 ? 0.4 + (f.t / t0) * (peak - 0.4)
+        : f.t < t1 ? peak - ((f.t - t0) / (t1 - t0)) * (peak - 1)
+        : 1;
+      const jitter =
+        style === 'crit' && f.t < 0.22 ? Math.sin(f.t * 75) * 2 * (1 - f.t / 0.22)
+        : style === 'hurt' && f.t < 0.2 ? Math.sin(f.t * 68) * 2.4 * (1 - f.t / 0.2)
+        : 0;
+      const sway = style === 'heal' ? Math.sin(f.t * 7) * 4 : 0;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(sx + jitter + sway, sy - 6);
+      ctx.rotate(f.rot ?? 0);
+      ctx.scale(baseScale * pop, baseScale * pop);
+
+      // 会心時は出た直後に放射状の集中線を添える
+      if (style === 'crit' && f.t < 0.28) {
+        const rk = 1 - f.t / 0.28;
+        ctx.save();
+        ctx.globalAlpha = alpha * rk * 0.9;
+        ctx.strokeStyle = '#fff6b0';
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + 0.2;
+          const r0 = 14;
+          const r1 = 22 + (1 - rk) * 10;
+          ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0 * 0.65);
+          ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1 * 0.65);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 斜体風のシアーで勢いを出す
+      ctx.transform(1, 0, style === 'heal' ? -0.1 : -0.2, 1, 0, 0);
+      ctx.font = `bold 20px ${FONT}`;
+      ctx.textBaseline = 'middle';
+
+      // ドロップシャドウ
+      ctx.lineWidth = style === 'crit' ? 5.2 : 4.2;
+      ctx.strokeStyle = 'rgba(12,6,18,0.92)';
+      ctx.strokeText(f.text, 2, 2);
+
+      // 外枠
+      ctx.strokeStyle = f.stroke ?? (style === 'crit' ? '#3a1400' : '#140b1c');
+      ctx.strokeText(f.text, 0, 0);
+
+      // 本文（会心は金〜オレンジのグラデーション）
+      if (style === 'crit') {
+        const g = ctx.createLinearGradient(0, -11, 0, 11);
+        g.addColorStop(0, '#fff9c4');
+        g.addColorStop(0.55, '#ffe040');
+        g.addColorStop(1, '#ff9820');
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = f.color;
+      }
+      ctx.fillText(f.text, 0, 0);
+      ctx.restore();
     }
+    ctx.textBaseline = 'alphabetic';
     ctx.globalAlpha = 1;
   }
 

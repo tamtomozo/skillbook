@@ -211,6 +211,8 @@ export interface Effect {
   pts?: { x: number; y: number }[];
   facing?: 1 | -1;
   dir?: HunterDir;
+  /** type === 'icon' で表示するアイテム種別（省略時は 'book'） */
+  icon?: 'book' | 'potion' | 'ether';
 }
 
 /** 予告のあとに炸裂する床の光（教主オルドの攻撃） */
@@ -223,6 +225,12 @@ export interface Hazard {
   dmg: number;
 }
 
+/** 敵への攻撃種別（ダンジョン内の漫画オノマトペ選択に使う） */
+export type HitKind = 'slash' | 'heavy' | 'multi' | 'bash' | 'orb' | 'fire' | 'bolt' | 'frost' | 'counter';
+
+/** フローティング文字の演出種別 */
+export type FloatStyle = 'normal' | 'comic' | 'crit' | 'hurt' | 'heal' | 'buff';
+
 export interface FloatText {
   x: number;
   y: number;
@@ -230,6 +238,12 @@ export interface FloatText {
   color: string;
   t: number;
   dur: number;
+  style?: FloatStyle;
+  rot?: number;
+  scale?: number;
+  vx?: number;
+  vy?: number;
+  stroke?: string;
 }
 
 export interface Pickup {

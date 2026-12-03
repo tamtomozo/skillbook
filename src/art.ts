@@ -3564,22 +3564,38 @@ export function drawPickup(ctx: C, kind: 'gold' | 'potion' | 'ether' | 'ore' | '
     ellipsePath(ctx, -2.5, -3, 1, 2, 0.3);
     ctx.fill();
   } else {
-    const col = kind === 'potion' ? ['#ff8a80', '#d02a2a'] : ['#8ac8ff', '#2a5ad0'];
     glow(ctx, 0, -3, 10, kind === 'potion' ? '#ff5050' : '#5090ff', 0.4);
-    ctx.fillStyle = 'rgba(220,235,255,0.55)';
-    ctx.fillRect(-1.5, -10, 3, 4);
-    ctx.fillStyle = '#a07040';
-    ctx.fillRect(-1.8, -11.5, 3.6, 2);
-    ctx.fillStyle = rad(ctx, -1.5, -4, 0.5, 0, -2, 6, [
-      [0, col[0]],
-      [1, col[1]],
-    ]);
-    circlePath(ctx, 0, -2.5, 4.8);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ellipsePath(ctx, -1.8, -4, 1, 1.6, 0.5);
-    ctx.fill();
+    drawBottleShape(ctx, kind);
   }
+  ctx.restore();
+}
+
+function drawBottleShape(ctx: C, kind: 'potion' | 'ether') {
+  const col = kind === 'potion' ? ['#ff8a80', '#d02a2a'] : ['#8ac8ff', '#2a5ad0'];
+  ctx.fillStyle = 'rgba(220,235,255,0.55)';
+  ctx.fillRect(-1.5, -10, 3, 4);
+  ctx.fillStyle = '#a07040';
+  ctx.fillRect(-1.8, -11.5, 3.6, 2);
+  ctx.fillStyle = rad(ctx, -1.5, -4, 0.5, 0, -2, 6, [
+    [0, col[0]],
+    [1, col[1]],
+  ]);
+  circlePath(ctx, 0, -2.5, 4.8);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ellipsePath(ctx, -1.8, -4, 1, 1.6, 0.5);
+  ctx.fill();
+}
+
+/** 宝箱から手に入れた回復薬・エーテルのアイコン */
+export function drawBottle(ctx: C, x: number, y: number, kind: 'potion' | 'ether', size: number) {
+  const s = size / 13;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  glow(ctx, 0, 0, 14, kind === 'potion' ? '#ff6060' : '#60a8ff', 0.55);
+  ctx.translate(0, 4.5);
+  drawBottleShape(ctx, kind);
   ctx.restore();
 }
 
