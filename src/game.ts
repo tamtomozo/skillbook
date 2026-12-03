@@ -368,7 +368,7 @@ export class Game {
       return;
     }
     let mood: BgmMood;
-    if (!this.started) {
+    if (!this.started || mk === 'credits') {
       mood = 'title';
     } else if (this.scene === 'dungeon') {
       const boss = this.enemies.find((e) => e.alive && e.def.boss);
@@ -387,7 +387,7 @@ export class Game {
     } else {
       mood = phaseOf(this.data.minutes) === 'night' ? 'townNight' : 'townDay';
     }
-    const muffled = mk !== null && mk !== 'talk' && mk !== 'title';
+    const muffled = mk !== null && mk !== 'talk' && mk !== 'title' && mk !== 'credits';
     setBgm(mood, muffled);
   }
 

@@ -42,9 +42,154 @@ const MENU_KEY: Record<MenuTab, { code: string; label: string }> = {
 export function menuTabKey(inp: Input): MenuTab | null {
   return MENU_TABS.find((t) => inp.pressed(MENU_KEY[t].code)) ?? null;
 }
-type ModalKind = 'title' | 'menu' | 'shop' | 'entrance' | 'help' | 'death' | 'clear' | 'shelf' | 'box' | 'smithy' | 'temple' | 'bank' | 'guild' | 'promo' | 'bounty' | 'congrats' | 'talk' | 'tutorial';
+type ModalKind = 'title' | 'credits' | 'menu' | 'shop' | 'entrance' | 'help' | 'death' | 'clear' | 'shelf' | 'box' | 'smithy' | 'temple' | 'bank' | 'guild' | 'promo' | 'bounty' | 'congrats' | 'talk' | 'tutorial';
 /** 外側のクリックでは閉じない画面（選ばないと進めない画面と、うっかり閉じたくない知らせ） */
-const KEEP_ON_OUTSIDE: ModalKind[] = ['title', 'death', 'promo', 'clear', 'bounty', 'congrats', 'talk', 'tutorial'];
+const KEEP_ON_OUTSIDE: ModalKind[] = ['title', 'credits', 'death', 'promo', 'clear', 'bounty', 'congrats', 'talk', 'tutorial'];
+
+const STAR_FIELD = Array.from({ length: 56 }, (_, idx) => ({
+  x: ((idx * 173 + 29) % 997) / 997,
+  y: ((idx * 311 + 53) % 613) / 950,
+  r: idx % 5 === 0 ? 2 : 1.3,
+  phase: idx * 0.9,
+}));
+
+const LIGHT_MOTES = Array.from({ length: 18 }, (_, idx) => ({
+  x: ((idx * 137 + 41) % 887) / 887,
+  speed: 0.04 + (idx % 4) * 0.015,
+  phase: idx * 0.7,
+}));
+
+const FLOAT_BOOK_COLORS = ['#e05050', '#50a0ff', '#60c878', '#ffd84a', '#b878ff', '#ff9848'];
+
+function drawBlankGrimoire(c: CanvasRenderingContext2D, cx: number, cy: number, t: number) {
+  const bob = Math.sin(t * 2.1) * 3;
+  c.save();
+  c.translate(cx, cy + bob);
+  const aura = c.createRadialGradient(0, 0, 2, 0, 0, 44);
+  aura.addColorStop(0, 'rgba(255, 244, 196, 0.55)');
+  aura.addColorStop(0.55, 'rgba(143, 216, 255, 0.22)');
+  aura.addColorStop(1, 'rgba(143, 216, 255, 0)');
+  c.fillStyle = aura;
+  c.beginPath();
+  c.arc(0, 0, 44, 0, Math.PI * 2);
+  c.fill();
+  // 金の表紙と開いた白いページ
+  c.fillStyle = '#c89a3a';
+  c.beginPath();
+  c.roundRect(-22, -13, 44, 26, 3);
+  c.fill();
+  c.fillStyle = '#faf6ee';
+  c.fillRect(-19, -11, 18, 22);
+  c.fillRect(1, -11, 18, 22);
+  c.fillStyle = '#d8cbb8';
+  c.fillRect(-1, -11, 2, 22);
+  // かすかな光の粒子
+  for (let i = 0; i < 4; i++) {
+    const py = -14 - ((t * 18 + i * 9) % 26);
+    const px = Math.sin(t * 2 + i * 1.7) * 14;
+    c.fillStyle = `rgba(255, 240, 170, ${1 - (-py - 14) / 26})`;
+    c.fillRect(px - 1, py - 1, 2.5, 2.5);
+  }
+  c.restore();
+}
+
+function drawNightBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, withBooks = true) {
+  // 夜明け前の空のグラデーション
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#0a0718');
+  sky.addColorStop(0.5, '#191334');
+  sky.addColorStop(0.82, '#2d1e42');
+  sky.addColorStop(1, '#432846');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // きらめく星
+  for (const s of STAR_FIELD) {
+    const a = 0.28 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.2 + s.phase));
+    ctx.fillStyle = `rgba(255, 248, 220, ${a.toFixed(2)})`;
+    ctx.fillRect(Math.floor(s.x * w), Math.floor(s.y * h), s.r, s.r);
+  }
+
+  // 月と淡い光輪
+  const mx = w * 0.82;
+  const my = h * 0.19;
+  const moonGlow = ctx.createRadialGradient(mx, my, 10, mx, my, 120);
+  moonGlow.addColorStop(0, 'rgba(255, 236, 176, 0.35)');
+  moonGlow.addColorStop(1, 'rgba(255, 236, 176, 0)');
+  ctx.fillStyle = moonGlow;
+  ctx.beginPath();
+  ctx.arc(mx, my, 120, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff0c4';
+  ctx.beginPath();
+  ctx.arc(mx, my, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 遠くの丘と、はじまりの町のシルエット
+  const groundY = h * 0.79;
+  ctx.fillStyle = '#151026';
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  ctx.lineTo(0, groundY - 12);
+  ctx.quadraticCurveTo(w * 0.25, groundY - 48, w * 0.52, groundY - 14);
+  ctx.quadraticCurveTo(w * 0.78, groundY + 14, w, groundY - 26);
+  ctx.lineTo(w, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // 町の家並みシルエット（左右のすみに小さく灯り）
+  const huts = [
+    [w * 0.08, groundY - 22, 46, 26],
+    [w * 0.14, groundY - 30, 38, 34],
+    [w * 0.78, groundY - 26, 42, 30],
+    [w * 0.85, groundY - 36, 52, 40],
+  ];
+  for (const [hx, hy, hw, hh] of huts) {
+    ctx.fillStyle = '#1b142d';
+    ctx.fillRect(hx, hy, hw, hh);
+    ctx.beginPath();
+    ctx.moveTo(hx - 4, hy);
+    ctx.lineTo(hx + hw / 2, hy - 14);
+    ctx.lineTo(hx + hw + 4, hy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 210, 110, 0.75)';
+    ctx.fillRect(hx + hw * 0.28, hy + 8, 6, 7);
+    if (hw > 40) ctx.fillRect(hx + hw * 0.62, hy + 8, 6, 7);
+  }
+
+  // 手前の草地
+  const grass = ctx.createLinearGradient(0, groundY, 0, h);
+  grass.addColorStop(0, '#1e2c26');
+  grass.addColorStop(1, '#0e1318');
+  ctx.fillStyle = grass;
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  ctx.lineTo(0, groundY + 14);
+  ctx.quadraticCurveTo(w * 0.5, groundY - 18, w, groundY + 16);
+  ctx.lineTo(w, h);
+  ctx.closePath();
+  ctx.fill();
+
+  if (withBooks) {
+    FLOAT_BOOK_COLORS.forEach((col, idx) => {
+      const left = idx % 2 === 0;
+      const bx = left ? w * (0.1 + idx * 0.055) : w * (0.9 - (idx - 1) * 0.055);
+      const by = h * (0.28 + (idx % 3) * 0.16) + Math.sin(t * 1.4 + idx * 1.3) * 9;
+      drawBook(ctx, bx, by, col, 24);
+    });
+  }
+
+  // 舞い上がる光の粒
+  for (const m of LIGHT_MOTES) {
+    const prog = (t * m.speed + m.phase) % 1;
+    const px = m.x * w + Math.sin(t * 1.5 + m.phase) * 14;
+    const py = h * (0.92 - prog * 0.78);
+    const alpha = Math.sin(prog * Math.PI) * 0.65;
+    ctx.fillStyle = `rgba(255, 232, 160, ${alpha.toFixed(2)})`;
+    ctx.fillRect(px, py, 2.5, 2.5);
+  }
+}
 /** 討伐完了の演出の時間（ミリ秒）：印が押される・報酬のゴールドを数え始める・数え終わる・終わり（style.css の .bounty-done と合わせる） */
 const BOUNTY_FX = { stamp: 750, gold: 1350, goldEnd: 2150, end: 2700 };
 /** 昇格のお祝いの時間（ミリ秒）：紋章が現れる・終わり（style.css の .congrats と合わせる） */
@@ -321,6 +466,9 @@ export class UI {
     if (this.kind === 'talk') {
       if (inp.pressed('Escape')) this.onAct?.('skip', '');
       else if (inp.pressed('Enter', 'KeyE', 'Space', 'KeyJ')) this.talkNext?.();
+    } else if (this.kind === 'credits') {
+      if (inp.pressed('Escape')) this.onAct?.('close', '');
+      else if (inp.pressed('Enter') && this.modal.querySelector('.credits-screen.done')) this.onAct?.('close', '');
     } else if (this.kind === 'tutorial') {
       if (performance.now() - this.tutorialOpenAt > 250 && inp.pressed('Enter', 'KeyE', 'Space', 'Escape')) this.onAct?.('ok', '');
     } else if (this.closable && inp.pressed('Escape')) this.onAct?.('close', '');
@@ -375,6 +523,9 @@ export class UI {
             <button class="title-btn" data-act="help">
               <span class="tcur">▶</span><span class="tlbl">あそび方</span>
             </button>
+            <button class="title-btn" data-act="credits">
+              <span class="tcur">▶</span><span class="tlbl">クレジット</span>
+            </button>
           </div>
           <div class="title-hint">クリック または [↑↓]＋[Enter] で えらぶ</div>
         </div>
@@ -391,6 +542,8 @@ export class UI {
           this.uiRoot.classList.remove('on-title');
         } else if (act === 'help') {
           this.showHelp(() => this.showTitle());
+        } else if (act === 'credits') {
+          this.showCredits(() => this.showTitle());
         }
       },
       false,
@@ -413,50 +566,6 @@ export class UI {
     const wId = save?.weapon ?? 'dagger';
     const aId = save?.armor ?? 'cloth';
     const wType = weaponById(wId).type;
-    const floatBooks = ['#e05050', '#50a0ff', '#60c878', '#ffd84a', '#b878ff', '#ff9848'];
-    const stars = Array.from({ length: 56 }, (_, idx) => ({
-      x: ((idx * 173 + 29) % 997) / 997,
-      y: ((idx * 311 + 53) % 613) / 950,
-      r: idx % 5 === 0 ? 2 : 1.3,
-      phase: idx * 0.9,
-    }));
-    const motes = Array.from({ length: 18 }, (_, idx) => ({
-      x: ((idx * 137 + 41) % 887) / 887,
-      speed: 0.04 + (idx % 4) * 0.015,
-      phase: idx * 0.7,
-    }));
-
-    const drawBlankGrimoire = (c: CanvasRenderingContext2D, cx: number, cy: number, t: number) => {
-      const bob = Math.sin(t * 2.1) * 3;
-      c.save();
-      c.translate(cx, cy + bob);
-      const aura = c.createRadialGradient(0, 0, 2, 0, 0, 44);
-      aura.addColorStop(0, 'rgba(255, 244, 196, 0.55)');
-      aura.addColorStop(0.55, 'rgba(143, 216, 255, 0.22)');
-      aura.addColorStop(1, 'rgba(143, 216, 255, 0)');
-      c.fillStyle = aura;
-      c.beginPath();
-      c.arc(0, 0, 44, 0, Math.PI * 2);
-      c.fill();
-      // 金の表紙と開いた白いページ
-      c.fillStyle = '#c89a3a';
-      c.beginPath();
-      c.roundRect(-22, -13, 44, 26, 3);
-      c.fill();
-      c.fillStyle = '#faf6ee';
-      c.fillRect(-19, -11, 18, 22);
-      c.fillRect(1, -11, 18, 22);
-      c.fillStyle = '#d8cbb8';
-      c.fillRect(-1, -11, 2, 22);
-      // かすかな光の粒子
-      for (let i = 0; i < 4; i++) {
-        const py = -14 - ((t * 18 + i * 9) % 26);
-        const px = Math.sin(t * 2 + i * 1.7) * 14;
-        c.fillStyle = `rgba(255, 240, 170, ${1 - (-py - 14) / 26})`;
-        c.fillRect(px - 1, py - 1, 2.5, 2.5);
-      }
-      c.restore();
-    };
 
     const drawScene = (now: number) => {
       if (!screen.isConnected) return;
@@ -472,102 +581,10 @@ export class UI {
       const t = now / 1000;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // 夜明け前の空のグラデーション
-      const sky = ctx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, '#0a0718');
-      sky.addColorStop(0.5, '#191334');
-      sky.addColorStop(0.82, '#2d1e42');
-      sky.addColorStop(1, '#432846');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h);
-
-      // きらめく星
-      for (const s of stars) {
-        const a = 0.28 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.2 + s.phase));
-        ctx.fillStyle = `rgba(255, 248, 220, ${a.toFixed(2)})`;
-        ctx.fillRect(Math.floor(s.x * w), Math.floor(s.y * h), s.r, s.r);
-      }
-
-      // 月と淡い光輪
-      const mx = w * 0.82;
-      const my = h * 0.19;
-      const moonGlow = ctx.createRadialGradient(mx, my, 10, mx, my, 120);
-      moonGlow.addColorStop(0, 'rgba(255, 236, 176, 0.35)');
-      moonGlow.addColorStop(1, 'rgba(255, 236, 176, 0)');
-      ctx.fillStyle = moonGlow;
-      ctx.beginPath();
-      ctx.arc(mx, my, 120, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fff0c4';
-      ctx.beginPath();
-      ctx.arc(mx, my, 22, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 遠くの丘と、はじまりの町のシルエット
-      const groundY = h * 0.79;
-      ctx.fillStyle = '#151026';
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      ctx.lineTo(0, groundY - 12);
-      ctx.quadraticCurveTo(w * 0.25, groundY - 48, w * 0.52, groundY - 14);
-      ctx.quadraticCurveTo(w * 0.78, groundY + 14, w, groundY - 26);
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
-
-      // 町の家並みシルエット（左右のすみに小さく灯り）
-      const huts = [
-        [w * 0.08, groundY - 22, 46, 26],
-        [w * 0.14, groundY - 30, 38, 34],
-        [w * 0.78, groundY - 26, 42, 30],
-        [w * 0.85, groundY - 36, 52, 40],
-      ];
-      for (const [hx, hy, hw, hh] of huts) {
-        ctx.fillStyle = '#1b142d';
-        ctx.fillRect(hx, hy, hw, hh);
-        ctx.beginPath();
-        ctx.moveTo(hx - 4, hy);
-        ctx.lineTo(hx + hw / 2, hy - 14);
-        ctx.lineTo(hx + hw + 4, hy);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255, 210, 110, 0.75)';
-        ctx.fillRect(hx + hw * 0.28, hy + 8, 6, 7);
-        if (hw > 40) ctx.fillRect(hx + hw * 0.62, hy + 8, 6, 7);
-      }
-
-      // 手前の草地
-      const grass = ctx.createLinearGradient(0, groundY, 0, h);
-      grass.addColorStop(0, '#1e2c26');
-      grass.addColorStop(1, '#0e1318');
-      ctx.fillStyle = grass;
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      ctx.lineTo(0, groundY + 14);
-      ctx.quadraticCurveTo(w * 0.5, groundY - 18, w, groundY + 16);
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
-
-      // 左右に漂うスキルブック
-      floatBooks.forEach((col, idx) => {
-        const left = idx % 2 === 0;
-        const bx = left ? w * (0.1 + (idx * 0.055)) : w * (0.9 - ((idx - 1) * 0.055));
-        const by = h * (0.28 + (idx % 3) * 0.16) + Math.sin(t * 1.4 + idx * 1.3) * 9;
-        drawBook(ctx, bx, by, col, 24);
-      });
-
-      // 舞い上がる光の粒
-      for (const m of motes) {
-        const prog = (t * m.speed + m.phase) % 1;
-        const px = m.x * w + Math.sin(t * 1.5 + m.phase) * 14;
-        const py = h * (0.92 - prog * 0.78);
-        const alpha = Math.sin(prog * Math.PI) * 0.65;
-        ctx.fillStyle = `rgba(255, 232, 160, ${alpha.toFixed(2)})`;
-        ctx.fillRect(px, py, 2.5, 2.5);
-      }
+      drawNightBackdrop(ctx, w, h, t, true);
 
       // 下部中央：主人公・白紙のグリモア・シオリ
+      const groundY = h * 0.79;
       const stageY = Math.min(h - 46, groundY + 42);
       const scale = Math.max(1.8, Math.min(2.8, h / 230));
       // 地面のほのかな光だまり
@@ -604,6 +621,302 @@ export class UI {
       requestAnimationFrame(drawScene);
     };
     requestAnimationFrame(drawScene);
+  }
+
+  /** エンドロール（タイトルやクリア後に遷移） */
+  showCredits(onClose?: () => void) {
+    const save = this.game.started ? this.game.data : loadGame();
+    const wId = save?.weapon ?? 'dagger';
+    const aId = save?.armor ?? 'cloth';
+    const wType = weaponById(wId).type;
+
+    const townspeople: { name: string; role: string; color: string; icon?: string; shiori?: boolean }[] = [
+      { name: 'てんしゅ', role: '道具屋', color: SPEAKERS.shop.color, icon: SPEAKERS.shop.icon },
+      { name: 'おやかた', role: 'ぶき・ぼうぐ屋', color: SPEAKERS.smith.color, icon: SPEAKERS.smith.icon },
+      { name: 'しんかん', role: 'しんでん', color: SPEAKERS.priest.color, icon: SPEAKERS.priest.icon },
+      { name: 'うけつけ', role: 'ハンターギルド', color: SPEAKERS.clerk.color, icon: SPEAKERS.clerk.icon },
+      { name: 'ぎんこう員', role: '銀行', color: SPEAKERS.banker.color, icon: SPEAKERS.banker.icon },
+      { name: 'ししょう', role: 'そだての師匠', color: SPEAKERS.master.color, icon: SPEAKERS.master.icon },
+      { name: 'シオリ', role: 'しおりのようせい', color: SPEAKERS.shiori.color, shiori: true },
+    ];
+
+    const enemyCredits: { id: string; role: string; look?: 'officer' | 'grief' | 'pope'; name?: string }[] = [
+      { id: 'slime', role: '森のどうくつ ほか' },
+      { id: 'bat', role: '暗いどうくつ' },
+      { id: 'goblin', role: '森・地下すいろ' },
+      { id: 'skeleton', role: '地下すいろ ほか' },
+      { id: 'ghost', role: '地下すいろ・いせき' },
+      { id: 'golem', role: '火山のあな・いせき' },
+      { id: 'cultist', role: 'コレクター団' },
+      { id: 'cultmage', role: 'コレクター団' },
+      { id: 'cultist', look: 'officer', name: 'かんぶ ヴェルム', role: 'きりの谷のやかた' },
+      { id: 'cultmage', look: 'grief', name: '大コレクター グリーフ', role: '古いいせき 最深部' },
+      { id: 'cultmage', look: 'pope', name: '団長オルド', role: '書のとう' },
+    ];
+
+    const townHtml = townspeople
+      .map((p) =>
+        p.shiori
+          ? `<div class="cr-card" style="--cc:${p.color}"><div class="cr-av"><canvas class="cr-spr" data-spr="shiori" width="112" height="112"></canvas></div><div class="cr-nm">${p.name}</div><div class="cr-rl">${p.role}</div></div>`
+          : `<div class="cr-card" style="--cc:${p.color}"><div class="cr-av cr-ico">${p.icon}</div><div class="cr-nm">${p.name}</div><div class="cr-rl">${p.role}</div></div>`,
+      )
+      .join('');
+
+    const enemyHtml = enemyCredits
+      .map((c, idx) => {
+        const def = enemyDef(c.id);
+        return `<div class="cr-card"><div class="cr-av"><canvas class="cr-spr" data-spr="enemy" data-idx="${idx}" width="112" height="112"></canvas></div><div class="cr-nm">${c.name ?? def.name}</div><div class="cr-rl">${c.role}</div></div>`;
+      })
+      .join('');
+
+    let fast = false;
+    this.open(
+      'credits',
+      `<div class="credits-screen">
+        <canvas class="credits-bg"></canvas>
+        <div class="credits-bar">
+          <button class="sub credits-speed" data-act="speed">⏩ はや送り</button>
+          <button class="sub" data-act="close">もどる <small>[Esc]</small></button>
+        </div>
+        <div class="credits-viewport">
+          <div class="credits-track">
+            <header class="credits-head">
+              <div class="title-kicker">📖 エンドロール</div>
+              <h1 class="credits-logo">${GAME_TITLE.replace('と', 'と<wbr>')}</h1>
+            </header>
+
+            <section class="credits-sec">
+              <h2>登場人物</h2>
+
+              <div class="credits-sub">
+                <h3>街の人々</h3>
+                <div class="credits-grid">${townHtml}</div>
+              </div>
+
+              <div class="credits-sub">
+                <h3>ダンジョンのエネミー</h3>
+                <div class="credits-grid">${enemyHtml}</div>
+              </div>
+
+              <div class="credits-sub">
+                <h3>プレイヤー</h3>
+                <div class="cr-player">
+                  <div class="cr-av cr-av-lg"><canvas class="cr-spr" data-spr="hero" width="144" height="144"></canvas></div>
+                  <div class="cr-player-info">
+                    <div class="cr-nm">あなた</div>
+                    <div class="cr-rl">「スキルゼロ」の ぼうけん者</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="credits-sec">
+              <h2>開発</h2>
+              <div class="credits-dev">
+                <div class="cr-dev-card">
+                  <div class="cr-dev-role">企画・開発</div>
+                  <div class="cr-dev-name">タムゾウ</div>
+                </div>
+                <div class="cr-dev-card">
+                  <div class="cr-dev-role">開発パートナー</div>
+                  <div class="cr-dev-name">Claude、Gemini</div>
+                </div>
+              </div>
+            </section>
+
+            <footer class="credits-finale">
+              <canvas class="cr-trio" width="240" height="140"></canvas>
+              <div class="cr-thanks">Thank you for playing</div>
+            </footer>
+          </div>
+        </div>
+        <div class="credits-hint">[↓ / Space] はや送り　・　[↑] もどす　・　[Esc] おわる</div>
+      </div>`,
+      (act) => {
+        if (act === 'close') {
+          this.close();
+          onClose?.();
+        } else if (act === 'speed') {
+          fast = !fast;
+          this.modal.querySelector('.credits-speed')?.classList.toggle('on', fast);
+        }
+      },
+      false,
+    );
+
+    const screen = this.modal.querySelector<HTMLElement>('.credits-screen');
+    const bg = screen?.querySelector<HTMLCanvasElement>('.credits-bg');
+    const viewport = screen?.querySelector<HTMLElement>('.credits-viewport');
+    const track = screen?.querySelector<HTMLElement>('.credits-track');
+    const finale = screen?.querySelector<HTMLElement>('.credits-finale');
+    const hint = screen?.querySelector<HTMLElement>('.credits-hint');
+    if (!screen || !bg || !viewport || !track || !finale) return;
+    const bgCtx = bg.getContext('2d');
+    if (!bgCtx) return;
+
+    const enemyModels = enemyCredits.map((c) => {
+      const def = enemyDef(c.id);
+      const e = new Enemy({ ...def, look: c.look }, 0, 0, 1);
+      e.dir = 'down';
+      e.seed = 0;
+      e.aggro = !!c.look || c.id === 'cultist' || c.id === 'cultmage';
+      return e;
+    });
+    const sprites = [...track.querySelectorAll<HTMLCanvasElement>('.cr-spr')];
+    const trioCv = finale.querySelector<HTMLCanvasElement>('.cr-trio');
+
+    let scrollY: number | null = null;
+    let last = performance.now();
+    let lastGapVh = 0;
+
+    const syncFinaleGap = (vh: number) => {
+      if (lastGapVh === vh) return;
+      lastGapVh = vh;
+      const need = Math.ceil((vh - finale.offsetHeight) / 2 + 28 - 54);
+      finale.style.marginTop = `${Math.max(40, need)}px`;
+    };
+
+    const clampY = (y: number, h: number) => {
+      const minY = Math.min(0, (h - finale.offsetHeight) / 2 - finale.offsetTop);
+      const maxY = h * 0.85;
+      return { minY, maxY, y: Math.max(minY, Math.min(maxY, y)) };
+    };
+
+    viewport.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        if (scrollY === null) return;
+        const h = viewport.clientHeight || 640;
+        syncFinaleGap(h);
+        scrollY = clampY(scrollY - e.deltaY * 0.75, h).y;
+      },
+      { passive: false },
+    );
+
+    const drawFrame = (now: number) => {
+      if (!screen.isConnected) return;
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+      last = now;
+      const t = now / 1000;
+
+      const w = screen.clientWidth || 960;
+      const h = screen.clientHeight || 640;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pw = Math.floor(w * dpr);
+      const ph = Math.floor(h * dpr);
+      if (bg.width !== pw || bg.height !== ph) {
+        bg.width = pw;
+        bg.height = ph;
+      }
+      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawNightBackdrop(bgCtx, w, h, t, false);
+
+      const vh = viewport.clientHeight || h;
+      syncFinaleGap(vh);
+      if (scrollY === null) scrollY = vh * 0.76;
+
+      const inp = this.game.input;
+      const rewind = inp.isDown('ArrowUp', 'KeyW');
+      const boost = fast || inp.isDown('Space', 'ArrowDown', 'KeyS');
+      if (rewind) scrollY += 180 * dt;
+      else scrollY -= (boost ? 190 : 46) * dt;
+
+      const clamped = clampY(scrollY, vh);
+      scrollY = clamped.y;
+      const isDone = scrollY <= clamped.minY + 0.5;
+      screen.classList.toggle('done', isDone);
+      if (hint) {
+        hint.textContent = isDone
+          ? `[Enter / Esc] ${this.game.started ? 'とじる' : 'タイトルへもどる'}`
+          : '[↓ / Space] はや送り　・　[↑] もどす　・　[Esc] おわる';
+      }
+      track.style.transform = `translateY(${scrollY.toFixed(1)}px)`;
+
+      // 表示領域内のスプライトだけ描く
+      for (const cv of sprites) {
+        const rect = cv.getBoundingClientRect();
+        if (rect.bottom < -40 || rect.top > h + 40) continue;
+        const c = cv.getContext('2d');
+        if (!c) continue;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(0, 0, cv.width, cv.height);
+        const kind = cv.dataset.spr;
+        if (kind === 'shiori') {
+          c.translate(cv.width / 2, cv.height * 0.54);
+          c.scale(cv.width / 34, cv.width / 34);
+          drawShiori(c, 0, 0, t, 1, false);
+        } else if (kind === 'hero') {
+          const s = (cv.height * 0.72) / 48;
+          c.translate(cv.width / 2, cv.height * 0.86);
+          c.scale(s, s);
+          drawHunter(c, 0, 0, {
+            facing: 1,
+            dir: 'down',
+            walk: t * 5.2,
+            moving: true,
+            attack: -1,
+            time: t,
+            weapon: wId,
+            armor: aId,
+            wtype: wType,
+          });
+        } else if (kind === 'enemy') {
+          const idx = Number(cv.dataset.idx);
+          const e = enemyModels[idx];
+          if (!e) continue;
+          const visualH = e.def.id === 'bat' ? 38 : e.def.id === 'ghost' ? 42 : Math.max(24, e.def.height);
+          const s = Math.min(2.6, (cv.height * 0.68) / visualH);
+          c.translate(cv.width / 2, cv.height * 0.84);
+          c.scale(s, s);
+          c.translate(0, -e.h / 2);
+          drawEnemy(c, e, t);
+        }
+      }
+
+      if (trioCv) {
+        const rect = trioCv.getBoundingClientRect();
+        if (rect.bottom >= -40 && rect.top <= h + 40) {
+          const c = trioCv.getContext('2d');
+          if (c) {
+            c.setTransform(1, 0, 0, 1, 0, 0);
+            c.clearRect(0, 0, trioCv.width, trioCv.height);
+            const tw = trioCv.width;
+            const th = trioCv.height;
+            const pool = c.createRadialGradient(tw / 2, th - 14, 8, tw / 2, th - 14, 100);
+            pool.addColorStop(0, 'rgba(255, 232, 160, 0.22)');
+            pool.addColorStop(1, 'rgba(255, 232, 160, 0)');
+            c.fillStyle = pool;
+            c.fillRect(0, th - 48, tw, 48);
+
+            c.save();
+            c.translate(tw / 2 - 42, th - 16);
+            c.scale(2.15, 2.15);
+            drawHunter(c, 0, 0, {
+              facing: 1,
+              dir: 'down',
+              walk: 0,
+              moving: false,
+              attack: -1,
+              time: t,
+              weapon: wId,
+              armor: aId,
+              wtype: wType,
+            });
+            c.restore();
+
+            c.save();
+            c.translate(tw / 2 + 42, th - 58);
+            c.scale(2.15, 2.15);
+            drawShiori(c, 0, 0, t, -1, false);
+            c.restore();
+          }
+        }
+      }
+
+      requestAnimationFrame(drawFrame);
+    };
+    requestAnimationFrame(drawFrame);
   }
 
   showHelp(onClose?: () => void) {
@@ -2251,9 +2564,12 @@ export class UI {
         <div class="end-stats"><span>ぼうけん <b>${g.day}</b> 日</span><span>うつした本 <b>${c.n}</b> / ${c.all}</span><span>おねがい <b>${d.requests.length}</b> / ${REQUESTS.length}</span><span>ボスたいじ <b>${d.bounties}</b> 回</span></div>
         <p>これは、あなただけの スキルブック。</p>
         <p class="note">――おしまい。そして 白いページは まだつづく。</p>
-        <div class="btns"><button data-act="ok">ぼうけんを つづける</button></div>
+        <div class="btns"><button class="sub" data-act="credits">🎬 エンドロール</button><button data-act="ok">ぼうけんを つづける</button></div>
       </div>`,
-      () => this.close(),
+      (act) => {
+        if (act === 'credits') this.showCredits(() => this.showEnding());
+        else this.close();
+      },
     );
   }
 
@@ -2266,9 +2582,12 @@ export class UI {
         <p>まぼろしの本は ニセモノだった。世界じゅうの わざが どこかへ すいあげられている。</p>
         <p>答えは「<b>しずむ図書館</b>」に。</p>
         <p class="note">物語は 第3まくへ つづく。<br>うつした本 ${codexCount(this.game.data).n} / ${codexCount(this.game.data).all}　ランク ${rankDef(this.game.data.rank).name}</p>
-        <div class="btns"><button data-act="ok">ぼうけんを つづける</button></div>
+        <div class="btns"><button class="sub" data-act="credits">🎬 エンドロール</button><button data-act="ok">ぼうけんを つづける</button></div>
       </div>`,
-      () => this.close(),
+      (act) => {
+        if (act === 'credits') this.showCredits(() => this.showEnding());
+        else this.close();
+      },
     );
   }
 }
