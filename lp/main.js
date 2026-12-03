@@ -163,6 +163,24 @@
         'ダウンロード不要。<br />ブラウザを開いたその瞬間から、失われたスキルブックをめぐる冒険が始まります。',
       'footer.title': '白紙のグリモアと消えたスキルブック',
       'footer.credits': '企画・開発: タムゾウ ／ 開発パートナー: Claude, Gemini',
+      'dev.who': 'タムゾウ',
+      'dev.more': '続きを読む',
+      'dev.less': '閉じる',
+      'dev.storyK': '題名と物語',
+      'dev.storyTx':
+        'はじめは『スキルブックハンター』という名前で、本を集めて強くなるだけのゲームでした。作りはじめて6日目に、本が1冊もない序章から終章までの物語を足し、題名も『白紙のグリモアと失われた技書』に。そのあと子どもにも読めるよう、文章をやさしい言葉とひらがな中心に書きかえて、題名も今の『消えたスキルブック』になりました。',
+      'dev.sysK': '3つの系統と予備動作',
+      'dev.sysTx':
+        '最初は弓と「窮地の書」もありましたが、剣・魔法・盾の3つにしぼりました。剣の技「斬鉄閃」は、まわりを回る剣を最大6本まで呼ぶ技（いまの「まわるけん」）に作り替え。敵は体当たりをやめて「構え → 攻撃 → すき」の順に動くようにし、こちらの攻撃やスキルにも予備動作をつけました。当たったときの文字も、攻撃の種類と強さで変わる「ズバッ！」「ドゴォン！」のような漫画の音です。',
+      'dev.dungK': 'ダンジョンと魔物',
+      'dev.dungTx':
+        'ダンジョンは2日目に4つに増え、ハンターランクで挑める場所が決まるようになりました。魔物はスライム・コウモリ・ゴーストをかわいく、ゴブリン・スケルトン・ゴーレムをかっこよく描き直し、こちらに気づくと頭に「！」、見失うと「？」を出して近くの仲間にも知らせます。倒れたら所持金の半分を失って町に戻るルールは、前回のセーブからやりなおすゲームオーバーに変えました。',
+      'dev.townK': '町のくらし',
+      'dev.townTx':
+        '町の1日は現実の12分で、夜明けの5時に日付が変わります。はじめは宿屋もありましたが、回復とセーブはわが家のベッドにまとめて、宿屋はなくしました。音はファイルを使わず WebAudio でその場で作っています。効果音と足音は暗く冷たい響きに作り直し、町の昼と夜のBGMだけは、おだやかなCメジャーの曲にしました。',
+      'dev.ctrlK': '操作とチュートリアル',
+      'dev.ctrlTx':
+        'Shift を押しながら動くと、向き（攻撃やスキルの向きも）を変えずに平行移動できます。スキルや回復薬のアイコンはクリックでも使えるようにしました。最初の洞窟「わすれられた書庫」には、ゲームを止めて操作をひとつずつ教えるチュートリアルを入れています。英語版も、ゲームの中で切り替えられます。',
       'footer.top': 'トップへ戻る',
     },
     en: {
@@ -320,6 +338,24 @@
         'No downloads needed. Open your browser and embark on the quest for the Lost Skillbooks right now.',
       'footer.title': 'The Blank Grimoire & the Lost Skillbooks',
       'footer.credits': 'Design & Code: Tamuzou · Dev Partners: Claude, Gemini',
+      'dev.who': 'Tamuzou',
+      'dev.more': 'Read more',
+      'dev.less': 'Show less',
+      'dev.storyK': 'Title & story',
+      'dev.storyTx':
+        'It began as “Skillbook Hunter”, a game that was only about collecting books to grow stronger. On day six came a full story, from a prologue that starts without a single book through to the finale, along with a new title. Later all the text was rewritten in plain words a child could read, and the title became today’s “The Blank Grimoire & the Lost Skillbooks”.',
+      'dev.sysK': 'Three schools & wind-ups',
+      'dev.sysTx':
+        'There used to be bows and a “Book of Last Stands” too, but it came down to three: sword, magic and shield. The sword skill “Iron-Cleaving Flash” was rebuilt into one that summons up to six blades circling you (today’s Orbiting Blades). Enemies stopped simply ramming you and now go wind-up → attack → opening, and your own attacks and skills got wind-ups too. Hits pop up as comic sound effects that change with the kind and strength of the attack.',
+      'dev.dungK': 'Dungeons & monsters',
+      'dev.dungTx':
+        'On day two the dungeons grew to four, and your Hunter rank started deciding where you may go. Slimes, bats and ghosts were redrawn to be cute; goblins, skeletons and golems to be cool. When they spot you a “!” pops over their heads, a “?” when they lose you, and they alert allies nearby. Falling in battle used to cost half your gold and send you back to town; now it’s a Game Over and you retry from your last save.',
+      'dev.townK': 'Life in town',
+      'dev.townTx':
+        'A day in town lasts 12 real minutes, and the date changes at 5 a.m. There was an inn at first, but healing and saving moved to the bed at home and the inn was removed. Every sound is made on the spot with WebAudio, without audio files. Effects and footsteps were remade with a dark, cold tone, while the town’s day and night music became a gentle piece in C major.',
+      'dev.ctrlK': 'Controls & tutorial',
+      'dev.ctrlTx':
+        'Hold Shift while moving to strafe without turning, so your attacks and skills keep their direction too. Skill and potion icons can also be clicked. The first cave, the Forgotten Archive, has a tutorial that pauses the game to teach the controls one at a time. And the English version can be switched on right inside the game.',
       'footer.top': 'Back to Top',
     },
   };
@@ -484,6 +520,7 @@
 
     renderScene(currentScene);
     renderSchool(currentSchool);
+    fitDevTalk();
   }
 
   // ------------------------------------------------------------------ Scene Dialogue
@@ -900,6 +937,42 @@
     { threshold: 0.12 }
   );
   document.querySelectorAll('.reveal').forEach((el) => revealObs.observe(el));
+
+  // ------------------------------------------------------------------ Dev Talk（開発こぼれ話）
+  // 吹き出しの本文を1行にたたみ、「続きを読む」で全文を出す。
+  // 1行に収まる吹き出し（広い画面や短い文）には「続きを読む」を出さない。
+
+  const devBubbles = Array.from(document.querySelectorAll('.dt-bubble'));
+  devBubbles.forEach((bb) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dt-more';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML =
+      '<span class="m" data-i18n="dev.more">続きを読む</span><span class="c" data-i18n="dev.less">閉じる</span>';
+    btn.addEventListener('click', () => {
+      const open = bb.classList.toggle('open');
+      btn.setAttribute('aria-expanded', String(open));
+      if (!open) fitDevTalk();
+    });
+    bb.appendChild(btn);
+    bb.classList.add('fold');
+  });
+
+  function fitDevTalk() {
+    devBubbles.forEach((bb) => {
+      if (bb.classList.contains('open')) return;
+      const tx = bb.querySelector('.dt-tx');
+      bb.querySelector('.dt-more').hidden = tx.scrollHeight <= tx.clientHeight + 1;
+    });
+  }
+
+  let devFitTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(devFitTimer);
+    devFitTimer = setTimeout(fitDevTalk, 150);
+  });
+  document.fonts?.ready.then(fitDevTalk);
 
   // Init
   applyLang(currentLang);

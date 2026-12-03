@@ -1106,6 +1106,147 @@ kbd {
   color: var(--gold);
 }
 
+/* ============================================================ Dev Talk（開発こぼれ話） */
+/* コミット履歴から拾った開発の話。各セクションの終わりに、開発者のアイコン＋吹き出しで置く。
+   本文は main.js が1行にたたみ、「続きを読む」で全文を出す（JS が動かないときは最初から全文） */
+
+.devtalk {
+  max-width: 760px;
+  margin: 48px auto 0;
+}
+
+.dt-row {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.dt-who {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--border-gold);
+  background: var(--panel-solid);
+  box-shadow: 0 0 0 2px #050308;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--gold-soft);
+}
+
+.dt-bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 16px 12px;
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  background: var(--panel-solid);
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--text-muted);
+}
+
+.dt-bubble::before {
+  /* 吹き出しのしっぽ */
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 21px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  border-left: 1px solid var(--border-dim);
+  border-bottom: 1px solid var(--border-dim);
+  transform: rotate(45deg);
+}
+
+.dt-k {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: normal;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+
+.dt-tx {
+  display: block;
+}
+
+.dt-bubble.fold:not(.open) .dt-tx {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow: hidden;
+}
+
+.dt-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--shiori);
+}
+
+.dt-more::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.2s;
+}
+
+.dt-bubble.open .dt-more::after {
+  transform: translateY(1px) rotate(-135deg);
+}
+
+.dt-more:hover {
+  text-decoration: underline;
+}
+
+.dt-more:focus-visible {
+  outline: 2px solid var(--shiori);
+  outline-offset: 2px;
+}
+
+.dt-more[hidden] {
+  display: none;
+}
+
+.dt-bubble.open .dt-more .m,
+.dt-bubble:not(.open) .dt-more .c {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .devtalk {
+    margin-top: 36px;
+  }
+  .dt-row {
+    gap: 12px;
+  }
+  .dt-who {
+    width: 46px;
+    height: 46px;
+    font-size: 10px;
+  }
+  .dt-bubble::before {
+    top: 16px;
+  }
+}
+
 /* ============================================================ Reveal Animation */
 
 .reveal {
