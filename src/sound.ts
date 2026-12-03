@@ -104,21 +104,21 @@ export function audio(): { c: AudioContext; master: GainNode; reverb: GainNode; 
   return c && { c, master, reverb, seReverb, noise: noiseBuffer };
 }
 
-export function playClick(kind: 'button' | 'tab') {
+/** タブを押したときの「チッ」 */
+function playTabClick() {
   const c = ensure();
   if (!c) return;
   const t = c.currentTime + 0.005;
-  const tab = kind === 'tab';
-  const len = tab ? 0.045 : 0.075;
+  const len = 0.045;
 
   // 古びた木や紙をそっと押すような、低く落ち着いた芯の音
   const o = c.createOscillator();
   o.type = 'sine';
-  o.frequency.setValueAtTime(tab ? 880 : 520, t);
-  o.frequency.exponentialRampToValueAtTime(tab ? 520 : 210, t + len);
+  o.frequency.setValueAtTime(880, t);
+  o.frequency.exponentialRampToValueAtTime(520, t + len);
   const g = c.createGain();
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(tab ? 0.045 : 0.09, t + 0.004);
+  g.gain.linearRampToValueAtTime(0.045, t + 0.004);
   g.gain.exponentialRampToValueAtTime(0.001, t + len);
   o.connect(g).connect(master);
   g.connect(reverb);
@@ -130,10 +130,10 @@ export function playClick(kind: 'button' | 'tab') {
   n.buffer = noiseBuffer;
   const bp = c.createBiquadFilter();
   bp.type = 'bandpass';
-  bp.frequency.value = tab ? 2400 : 1350;
+  bp.frequency.value = 2400;
   bp.Q.value = 1.4;
   const ng = c.createGain();
-  ng.gain.setValueAtTime(tab ? 0.035 : 0.06, t);
+  ng.gain.setValueAtTime(0.035, t);
   ng.gain.exponentialRampToValueAtTime(0.001, t + 0.024);
   n.connect(bp).connect(ng).connect(master);
   n.start(t, Math.random());
@@ -323,18 +323,13 @@ export function installClickSound() {
     (e) => {
       const target = e.target as Element | null;
       const el = target?.closest?.('button, [role="button"]');
-      // ウィンドウを閉じるボタン（✕・とじる・もどる・やめる）は、書を選ぶときと同じ控えめな音
-      if (el?.getAttribute('data-act') === 'close') {
-        setTimeout(playTick, 0);
+      // タブは「チッ」
+      if (el && (el.classList.contains('tab') || el.getAttribute('role') === 'tab')) {
+        setTimeout(playTabClick, 0);
         return;
       }
-      if (el) {
-        const kind = el.classList.contains('tab') || el.getAttribute('role') === 'tab' ? 'tab' : 'button';
-        setTimeout(() => playClick(kind), 0);
-        return;
-      }
-      // ボタン・タブ以外で押せるもの（スキルブックやボックスの一覧の行など）
-      if (target?.closest?.('[data-act]')) setTimeout(playTick, 0);
+      // ボタン（タイトルの「はじめから」や ✕ なども）と、一覧の行などの押せるものは、書を選ぶときと同じ控えめな音
+      if (el || target?.closest?.('[data-act]')) setTimeout(playTick, 0);
     },
     true,
   );
