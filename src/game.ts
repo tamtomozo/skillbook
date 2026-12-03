@@ -3293,7 +3293,7 @@ export class Game {
     for (const e of this.enemies) {
       if (!e.alive || !e.emote || e.x < view.x0 - 40 || e.x > view.x1 + 40 || e.y < view.y0 - 40 || e.y > view.y1 + 120) continue;
       const top = e.y + e.h / 2 - e.def.height - hoverOf(e, this.time);
-      drawEmote(ctx, e.x, top - (e.def.boss && e.hp < e.maxHp ? 12 : 5), e.emote, e.emoteT, EMOTE_DUR[e.emote]);
+      drawEmote(ctx, e.x, top - 5, e.emote, e.emoteT, EMOTE_DUR[e.emote]);
     }
 
     // 画面に重ねる表示
@@ -3533,14 +3533,6 @@ export class Game {
               const a = this.time * 5 + (i * Math.PI * 2) / 3;
               star(ctx, e.x + Math.cos(a) * 9, top - 3 + Math.sin(a) * 2.5, 2.4);
             }
-          }
-          // 体力のゲージはボスだけに出す
-          if (e.def.boss && e.hp < e.maxHp) {
-            const w = Math.max(22, e.w);
-            ctx.fillStyle = 'rgba(0,0,0,0.7)';
-            ctx.fillRect(e.x - w / 2 - 0.8, top - 8.8, w + 1.6, 4.2);
-            ctx.fillStyle = '#e04040';
-            ctx.fillRect(e.x - w / 2, top - 8, (w * Math.max(0, e.hp)) / e.maxHp, 2.6);
           }
         },
       });
